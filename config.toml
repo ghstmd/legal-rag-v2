@@ -63,15 +63,26 @@ files = "ontology_subjects.parquet"
 columns = ["topic_id", "subject_id", "subject_title_vi", "subject_title_en", "article_count"]
 
 [datasets.vbpl]
-repo_id = "tmquan/vbpl-vn"
-# Chưa ghim: repo không truy cập được công khai (xem README phần Dữ liệu).
-revision = ""
-role = "corpus"  # metadata, toàn văn markdown, quan hệ văn bản
+# Thay cho tmquan/vbpl-vn (không còn trên HF). Nguồn: thuvienphapluat.vn, không phải vbpl.vn.
+# Nội dung văn bản © thuvienphapluat.vn: chỉ dùng cho demo chạy local.
+repo_id = "tmquan/thuvienphapluat-vn-vbpl"
+revision = "705ade585384108ded5fc30f40a06fe110bdff22"
+role = "corpus"  # metadata, toàn văn markdown, trích dẫn và quan hệ văn bản
 
 [[datasets.vbpl.tables]]
-name = "documents"
+name = "documents"  # mỗi dòng một văn bản
 files = "documents-*.parquet"
-columns = []  # điền sau khi xem được schema; rỗng = mọi cột trừ embedding
+columns = [
+    "id", "doc_type", "doc_number", "year", "issuer", "title", "url",
+    "is_english", "section", "legal_area",
+    "issue_date", "effective_date", "status",  # status chỉ có ở ~3,5% dòng
+    "parent_acts", "citations", "vn_text",
+]
+# Bỏ bản dịch tiếng Anh, công văn và TCVN. is_english null được giữ.
+where = [
+    { column = "is_english", op = "!=", value = true },
+    { column = "section", op = "==", value = "van-ban" },
+]
 
 [datasets.hdpl]
 repo_id = "tmquan/thuvienphapluat-vn-hdpl"
@@ -84,4 +95,18 @@ files = "documents-*.parquet"
 columns = [
     "id", "url", "question", "answer", "category", "area", "published_date",
     "citations", "num_citations", "content_flag_summary", "answer_chars",
+]
+
+[datasets.pbgdpl]
+repo_id = "tmquan/pbgdpl-vn-legal-qna"
+revision = "f17d13e375134c7962d72bba7f5f72f054518eb5"
+role = "eval"  # hỏi đáp do Bộ Tư pháp trả lời, 2007–2021; chỉ dùng làm eval
+
+[[datasets.pbgdpl.tables]]
+name = "qa"
+files = "data/qa.jsonl"
+# Không lấy sender_name (tên người hỏi).
+columns = [
+    "item_id", "source_url", "lv_id", "lv_name", "title",
+    "question_text", "answer_text", "date_sent", "answer_char_len",
 ]
