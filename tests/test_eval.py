@@ -1,0 +1,160 @@
+"""eval/run_eval.py, judge.py, regress.py, report_page.py (không gọi LLM thật)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from agent.llm import FakeLLM, LLMResponse, ToolCall
+from agent.loop import Agent
+from engine.graph import Graph
+from engine.store import Store
+from eval import judge, regress, report_page
+from eval import run_eval as re_
+
+Q = [
+    {
+        "id": "q1",
+        "nhom": "don_gian",
+        "cau_hoi": "Hợp đồng là gì?",
+        "dieu_ids": ["dieu:r02"],
+        "hanh_vi": "tra_loi",
+        "y_chinh": ["Hợp đồng là sự thỏa thuận giữa các bên."],
+        "_bo": "a",
+        "duyet": True,
+    },
+    {
+        "id": "q2",
+        "nhom": "tu_choi",
+        "cau_hoi": "Nấu phở?",
+        "dieu_ids": [],
+        "hanh_vi": "tu_choi",
+        "_bo": "b",
+    },
+    {
+        "id": "q3",
+        "nhom": "loi_thoi",
+        "cau_hoi": "Phạm vi điều chỉnh?",
+        "dieu_ids": ["dieu:r01"],
+        "hanh_vi": "tra_loi",
+        "can_canh_bao_loi_thoi": True,
+        "_bo": "b",
+    },
+]
+
+
+def test_load_datasets_and_quick(tmp_path: Path):
+    a = tmp_path / "a.jsonl"
+    a.write_text("".join(json.dumps({**q, "_bo": None}) + "\n" for q in Q), encoding="utf-8")
+    rows = re_.load_datasets([a])
+    assert [r["id"] for r in rows] == ["q1", "q2", "q3"] and rows[0]["_bo"] == "a"
+    assert [r["id"] for r in re_.load_datasets([a], only_approved=True)] == ["q1"]
+    b = tmp_path / "b.jsonl"
+    b.write_text(json.dumps(Q[0]) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="id trùng"):
+        re_.load_datasets([a, b])
+    many = [{"id": f"x{i}", "nhom": "a" if i < 30 else "b"} for i in range(100)]
+    sub = re_.quick_subset(many, 10)
+    assert len(sub) == 10 and sum(r["nhom"] == "a" for r in sub) == 3
+    assert sub == re_.quick_subset(many, 10)
+
+
+def test_run_fts(fixture_db: Path):
+    rows = re_.run_fts(Q, Store(fixture_db))
+    assert [r["id"] for r in rows] == ["q1", "q3"]  # câu không có dieu_ids bị bỏ
+    assert "dieu:r02" in rows[0]["retrieved"]
+
+
+def _agent(fixture_db: Path) -> Agent:
+    def fn(messages, tools):
+        q = messages[-1]["content"] if messages[-1]["role"] == "user" else ""
+        last = messages[-1]
+        if "Nấu phở" in q:
+            return LLMResponse(
+                text='{"loai": "tu_choi", "y": [{"noi_dung": "Ngoài phạm vi.", "chung": true}]}'
+            )
+        if last["role"] == "user":
+            target = "dieu:r02" if "Hợp đồng" in q else "dieu:r01"
+            return LLMResponse(tool_calls=[ToolCall("c", "doc_dieu", {"ids": [target]})])
+        target = json.loads(last["content"])["dieu"][0]["id"]
+        return LLMResponse(
+            text=json.dumps({"y": [{"noi_dung": "Nội dung.", "trich_dan": [target]}]})
+        )
+
+    store = Store(fixture_db)
+    return Agent(store, Graph.load(store), FakeLLM(fn=fn))
+
+
+def test_run_agent_resumes_and_scores(fixture_db: Path, tmp_path: Path):
+    agent = _agent(fixture_db)
+    run_file = tmp_path / "run.jsonl"
+    done, finished = re_.run_agent(Q, agent, run_file, max_new=2, log=lambda *_: None)
+    assert len(done) == 2 and not finished
+    done, finished = re_.run_agent(Q, agent, run_file, max_new=None, log=lambda *_: None)
+    assert finished and set(done) == {"q1", "q2", "q3"}
+    assert len(run_file.read_text(encoding="utf-8").splitlines()) == 3
+    rows = [re_.row_metrics(q, done[q["id"]]) for q in Q]
+    assert rows[0]["cited"] == ["dieu:r02"] and rows[1]["hanh_vi"] == "tu_choi"
+    assert re_.stale_warning_rate(Q, done) == 1.0  # r01 lỗi thời → có cảnh báo
+    path = re_.write_report("agent", rows, Q, {"model": "fake-1"}, tmp_path, name="r")
+    rep = json.loads(path.read_text(encoding="utf-8"))
+    assert rep["chi_so"]["tong"]["hanh_vi_dung"] == 1.0
+    assert rep["chi_so"]["tong"]["trich_dan_precision"] == 1.0
+    assert rep["so_cau_da_duyet"] == 1 and rep["bo_eval"] == {"a": 1, "b": 2}
+
+
+def test_judge_one_and_agreement():
+    good = FakeLLM([LLMResponse(text='{"dat": [true, false], "giai_thich": "thiếu ý 2"}')])
+    j = judge.judge_one(good, "q", "a", ["ý 1", "ý 2"])
+    assert j["diem"] == 0.5 and j["dat"] == [True, False]
+    bad = FakeLLM([LLMResponse(text='{"dat": [true]}')])
+    assert judge.judge_one(bad, "q", "a", ["ý 1", "ý 2"]) is None
+    assert judge.agreement({"a": 1.0, "b": 0.0}, {"a": 0.9, "b": 1.0}) == {
+        "so_cau": 2,
+        "dong_y": 0.5,
+        "sai_lech_tb": 0.55,
+    }
+
+
+def test_regress_compare():
+    base = {
+        "chi_so": {
+            "tong": {"recall@20": 0.6, "p95_ms": 1000},
+            "theo_nhom": {
+                "a": {"so_cau": 30, "recall@20": 0.5, "p95_ms": 10},
+                "nho": {"so_cau": 6, "recall@20": 0.9},
+            },
+        }
+    }
+    new = {
+        "chi_so": {
+            "tong": {"recall@20": 0.58, "p95_ms": 1300},
+            "theo_nhom": {
+                "a": {"so_cau": 30, "recall@20": 0.4, "p95_ms": 99},
+                "nho": {"so_cau": 6, "recall@20": 0.1},
+            },
+        }
+    }
+    bad = regress.compare(new, base, {"recall@20": 0.03, "p95_ms": 0.25})
+    # Nhóm nhỏ ("nho") và độ trễ theo nhóm không xét.
+    assert {(b["pham_vi"], b["chi_so"]) for b in bad} == {("tong", "p95_ms"), ("a", "recall@20")}
+
+
+def test_report_page(tmp_path: Path):
+    r = {
+        "che_do": "fts",
+        "ngay": "2026-07-21T00:00:00+00:00",
+        "commit": "abc",
+        "so_cau": 2,
+        "so_cau_da_duyet": 1,
+        "chi_so": {
+            "tong": {"so_cau": 2, "recall@20": 0.5},
+            "theo_nhom": {"don_gian": {"so_cau": 2, "recall@20": 0.5}},
+        },
+    }
+    (tmp_path / "x.json").write_text(json.dumps(r), encoding="utf-8")
+    (tmp_path / "build-2026-07-21.json").write_text("{}", encoding="utf-8")
+    md = report_page.render(report_page.latest_reports(tmp_path))
+    assert "## fts" in md and "| **tổng** | 2 | 0.500 |" in md

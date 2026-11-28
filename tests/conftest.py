@@ -105,7 +105,10 @@ def fake_hf_vbpl(tmp_path: Path) -> Path:
 @pytest.fixture
 def fake_phapdien_hf(tmp_path: Path) -> Path:
     """data/hf giả cho build_db: <gốc>/<revision>/<bảng>/*.parquet kèm _manifest.json."""
-    root = tmp_path / "hf"
+    return write_fake_phapdien(tmp_path / "hf")
+
+
+def write_fake_phapdien(root: Path) -> Path:
     rev = root / REVISION
     for table in ("tree_nodes", "subjects", "ontology_topics"):
         (rev / table).mkdir(parents=True)
@@ -137,7 +140,11 @@ CITATION_TYPE = pa.list_(
 @pytest.fixture
 def fake_vbpl_hf(fake_phapdien_hf: Path) -> Path:
     """Thêm bộ vbpl giả (hai shard) vào cùng gốc data/hf giả với pháp điển."""
-    rev = fake_phapdien_hf / VBPL_REVISION
+    return write_fake_vbpl(fake_phapdien_hf)
+
+
+def write_fake_vbpl(root: Path) -> Path:
+    rev = root / VBPL_REVISION
     (rev / "documents").mkdir(parents=True)
     rows = read_jsonl("build/vbpl_documents.jsonl")
     cols = list(rows[0])
@@ -156,4 +163,30 @@ def fake_vbpl_hf(fake_phapdien_hf: Path) -> Path:
             rev / "documents" / f"documents-0000{i}-of-00002.parquet",
         )
     (rev / "_manifest.json").write_text(json.dumps({"revision": VBPL_REVISION}), encoding="utf-8")
-    return fake_phapdien_hf
+    return root
+
+
+@pytest.fixture(scope="session")
+def fixture_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """legal.db dựng một lần từ fixture pháp điển + vbpl + tóm tắt nút, dùng chung cho các test
+    engine, agent, api. Chỉ đọc."""
+    from datetime import date
+
+    from pipeline.build_db import Expect, build
+
+    base = tmp_path_factory.mktemp("fixture_db")
+    root = write_fake_vbpl(write_fake_phapdien(base / "hf"))
+    out = base / "legal.db"
+    ok, _ = build(
+        root,
+        REVISION,
+        out,
+        base / "reports",
+        Expect(),
+        today=date(2026, 7, 21),
+        log=lambda *_: None,
+        vbpl_revision=VBPL_REVISION,
+        summaries_path=FIXTURES / "build" / "summaries.jsonl",
+    )
+    assert ok
+    return out

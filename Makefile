@@ -1,10 +1,14 @@
-.PHONY: setup test lint format ingest ingest-resolve inspect build eval-data
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize eval-data eval-fts eval-quick eval report serve tunnel
 
 UV ?= uv
 
 setup:
 	$(UV) sync
-	@if [ -f web/package.json ]; then cd web && npm install; else echo "web/: chưa có package.json, bỏ qua frontend"; fi
+	@if command -v npm >/dev/null; then $(MAKE) web; else echo "chưa có npm: bỏ qua frontend (xem README)"; fi
+
+# Build giao diện vào web/dist (FastAPI phục vụ thư mục này).
+web:
+	cd web && npm ci && npm run build
 
 test:
 	$(UV) run ruff check .
@@ -43,3 +47,36 @@ build:
 # File duyệt tay ghi vào eval/cache/ (không commit). Đặt "duyet": true/false cho từng câu.
 eval-data:
 	$(UV) run python -m pipeline.make_eval
+
+# Tóm tắt đề mục và chương bằng Ollama (GPU), ghi data/summaries.jsonl, ghi tiếp được.
+# Xong thì chạy lại `make build` để nạp vào legal.db.
+summarize:
+	$(UV) run python -m pipeline.summarize_nodes
+
+# Eval chỉ truy xuất FTS, không tốn lượt LLM.
+eval-fts:
+	$(UV) run python -m eval.run_eval --che-do fts
+	$(UV) run python -m eval.report_page
+
+# Eval rút gọn 60 câu bằng agent (chạy trước mỗi lần merge). Ghi tiếp được nếu hết lượt.
+eval-quick:
+	$(UV) run python -m eval.run_eval --che-do agent --quick
+	$(UV) run python -m eval.report_page
+
+# Eval đầy đủ 300 câu, theo lô 60 câu mỗi lần chạy (gói miễn phí có hạn mức theo ngày).
+# Chạy lại cho tới khi báo cáo được ghi.
+eval:
+	$(UV) run python -m eval.run_eval --che-do agent --lo 60
+	$(UV) run python -m eval.report_page
+
+report:
+	$(UV) run python -m eval.report_page
+
+# API và giao diện ở http://localhost:8000
+serve:
+	$(UV) run uvicorn api.main:app --host 127.0.0.1 --port 8000
+
+# Link tạm ra Internet (Cloudflare quick tunnel). Nên đặt API_USER, API_PASS trong .env trước.
+tunnel:
+	@command -v cloudflared >/dev/null || { echo "chưa cài cloudflared"; exit 1; }
+	cloudflared tunnel --url http://localhost:8000

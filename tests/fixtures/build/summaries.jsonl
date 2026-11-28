@@ -1,0 +1,4 @@
+{"id": "dm:s1", "kind": "de_muc", "tom_tat": "Quy định về giao kết, hiệu lực và thi hành hợp đồng dân sự.", "tu_khoa": ["hợp đồng", "ký hợp đồng", "giao kết"], "model": "fixture", "prompt": "tom_tat_nut_v1", "ngay": "2026-07-21"}
+{"id": "dm:s2", "kind": "de_muc", "tom_tat": "Quy định về thừa kế và quyền sử dụng đất của người thừa kế.", "tu_khoa": ["thừa kế", "chia tài sản", "di chúc"], "model": "fixture", "prompt": "tom_tat_nut_v1", "ngay": "2026-07-21"}
+{"id": "ch:s1:1", "kind": "chuong", "tom_tat": "Phạm vi điều chỉnh và giải thích từ ngữ về hợp đồng.", "tu_khoa": ["phạm vi", "định nghĩa", "hợp đồng là gì"], "model": "fixture", "prompt": "tom_tat_nut_v1", "ngay": "2026-07-21"}
+{"id": "dieu:r01", "kind": "dieu", "tom_tat": "Không được nạp vì không phải đề mục hay chương.", "tu_khoa": ["a", "b", "c"], "model": "fixture", "prompt": "tom_tat_nut_v1", "ngay": "2026-07-21"}
