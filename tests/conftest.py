@@ -100,3 +100,27 @@ def fake_hf_vbpl(tmp_path: Path) -> Path:
     )
     (qa / "listings.jsonl").write_text("{}\n", encoding="utf-8")
     return root
+
+
+@pytest.fixture
+def fake_phapdien_hf(tmp_path: Path) -> Path:
+    """data/hf giả cho build_db: <gốc>/<revision>/<bảng>/*.parquet kèm _manifest.json."""
+    root = tmp_path / "hf"
+    rev = root / REVISION
+    for table in ("tree_nodes", "subjects", "ontology_topics"):
+        (rev / table).mkdir(parents=True)
+        pq.write_table(
+            pa.Table.from_pylist(read_jsonl(f"build/{table}.jsonl")),
+            rev / table / f"{table}.parquet",
+        )
+    docs = read_jsonl("build/documents.jsonl")
+    (rev / "documents").mkdir()
+    # Hai shard: thứ tự dòng phải giữ đúng qua ranh giới shard (theo tên file).
+    pq.write_table(
+        pa.Table.from_pylist(docs[6:]), rev / "documents" / "documents-00001-of-00002.parquet"
+    )
+    pq.write_table(
+        pa.Table.from_pylist(docs[:6]), rev / "documents" / "documents-00000-of-00002.parquet"
+    )
+    (rev / "_manifest.json").write_text(json.dumps({"revision": REVISION}), encoding="utf-8")
+    return root

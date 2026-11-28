@@ -12,6 +12,14 @@ claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
 gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
 
+[build.phapdien]
+# Số kiểm tra khi `make build`. tree_nodes có 245 nút = 43 chủ đề + 202 đề mục:
+# ontology_topics chỉ có 42 dòng vì thiếu chủ đề 13 "Giáo dục, đào tạo", nhưng chủ đề này
+# có đề mục và điều trong documents nên vẫn được nạp.
+expect_chu_de = 43
+expect_de_muc = 202
+expect_dieu = 65967
+
 # ---------------------------------------------------------------------------
 # Bộ dữ liệu Hugging Face. Mỗi bộ ghim theo SHA commit đầy đủ (40 ký tự).
 # `make ingest-resolve` in SHA mới nhất; cập nhật bằng tay, có chủ đích.

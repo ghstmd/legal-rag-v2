@@ -1,4 +1,4 @@
-.PHONY: setup test lint format ingest ingest-resolve inspect
+.PHONY: setup test lint format ingest ingest-resolve inspect build
 
 UV ?= uv
 
@@ -31,3 +31,8 @@ ingest-resolve:
 
 inspect:
 	$(UV) run python -m ingest.download --inspect
+
+# Dựng data/legal.db từ parquet đã tải, ghi báo cáo eval/reports/build-<ngày>.json.
+# Kiểm tra số chủ đề, đề mục, điều (config.toml [build.phapdien]); không đạt thì giữ DB cũ.
+build:
+	$(UV) run python -m pipeline.build_db
