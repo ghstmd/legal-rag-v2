@@ -6,10 +6,14 @@ Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
 ## Ràng buộc (không tự ý đổi)
 
 - Chạy trên localhost, laptop Ubuntu với RTX 4060 8 GB. Không crawl, không triển khai công khai.
-- Dữ liệu chỉ lấy từ Hugging Face và ghim theo revision:
+- Dữ liệu chỉ lấy từ Hugging Face và ghim theo revision (SHA trong `config.toml`):
   - `tmquan/phapdien-moj-gov-vn`: cây pháp điển, nội dung Điều. Bỏ cột embedding.
-  - `tmquan/vbpl-vn`: metadata, toàn văn markdown, quan hệ văn bản. Không có tình trạng hiệu lực.
-  - `tmquan/thuvienphapluat-vn-hdpl` và VLQA: chỉ dùng làm eval, không hiển thị.
+  - `tmquan/thuvienphapluat-vn-vbpl`: metadata, toàn văn markdown, trích dẫn và quan hệ văn bản.
+    Thay cho `tmquan/vbpl-vn` (không còn trên HF). Nguồn là thuvienphapluat.vn, không phải vbpl.vn.
+    Chỉ tải bản tiếng Việt, section `van-ban`. `doc_number` thiếu nhiều: lấy số hiệu từ phần đầu
+    `vn_text`. `status` chỉ có ở ~3,5% dòng, coi như không có tình trạng hiệu lực.
+  - `tmquan/thuvienphapluat-vn-hdpl`, `tmquan/pbgdpl-vn-legal-qna` và VLQA: chỉ dùng làm eval,
+    không hiển thị.
 - Chỉ một loại lưu trữ là SQLite: `data/legal.db` (chỉ đọc lúc chạy) và `data/logs.db`.
   Không dùng Neo4j, không dùng vector DB. Chỉ thêm `sqlite-vec` nếu eval ở cổng G2 cho thấy cần.
 - Graph engine tự viết trong `engine/graph.py`, nạp cạnh vào RAM.
