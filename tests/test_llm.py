@@ -1,0 +1,178 @@
+"""agent/llm.py: chuyển định dạng, đọc phản hồi (httpx MockTransport), đếm lượt, cache, dự phòng."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+
+from agent.llm import (
+    CachedLLM,
+    ClaudeLLM,
+    FakeLLM,
+    FallbackLLM,
+    GeminiLLM,
+    LLMResponse,
+    OllamaLLM,
+    QuotaExceeded,
+    ToolCall,
+    ToolSpec,
+    TrackedLLM,
+    pacific_day,
+)
+from engine.store import LogStore
+
+TOOL = ToolSpec("tim_kiem", "tìm", {"type": "object", "properties": {"query": {"type": "string"}}})
+CONVO = [
+    {"role": "system", "content": "hệ thống"},
+    {"role": "user", "content": "hỏi"},
+    {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{"id": "c1", "name": "tim_kiem", "args": {"query": "x"}}],
+    },
+    {"role": "tool", "tool_call_id": "c1", "name": "tim_kiem", "content": '{"so_ket_qua": 1}'},
+    {"role": "tool", "tool_call_id": "c2", "name": "tim_kiem", "content": "chữ thường"},
+]
+
+
+def _client(handler, **kw) -> httpx.Client:
+    return httpx.Client(transport=httpx.MockTransport(handler), **kw)
+
+
+def test_gemini_convert_and_call(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    system, contents = GeminiLLM.convert(CONVO)
+    assert system == "hệ thống"
+    assert [c["role"] for c in contents] == ["user", "model", "user"]
+    assert contents[1]["parts"] == [{"functionCall": {"name": "tim_kiem", "args": {"query": "x"}}}]
+    resp = contents[2]["parts"]
+    assert len(resp) == 2 and resp[0]["functionResponse"]["response"] == {
+        "ket_qua": {"so_ket_qua": 1}
+    }
+    assert resp[1]["functionResponse"]["response"] == {"ket_qua": "chữ thường"}
+
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(req.content)
+        seen["url"] = str(req.url)
+        parts = [
+            {"text": "nghĩ", "thought": True},
+            {
+                "functionCall": {"name": "tim_kiem", "args": {"query": "y"}},
+                "thoughtSignature": "sig",
+            },
+        ]
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": parts}}],
+                "usageMetadata": {
+                    "promptTokenCount": 7,
+                    "candidatesTokenCount": 2,
+                    "thoughtsTokenCount": 3,
+                },
+            },
+        )
+
+    llm = GeminiLLM("gemini-test")
+    llm.client = _client(handler)
+    r = llm.call(CONVO[:2], tools=[TOOL])
+    assert seen["url"].endswith("/models/gemini-test:generateContent")
+    assert seen["body"]["tools"][0]["functionDeclarations"][0]["name"] == "tim_kiem"
+    assert r.tool_calls == [ToolCall("call_1", "tim_kiem", {"query": "y"})]
+    assert r.text == "" and (r.tokens_in, r.tokens_out) == (7, 5)
+    # Lượt sau gửi lại nguyên các part gốc (có thoughtSignature).
+    _, again = GeminiLLM.convert([{"role": "user", "content": "q"}, r.as_message()])
+    assert again[1]["parts"][1]["thoughtSignature"] == "sig"
+
+
+def test_gemini_429_is_quota(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    llm = GeminiLLM("m")
+    llm.client = _client(lambda req: httpx.Response(429, text="quota"))
+    with pytest.raises(QuotaExceeded):
+        llm.call([{"role": "user", "content": "q"}])
+
+
+def test_claude_convert_and_call(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    system, msgs = ClaudeLLM.convert(CONVO)
+    assert system == "hệ thống"
+    assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
+    assert [b["type"] for b in msgs[2]["content"]] == ["tool_result", "tool_result"]
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        assert body["system"][0]["cache_control"] == {"type": "ephemeral"}
+        assert body["tools"][0]["input_schema"]["type"] == "object"
+        return httpx.Response(
+            200,
+            json={
+                "content": [
+                    {"type": "text", "text": "ok"},
+                    {"type": "tool_use", "id": "t1", "name": "tim_kiem", "input": {"query": "z"}},
+                ],
+                "usage": {"input_tokens": 3, "output_tokens": 4, "cache_read_input_tokens": 10},
+            },
+        )
+
+    llm = ClaudeLLM("claude-test")
+    llm.client = _client(handler)
+    r = llm.call(CONVO[:2], tools=[TOOL])
+    assert r.text == "ok" and r.tool_calls == [ToolCall("t1", "tim_kiem", {"query": "z"})]
+    assert r.tokens_in == 13
+
+
+def test_ollama_call():
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        assert body["messages"][2]["tool_calls"][0]["function"]["name"] == "tim_kiem"
+        assert body["messages"][3] == {
+            "role": "tool",
+            "content": '{"so_ket_qua": 1}',
+            "tool_name": "tim_kiem",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {"function": {"name": "doc_dieu", "arguments": '{"ids": ["dieu:a"]}'}}
+                    ],
+                },
+                "prompt_eval_count": 5,
+                "eval_count": 1,
+            },
+        )
+
+    llm = OllamaLLM("qwen-test")
+    llm.client = _client(handler, base_url="http://x")
+    r = llm.call(CONVO[:4], tools=[TOOL])
+    assert r.tool_calls == [ToolCall("call_0", "doc_dieu", {"ids": ["dieu:a"]})]
+
+
+def test_tracked_cached_fallback(tmp_path: Path):
+    logs = LogStore(tmp_path / "logs.db")
+    fake = FakeLLM([LLMResponse(text="1", tokens_in=2), LLMResponse(text="2")])
+    tracked = TrackedLLM(fake, logs, daily_limit=1)
+    assert tracked.call([{"role": "user", "content": "a"}]).text == "1"
+    assert logs.usage(pacific_day()) == {"fake-1": 1}
+    with pytest.raises(QuotaExceeded):
+        tracked.call([{"role": "user", "content": "b"}])
+
+    backup = FakeLLM([LLMResponse(text="dự phòng")], model="backup")
+    fb = FallbackLLM(tracked, backup)
+    assert fb.call([{"role": "user", "content": "c"}]).text == "dự phòng"
+    assert fb.model == "backup"
+
+    cache_inner = FakeLLM([LLMResponse(text="x", tool_calls=[ToolCall("c", "t", {"a": 1})])])
+    cached = CachedLLM(cache_inner, logs)
+    a = cached.call([{"role": "user", "content": "q"}], tools=[TOOL])
+    b = cached.call([{"role": "user", "content": "q"}], tools=[TOOL])
+    assert not a.cached and b.cached and b.tool_calls == a.tool_calls
+    assert len(cache_inner.calls) == 1

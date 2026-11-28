@@ -1,0 +1,670 @@
+"""Mọi lời gọi LLM đi qua đây: Gemini (mặc định, gói miễn phí), Claude, Ollama. Đổi bằng
+config.toml.
+
+Định dạng tin nhắn chung (độc lập nhà cung cấp):
+    {"role": "system" | "user", "content": str}
+    {"role": "assistant", "content": str, "tool_calls": [{"id", "name", "args"}], "_raw": ...}
+    {"role": "tool", "tool_call_id": str, "name": str, "content": str}
+
+`_raw` giữ nguyên phần trả về của nhà cung cấp để gửi lại đúng như cũ (Gemini cần
+thoughtSignature khi gọi hàm). Gói miễn phí của Gemini có hạn mức theo ngày (reset nửa đêm giờ
+Thái Bình Dương): mỗi lượt gọi được đếm trong logs.db, chạm hạn mức thì báo QuotaExceeded và
+FallbackLLM chuyển sang model dự phòng.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from collections.abc import Callable, Iterable
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Protocol
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from engine.store import LogStore
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class LLMError(Exception):
+    pass
+
+
+class QuotaExceeded(LLMError):
+    pass
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    parameters: dict[str, Any]  # JSON Schema dạng object
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    args: dict[str, Any]
+
+
+@dataclass
+class LLMResponse:
+    text: str = ""
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    tokens_in: int = 0
+    tokens_out: int = 0
+    provider: str = ""
+    model: str = ""
+    raw: Any = None
+    cached: bool = False
+
+    def as_message(self) -> dict[str, Any]:
+        """Tin nhắn assistant để nối vào hội thoại."""
+        return {
+            "role": "assistant",
+            "content": self.text,
+            "tool_calls": [asdict(c) for c in self.tool_calls],
+            "_raw": self.raw,
+            "_provider": self.provider,
+        }
+
+
+class LLM(Protocol):
+    provider: str
+    model: str
+
+    def call(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec] | None = None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_tokens: int = 4096,
+    ) -> LLMResponse: ...
+
+
+def pacific_day(now: datetime | None = None) -> str:
+    return (now or datetime.now(PACIFIC)).astimezone(PACIFIC).date().isoformat()
+
+
+def load_dotenv(path: Path = ROOT / ".env") -> None:
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            if v.strip():
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def _post(client: httpx.Client, url: str, retries: int = 3, **kw: Any) -> dict[str, Any]:
+    """POST có thử lại khi lỗi mạng hoặc 5xx. 429 báo QuotaExceeded."""
+    delay = 2.0
+    for attempt in range(retries):
+        try:
+            r = client.post(url, **kw)
+        except httpx.TransportError as e:
+            if attempt == retries - 1:
+                raise LLMError(f"lỗi mạng: {e}") from e
+            time.sleep(delay)
+            delay *= 2
+            continue
+        if r.status_code == 429:
+            raise QuotaExceeded(f"nhà cung cấp báo hết hạn mức (429): {r.text[:300]}")
+        if r.status_code >= 500 and attempt < retries - 1:
+            time.sleep(delay)
+            delay *= 2
+            continue
+        if r.status_code >= 400:
+            raise LLMError(f"HTTP {r.status_code}: {r.text[:500]}")
+        return r.json()
+    raise LLMError("hết số lần thử")
+
+
+def _tool_result_payload(content: str) -> Any:
+    try:
+        return json.loads(content)
+    except (json.JSONDecodeError, TypeError):
+        return content
+
+
+# --------------------------------------------------------------------------- Gemini
+
+
+def _gemini_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Gemini nhận một tập con của OpenAPI schema: bỏ `required` rỗng và `additionalProperties`."""
+    out: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k == "additionalProperties" or (k == "required" and not v):
+            continue
+        if k == "properties":
+            out[k] = {name: _gemini_schema(p) for name, p in v.items()}
+        elif k == "items" and isinstance(v, dict):
+            out[k] = _gemini_schema(v)
+        else:
+            out[k] = v
+    return out
+
+
+class GeminiLLM:
+    provider = "gemini"
+    BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+    def __init__(self, model: str, api_key: str | None = None, timeout: float = 120.0):
+        self.model = model
+        self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
+        if not self.api_key:
+            raise LLMError("thiếu GEMINI_API_KEY trong .env")
+        self.client = httpx.Client(timeout=timeout, headers={"x-goog-api-key": self.api_key})
+
+    @staticmethod
+    def convert(messages: list[dict[str, Any]]) -> tuple[str | None, list[dict[str, Any]]]:
+        system = None
+        contents: list[dict[str, Any]] = []
+        for m in messages:
+            role = m["role"]
+            if role == "system":
+                system = (system + "\n\n" if system else "") + m["content"]
+            elif role == "user":
+                contents.append({"role": "user", "parts": [{"text": m["content"]}]})
+            elif role == "assistant":
+                if m.get("_provider") == "gemini" and m.get("_raw"):
+                    parts = m["_raw"]
+                else:
+                    parts = [{"text": m["content"]}] if m.get("content") else []
+                    parts += [
+                        {"functionCall": {"name": c["name"], "args": c["args"]}}
+                        for c in m.get("tool_calls") or []
+                    ]
+                contents.append({"role": "model", "parts": parts or [{"text": ""}]})
+            elif role == "tool":
+                part = {
+                    "functionResponse": {
+                        "name": m["name"],
+                        "response": {"ket_qua": _tool_result_payload(m["content"])},
+                    }
+                }
+                # Các kết quả tool liền nhau gộp vào một lượt.
+                if contents and contents[-1].get("_tools"):
+                    contents[-1]["parts"].append(part)
+                else:
+                    contents.append({"role": "user", "parts": [part], "_tools": True})
+        for c in contents:
+            c.pop("_tools", None)
+        return system, contents
+
+    def call(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec] | None = None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_tokens: int = 4096,
+    ) -> LLMResponse:
+        system, contents = self.convert(messages)
+        body: dict[str, Any] = {
+            "contents": contents,
+            "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
+        }
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+        if tools:
+            body["tools"] = [
+                {
+                    "functionDeclarations": [
+                        {
+                            "name": t.name,
+                            "description": t.description,
+                            "parameters": _gemini_schema(t.parameters),
+                        }
+                        for t in tools
+                    ]
+                }
+            ]
+        elif json_mode:
+            body["generationConfig"]["responseMimeType"] = "application/json"
+        data = _post(self.client, f"{self.BASE}/models/{self.model}:generateContent", json=body)
+        cands = data.get("candidates") or []
+        if not cands:
+            raise LLMError(f"Gemini không trả ứng viên: {json.dumps(data)[:300]}")
+        parts = (cands[0].get("content") or {}).get("parts") or []
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        calls = [
+            ToolCall(f"call_{i}", p["functionCall"]["name"], p["functionCall"].get("args") or {})
+            for i, p in enumerate(parts)
+            if "functionCall" in p
+        ]
+        usage = data.get("usageMetadata") or {}
+        return LLMResponse(
+            text=text,
+            tool_calls=calls,
+            tokens_in=int(usage.get("promptTokenCount") or 0),
+            tokens_out=int(usage.get("candidatesTokenCount") or 0)
+            + int(usage.get("thoughtsTokenCount") or 0),
+            provider=self.provider,
+            model=self.model,
+            raw=parts,
+        )
+
+    def grounded_search(self, query: str) -> dict[str, Any]:
+        """Grounding with Google Search: trả lời ngắn kèm danh sách nguồn."""
+        body = {
+            "contents": [{"role": "user", "parts": [{"text": query}]}],
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"temperature": 0.0},
+        }
+        data = _post(self.client, f"{self.BASE}/models/{self.model}:generateContent", json=body)
+        cand = (data.get("candidates") or [{}])[0]
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts") or [])
+        chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
+        results = [
+            {"url": c["web"].get("uri"), "tieu_de": c["web"].get("title"), "ngay": None}
+            for c in chunks
+            if c.get("web")
+        ]
+        usage = data.get("usageMetadata") or {}
+        return {
+            "tom_tat": text,
+            "ket_qua": results,
+            "tokens_in": int(usage.get("promptTokenCount") or 0),
+            "tokens_out": int(usage.get("candidatesTokenCount") or 0),
+        }
+
+
+# --------------------------------------------------------------------------- Claude
+
+
+class ClaudeLLM:
+    provider = "claude"
+    URL = "https://api.anthropic.com/v1/messages"
+
+    def __init__(self, model: str, api_key: str | None = None, timeout: float = 120.0):
+        self.model = model
+        key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
+        if not key:
+            raise LLMError("thiếu ANTHROPIC_API_KEY trong .env")
+        self.client = httpx.Client(
+            timeout=timeout,
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
+        )
+
+    @staticmethod
+    def convert(messages: list[dict[str, Any]]) -> tuple[str | None, list[dict[str, Any]]]:
+        system = None
+        out: list[dict[str, Any]] = []
+        for m in messages:
+            role = m["role"]
+            if role == "system":
+                system = (system + "\n\n" if system else "") + m["content"]
+            elif role == "user":
+                out.append({"role": "user", "content": [{"type": "text", "text": m["content"]}]})
+            elif role == "assistant":
+                if m.get("_provider") == "claude" and m.get("_raw"):
+                    blocks = m["_raw"]
+                else:
+                    blocks = [{"type": "text", "text": m["content"]}] if m.get("content") else []
+                    blocks += [
+                        {"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["args"]}
+                        for c in m.get("tool_calls") or []
+                    ]
+                out.append({"role": "assistant", "content": blocks})
+            elif role == "tool":
+                block = {
+                    "type": "tool_result",
+                    "tool_use_id": m["tool_call_id"],
+                    "content": m["content"],
+                }
+                if (
+                    out
+                    and out[-1]["role"] == "user"
+                    and out[-1]["content"][0]["type"] == "tool_result"
+                ):
+                    out[-1]["content"].append(block)
+                else:
+                    out.append({"role": "user", "content": [block]})
+        return system, out
+
+    def call(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec] | None = None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_tokens: int = 4096,
+    ) -> LLMResponse:
+        system, msgs = self.convert(messages)
+        body: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "messages": msgs,
+        }
+        if system:
+            # Phần hệ thống (gồm danh sách chủ đề) ổn định giữa các câu: đánh dấu để cache.
+            body["system"] = [
+                {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+            ]
+        if tools:
+            body["tools"] = [
+                {"name": t.name, "description": t.description, "input_schema": t.parameters}
+                for t in tools
+            ]
+        data = _post(self.client, self.URL, json=body)
+        blocks = data.get("content") or []
+        text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        calls = [
+            ToolCall(b["id"], b["name"], b.get("input") or {})
+            for b in blocks
+            if b.get("type") == "tool_use"
+        ]
+        usage = data.get("usage") or {}
+        return LLMResponse(
+            text=text,
+            tool_calls=calls,
+            tokens_in=int(usage.get("input_tokens") or 0)
+            + int(usage.get("cache_read_input_tokens") or 0)
+            + int(usage.get("cache_creation_input_tokens") or 0),
+            tokens_out=int(usage.get("output_tokens") or 0),
+            provider=self.provider,
+            model=self.model,
+            raw=blocks,
+        )
+
+
+# --------------------------------------------------------------------------- Ollama
+
+
+class OllamaLLM:
+    provider = "ollama"
+
+    def __init__(
+        self, model: str, host: str | None = None, num_ctx: int = 16384, timeout: float = 300.0
+    ):
+        self.model = model
+        self.num_ctx = num_ctx
+        self.client = httpx.Client(
+            base_url=host or os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
+            timeout=timeout,
+        )
+
+    @staticmethod
+    def convert(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        out = []
+        for m in messages:
+            if m["role"] == "assistant":
+                out.append(
+                    {
+                        "role": "assistant",
+                        "content": m.get("content") or "",
+                        "tool_calls": [
+                            {"function": {"name": c["name"], "arguments": c["args"]}}
+                            for c in m.get("tool_calls") or []
+                        ],
+                    }
+                )
+            elif m["role"] == "tool":
+                out.append({"role": "tool", "content": m["content"], "tool_name": m["name"]})
+            else:
+                out.append({"role": m["role"], "content": m["content"]})
+        return out
+
+    def call(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec] | None = None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_tokens: int = 4096,
+    ) -> LLMResponse:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": self.convert(messages),
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_ctx": self.num_ctx,
+                "num_predict": max_tokens,
+            },
+        }
+        if tools:
+            body["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": t.name,
+                        "description": t.description,
+                        "parameters": t.parameters,
+                    },
+                }
+                for t in tools
+            ]
+        elif json_mode:
+            body["format"] = "json"
+        data = _post(self.client, "/api/chat", json=body)
+        msg = data.get("message") or {}
+        calls = []
+        for i, c in enumerate(msg.get("tool_calls") or []):
+            fn = c.get("function") or {}
+            args = fn.get("arguments") or {}
+            if isinstance(args, str):
+                args = _tool_result_payload(args) if args else {}
+            calls.append(
+                ToolCall(f"call_{i}", fn.get("name", ""), args if isinstance(args, dict) else {})
+            )
+        return LLMResponse(
+            text=msg.get("content") or "",
+            tool_calls=calls,
+            tokens_in=int(data.get("prompt_eval_count") or 0),
+            tokens_out=int(data.get("eval_count") or 0),
+            provider=self.provider,
+            model=self.model,
+            raw=None,
+        )
+
+
+# --------------------------------------------------------------------------- giả lập cho test
+
+
+class FakeLLM:
+    """LLM giả: lần lượt trả các phản hồi cho sẵn, hoặc gọi hàm `fn(messages, tools)`."""
+
+    provider = "fake"
+
+    def __init__(
+        self,
+        responses: Iterable[LLMResponse] | None = None,
+        fn: Callable[[list[dict[str, Any]], list[ToolSpec] | None], LLMResponse] | None = None,
+        model: str = "fake-1",
+    ):
+        self.model = model
+        self._responses = list(responses or [])
+        self._fn = fn
+        self.calls: list[list[dict[str, Any]]] = []
+
+    def call(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolSpec] | None = None,
+        json_mode: bool = False,
+        temperature: float = 0.0,
+        max_tokens: int = 4096,
+    ) -> LLMResponse:
+        self.calls.append([dict(m) for m in messages])
+        if self._fn is not None:
+            r = self._fn(messages, tools)
+        elif self._responses:
+            r = self._responses.pop(0)
+        else:
+            raise LLMError("FakeLLM hết phản hồi cho sẵn")
+        r.provider, r.model = self.provider, self.model
+        return r
+
+
+# --------------------------------------------------------------------------- đếm lượt, cache, dự p
+
+
+class TrackedLLM:
+    """Đếm lượt gọi theo ngày (giờ Thái Bình Dương) và chặn khi chạm hạn mức."""
+
+    def __init__(self, inner: LLM, logs: LogStore | None, daily_limit: int | None = None):
+        self.inner = inner
+        self.logs = logs
+        self.daily_limit = daily_limit
+        self.provider = inner.provider
+        self.model = inner.model
+
+    def used_today(self) -> int:
+        if self.logs is None:
+            return 0
+        return self.logs.usage(pacific_day(), self.provider).get(self.model, 0)
+
+    def remaining(self) -> int | None:
+        return None if self.daily_limit is None else max(0, self.daily_limit - self.used_today())
+
+    def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
+        if self.daily_limit is not None and self.used_today() >= self.daily_limit:
+            raise QuotaExceeded(
+                f"{self.provider}/{self.model}: đã dùng hết {self.daily_limit} lượt hôm nay"
+            )
+        r = self.inner.call(messages, tools, json_mode, temperature, max_tokens)
+        if self.logs is not None:
+            self.logs.add_usage(pacific_day(), self.provider, self.model, r.tokens_in, r.tokens_out)
+        return r
+
+    def __getattr__(self, name: str) -> Any:  # grounded_search…
+        return getattr(self.inner, name)
+
+
+def _cache_key(
+    model: str, messages: list[dict[str, Any]], tools: list[ToolSpec] | None, json_mode: bool
+) -> str:
+    clean = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
+    payload = json.dumps(
+        {"m": model, "msgs": clean, "tools": [asdict(t) for t in tools or []], "json": json_mode},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+class CachedLLM:
+    """Cache phản hồi theo nội dung lời gọi (temperature 0) trong logs.db. Dùng cho eval để chạy
+    lại không tốn lượt."""
+
+    def __init__(self, inner: Any, logs: LogStore):
+        self.inner = inner
+        self.logs = logs
+        self.provider = inner.provider
+        self.model = inner.model
+
+    def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
+        if temperature != 0.0:
+            return self.inner.call(messages, tools, json_mode, temperature, max_tokens)
+        key = _cache_key(f"{self.provider}/{self.model}", messages, tools, json_mode)
+        hit = self.logs.cache_get(key)
+        if hit:
+            d = json.loads(hit)
+            d["tool_calls"] = [ToolCall(**c) for c in d["tool_calls"]]
+            return LLMResponse(**d, cached=True)
+        r = self.inner.call(messages, tools, json_mode, temperature, max_tokens)
+        d = asdict(r)
+        d.pop("cached", None)
+        self.logs.cache_put(key, json.dumps(d, ensure_ascii=False))
+        return r
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+
+class FallbackLLM:
+    """Gọi model chính; hết hạn mức thì chuyển sang model dự phòng cho đến hết phiên."""
+
+    def __init__(self, primary: Any, fallback: Any | None):
+        self.primary = primary
+        self.fallback = fallback
+        self.active = primary
+
+    @property
+    def provider(self) -> str:
+        return self.active.provider
+
+    @property
+    def model(self) -> str:
+        return self.active.model
+
+    def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
+        try:
+            return self.active.call(messages, tools, json_mode, temperature, max_tokens)
+        except QuotaExceeded:
+            if self.fallback is None or self.active is self.fallback:
+                raise
+            self.active = self.fallback
+            return self.active.call(messages, tools, json_mode, temperature, max_tokens)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.active, name)
+
+
+# --------------------------------------------------------------------------- tạo từ config
+
+
+def make_provider(provider: str, model: str, llm_cfg: dict[str, Any] | None = None) -> Any:
+    llm_cfg = llm_cfg or {}
+    if provider == "gemini":
+        return GeminiLLM(model)
+    if provider == "claude":
+        return ClaudeLLM(model)
+    if provider == "ollama":
+        return OllamaLLM(model, num_ctx=int(llm_cfg.get("ollama_num_ctx", 16384)))
+    raise LLMError(f"provider không hỗ trợ: {provider!r}")
+
+
+ROLE_KEYS = {
+    # vai trò: (khóa provider, khóa model, provider mặc định)
+    "chinh": ("provider", None, "gemini"),
+    "chuyen_gia": ("chuyen_gia_provider", "chuyen_gia_model", "gemini"),
+    "cham": ("cham_provider", "cham_model", "ollama"),
+}
+
+
+def get_llm(
+    cfg: dict[str, Any],
+    role: str = "chinh",
+    logs: LogStore | None = None,
+    cache: bool = False,
+) -> Any:
+    """LLM cho một vai trò (chinh | chuyen_gia | cham), đã bọc đếm lượt, cache, dự phòng."""
+    load_dotenv()
+    llm_cfg = cfg.get("llm", {})
+    pkey, mkey, default = ROLE_KEYS[role]
+    provider = llm_cfg.get(pkey, default)
+    model = llm_cfg.get(mkey) if mkey and llm_cfg.get(mkey) else llm_cfg.get(f"{provider}_model")
+    if not model:
+        raise LLMError(f"config thiếu model cho {role} ({provider})")
+
+    def wrap(p: str, m: str) -> Any:
+        inner: Any = make_provider(p, m, llm_cfg)
+        limit = llm_cfg.get(f"{p}_daily_limit")
+        inner = TrackedLLM(inner, logs, int(limit) if limit else None)
+        if cache and logs is not None:
+            inner = CachedLLM(inner, logs)
+        return inner
+
+    primary = wrap(provider, model)
+    fb_provider = llm_cfg.get("fallback_provider")
+    fallback = None
+    if role == "chinh" and fb_provider and fb_provider != provider:
+        try:
+            fallback = wrap(fb_provider, llm_cfg.get(f"{fb_provider}_model"))
+        except LLMError:
+            fallback = None
+    return FallbackLLM(primary, fallback)

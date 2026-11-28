@@ -1,6 +1,6 @@
 {
-  "built_at": "2026-11-28T11:04:16+00:00",
-  "build_commit": "efa12505bb53c9b44974456952c88805c3eb42d0",
+  "built_at": "2026-11-28T13:47:49+00:00",
+  "build_commit": "6da0b542b7db96b43dc825eddf5e088b9c328dae",
   "schema_version": "2",
   "hf_revision_phapdien": "a1b6860c821b7142ffe2385178af4e4bb6f86aff",
   "hf_revision_vbpl": "705ade585384108ded5fc30f40a06fe110bdff22",
@@ -25578,6 +25578,14 @@
       "muc": "Điều 19.6.TL.1.1. Phạm vi điều chỉnh và đối tượng áp dụng"
     }
   ],
+  "tom_tat_nut": {
+    "nap": 3083,
+    "khong_co_nut": 0,
+    "file": "/home/tmd/projects/RAG/legal-rag-v2/data/summaries.jsonl",
+    "model": {
+      "qwen2.5:7b-instruct": 3083
+    }
+  },
   "vbpl": {
     "chi_muc": {
       "so_van_ban_vbpl": 413123,

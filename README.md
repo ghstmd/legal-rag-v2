@@ -1,33 +1,123 @@
 # Legal RAG v2
 
-Trợ lý hỏi đáp pháp luật tiếng Việt, chạy trên localhost. Agent tự chọn tool để tra Bộ pháp điển
-và trả lời có trích dẫn tới từng Điều. Bối cảnh và ràng buộc: xem `CLAUDE.md`.
+Trợ lý hỏi đáp pháp luật tiếng Việt, chạy trên localhost. Một agent tự chọn công cụ để tra
+Bộ pháp điển và toàn văn văn bản gốc, rồi trả lời kèm trích dẫn tới từng Điều. Trích dẫn được
+kiểm tra bằng code: chỉ điều agent đã thực sự đọc trong phiên mới được trích. Điều có thể đã bị
+văn bản mới hơn thay thế, bãi bỏ hoặc sửa đổi được gắn cảnh báo.
 
-## Cài đặt
+Bản demo cho CV. Nội dung do AI tạo, không phải tư vấn pháp lý.
 
-Cần [uv](https://docs.astral.sh/uv/) (uv tự tải Python 3.12 nếu máy chưa có).
+![Kiến trúc](docs/kien_truc.svg)
+
+## Chạy nhanh
+
+Cần [uv](https://docs.astral.sh/uv/) (tự tải Python 3.12), Node 22+ để build giao diện, và một
+khóa Gemini miễn phí ([Google AI Studio](https://aistudio.google.com/)). Ollama là tùy chọn.
 
 ```bash
-make setup
-cp .env.example .env   # điền khóa nếu cần
-make test
+make setup                 # uv sync, build giao diện vào web/dist
+cp .env.example .env       # điền GEMINI_API_KEY
+make ingest build          # tải dữ liệu HF (~2,4 GB) và dựng data/legal.db (~3 phút)
+make serve                 # http://localhost:8000
 ```
 
-## Dữ liệu
+Hoặc bằng Docker (dựng `legal.db` ở lần chạy đầu, dùng `data/summaries.jsonl` có sẵn nên không
+cần GPU):
 
-`make ingest` tải parquet từ Hugging Face theo đúng revision ghim trong `config.toml`
-vào `data/hf/<revision>/<bảng>/`, kèm `_manifest.json`. Chỉ tải các cột khai trong config,
-không tải config `embeddings` và luôn bỏ cột có tên chứa `embedding`.
-Sau khi tải, lệnh in schema và 3 dòng mẫu của mỗi bảng.
+```bash
+cp .env.example .env && docker compose up
+```
 
-`make ingest-resolve` in SHA mới nhất của từng bộ để so với bản đang ghim.
+Hỏi thử ở terminal: `uv run python -m agent.cli ask "Lao động nữ được nghỉ thai sản bao lâu?"`.
+Thêm `--provider ollama` để chạy hoàn toàn local.
 
-| Khóa | Bộ HF | Vai trò |
+## Lệnh
+
+| Lệnh | Việc |
+|---|---|
+| `make setup` | Cài Python và frontend |
+| `make test` | ruff và pytest, chỉ dùng `tests/fixtures`, không gọi mạng |
+| `make ingest` | Tải parquet HF theo đúng revision ghim trong `config.toml` |
+| `make build` | Dựng `data/legal.db` và `eval/reports/build-<ngày>.json` |
+| `make summarize` | Tóm tắt đề mục và chương bằng Ollama (GPU), ghi tiếp được |
+| `make eval-data` | Sinh câu eval từ hdpl |
+| `make eval-fts` | Eval chỉ truy xuất FTS, không tốn lượt LLM |
+| `make eval-quick` | Eval agent 60 câu (trước mỗi lần merge) |
+| `make eval` | Eval agent 300 câu, theo lô 60 câu, chạy lại để làm tiếp |
+| `make serve` | API và giao diện ở cổng 8000 |
+| `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước) |
+
+## Cách hoạt động
+
+**Dữ liệu** (chỉ từ Hugging Face, ghim theo SHA):
+
+| Khóa | Bộ HF | Dùng cho |
 |---|---|---|
-| `phapdien` | `tmquan/phapdien-moj-gov-vn` | Bộ pháp điển: cây chủ đề, đề mục, nội dung Điều |
-| `vbpl` | `tmquan/thuvienphapluat-vn-vbpl` | Văn bản gốc: metadata, toàn văn, trích dẫn |
-| `hdpl` | `tmquan/thuvienphapluat-vn-hdpl` | Eval: hỏi đáp có trích dẫn |
-| `pbgdpl` | `tmquan/pbgdpl-vn-legal-qna` | Eval: hỏi đáp do Bộ Tư pháp trả lời |
+| `phapdien` | `tmquan/phapdien-moj-gov-vn` | Cây chủ đề > đề mục > chương > điều, ghi chú nguồn, ghi chú liên quan |
+| `vbpl` | `tmquan/thuvienphapluat-vn-vbpl` | Toàn văn văn bản gốc và quan hệ giữa văn bản (nguồn thuvienphapluat.vn) |
+| `hdpl` | `tmquan/thuvienphapluat-vn-hdpl` | Nguồn câu hỏi eval, không hiển thị |
+| `pbgdpl` | `tmquan/pbgdpl-vn-legal-qna` | Eval phụ, không hiển thị |
 
-Toàn văn văn bản trong `vbpl` lấy từ thuvienphapluat.vn và thuộc bản quyền của trang đó.
-Dự án chỉ dùng nó trên máy local cho mục đích demo, không phân phối lại.
+`make build` dựng một file SQLite duy nhất (`data/legal.db`):
+
+- **Cây:** 43 chủ đề, 202 đề mục, 2.881 chương (dựng từ `chapter_title`), 65.967 điều. Khóa điều
+  là `record_id` vì `article_id` bị trùng.
+- **Văn bản gốc:** 5.870 văn bản mà pháp điển nhắc tới, và các văn bản sửa đổi, thay thế, bãi bỏ
+  chúng. 97,6% ghi chú nguồn nối được tới văn bản (khớp theo dòng "Số:" ở đầu toàn văn).
+- **Cạnh:** `NGUON` (điều → văn bản), `LIEN_QUAN`, `SUA_DOI`, `THAY_THE`, `BAI_BO`, `HUONG_DAN`.
+  Quan hệ giữa văn bản chỉ lấy từ chỗ có cấu trúc rõ: ghi chú nguồn của pháp điển, trích yếu mở
+  đầu bằng động từ, điều khoản hiệu lực. Không đoán: còn mơ hồ thì ghi vào báo cáo build.
+- **FTS5:** `fts_dieu` (giữ dấu), `fts_dieu_kd` (không dấu, đ → d), `fts_van_ban`.
+
+**Agent** (`agent/`): model rẻ (mặc định Gemini Flash-Lite) tự quyết định trả lời luôn hay gọi
+một trong 11 tool: `tim_kiem`, `duyet_cay`, `doc_dieu`, `lien_quan`, `van_ban`, `mo_van_ban_goc`,
+`doc_van_ban`, `tra_cuu_web`, `hoi_lai`, `tinh_ngay`, `chuyen_gia`. Ngân sách mỗi câu: 8 bước,
+40.000 token đầu vào, 12 lượt LLM. Câu trả lời cuối là JSON gồm các ý và id trích dẫn. Code kiểm
+tra mọi id đã được đọc và mọi ý về luật đều có căn cứ; sai thì cho model sửa một lần, còn sai thì
+bỏ ý đó và nói rõ. Hết lượt gói miễn phí thì tự chuyển sang Ollama.
+
+**Cờ lỗi thời** (`engine/graph.py`): điều bị gắn cờ khi văn bản gốc của nó bị một văn bản khác
+trong bộ vbpl thay thế, bãi bỏ hoặc sửa đổi (tìm thấy trong toàn văn), mà văn bản đó chưa có trong
+ghi chú nguồn của điều. Các sửa đổi đã nêu trong ghi chú nguồn không tính, vì pháp điển đã cập
+nhật chúng vào nội dung điều.
+
+## Eval
+
+Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
+
+| Nhóm | Số câu | Nguồn |
+|---|---|---|
+| `don_gian` | 120 | hdpl, trích dẫn nối được tới điều |
+| `doi_thuong` | 50 | hdpl, câu người dân tự viết |
+| `nhieu_de_muc` | 40 | hdpl, điều vàng thuộc từ hai đề mục trở lên |
+| `loi_thoi` | 30 | Sinh từ điều có cờ lỗi thời mạnh |
+| `hoi_lai` | 30 | Tự viết, thiếu dữ kiện quan trọng |
+| `tu_choi` | 30 | Tự viết: văn bản địa phương, vụ việc cụ thể, ngoài pháp luật |
+
+100 câu `hdpl_v0` đã duyệt tay; các bộ còn lại có `"duyet": null`. Báo cáo mới nhất:
+[`eval/reports/BAO_CAO.md`](eval/reports/BAO_CAO.md). Baseline chỉ FTS trên 240 câu có điều
+vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent chạy local bằng Qwen2.5 7B trên 60 câu:
+Recall@20 0,412, precision trích dẫn 0,502, hành vi đúng 0,733 (chi tiết và giới hạn trong báo cáo
+kỹ thuật); số liệu với Gemini cập nhật sau lượt `make eval-quick` đầu tiên.
+
+## Cấu trúc
+
+```
+ingest/    tải HF, đọc pháp điển, khớp văn bản vbpl
+pipeline/  build_db, summarize_nodes, make_eval
+engine/    store (SQLite), graph (RAM), search (FTS5), dong_nghia.tsv
+agent/     llm, tools, loop, policies, citations, web, cli, prompts/*.md
+api/       main (FastAPI), sse, quota
+web/       Vite + React
+eval/      datasets, run_eval, metrics, judge, regress, report_page, reports/
+tests/     fixtures nhỏ, chạy không cần dữ liệu thật
+```
+
+Ràng buộc và quy ước: [`CLAUDE.md`](CLAUDE.md). Báo cáo kỹ thuật:
+[`docs/bao_cao_ky_thuat.md`](docs/bao_cao_ky_thuat.md).
+
+## Nguồn và bản quyền
+
+Bộ pháp điển do Bộ Tư pháp xây dựng, được khai thác miễn phí. Toàn văn văn bản và hỏi đáp trong
+các bộ `vbpl`, `hdpl` lấy từ thuvienphapluat.vn và thuộc bản quyền của trang đó: dự án chỉ dùng
+trên máy local cho mục đích demo, không phân phối lại; repo chỉ có script tải.

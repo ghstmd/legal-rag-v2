@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tomllib
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -136,6 +136,7 @@ NODE_COLUMNS = (
     "content",
     "source_note",
     "related_note",
+    "summary",
     "source_url",
     "path",
 )
@@ -377,6 +378,40 @@ def related_edges(t: PhapdienTables) -> RelatedResult:
     return RelatedResult(list(edges.values()), summary, unresolved, external)
 
 
+# --------------------------------------------------------------------------- tóm tắt nút
+
+
+def load_summaries(path: Path | None, nodes: list[Node]) -> dict[str, Any]:
+    """Nạp data/summaries.jsonl (pipeline/summarize_nodes.py) vào nodes.summary.
+
+    Chỉ cho đề mục và chương. Tóm tắt chỉ để điều hướng, không phải căn cứ trả lời. Gán thẳng
+    vào các Node (dataclass frozen nên thay bằng bản sao)."""
+    stats: dict[str, Any] = {"nap": 0, "khong_co_nut": 0, "file": str(path) if path else None}
+    if path is None or not path.exists():
+        return stats
+    by_id: dict[str, str] = {}
+    models: Counter[str] = Counter()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        text = row["tom_tat"]
+        if row.get("tu_khoa"):
+            text += " Từ khóa: " + ", ".join(row["tu_khoa"]) + "."
+        by_id[row["id"]] = text
+        models[row.get("model") or "?"] += 1
+    index = {n.id: i for i, n in enumerate(nodes)}
+    for nid, text in by_id.items():
+        i = index.get(nid)
+        if i is None or nodes[i].kind not in ("de_muc", "chuong"):
+            stats["khong_co_nut"] += 1
+            continue
+        nodes[i] = replace(nodes[i], summary=text)
+        stats["nap"] += 1
+    stats["model"] = dict(models)
+    return stats
+
+
 # --------------------------------------------------------------------------- ghi DB
 
 
@@ -457,6 +492,7 @@ def build(
     today: date | None = None,
     log=print,
     vbpl_revision: str | None = None,
+    summaries_path: Path | None = None,
 ) -> tuple[bool, Path]:
     """Dựng DB và ghi báo cáo. Trả về (mọi kiểm tra đạt, đường dẫn báo cáo).
 
@@ -465,6 +501,9 @@ def build(
     t = load_tables(hf_root, revision)
     log(f"đọc {len(t.documents)} điều, {len(t.tree_nodes)} nút cây từ {hf_root / revision}")
     nodes = build_nodes(t)
+    summaries = load_summaries(summaries_path, nodes)
+    if summaries_path is not None:
+        log(f"tóm tắt nút: {summaries['nap']} nút từ {summaries_path}")
     rel = related_edges(t)
     edges = list(rel.edges)
     checks = data_checks(t, nodes, expect)
@@ -524,6 +563,7 @@ def build(
         "lien_quan": rel.summary,
         "khong_phan_giai_chi_tiet": rel.unresolved,
     }
+    report["tom_tat_nut"] = {k: v for k, v in summaries.items() if k != "map"}
     if vbpl_report is not None:
         report["vbpl"] = vbpl_report
         report["vbpl_khong_phan_giai"] = vbpl_unresolved
@@ -585,6 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, help="mặc định paths.legal_db trong config")
     ap.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
     ap.add_argument("--no-vbpl", action="store_true", help="bỏ phần vbpl, chỉ dựng cây pháp điển")
+    ap.add_argument("--summaries", type=Path, default=ROOT / "data" / "summaries.jsonl")
     args = ap.parse_args(argv)
 
     with args.config.open("rb") as f:
@@ -606,6 +647,7 @@ def main(argv: list[str] | None = None) -> int:
             args.report_dir,
             _expect_from_config(cfg),
             vbpl_revision=vbpl_rev,
+            summaries_path=args.summaries,
         )
     except (PhapdienError, FileNotFoundError) as e:
         print(f"LỖI: {e}", file=sys.stderr)

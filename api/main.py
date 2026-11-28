@@ -1,0 +1,319 @@
+"""FastAPI phục vụ cả API lẫn frontend tĩnh (web/dist) trên localhost:8000, nên không cần CORS.
+
+    uvicorn api.main:app --port 8000          # hoặc: make serve
+
+Toàn bộ quá trình (câu hỏi, các bước tool, câu trả lời, phản hồi) ghi vào data/logs.db.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from agent.llm import LLMError, load_dotenv
+from agent.loop import build_agent, load_config
+from agent.tools import _article_section
+from api.quota import SessionLimiter, basic_auth_credentials, check_basic_auth, llm_status
+from api.sse import stream
+from engine.graph import Graph
+from engine.search import search
+from engine.store import LogStore, Store
+from eval.report_page import latest_reports
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB_DIST = ROOT / "web" / "dist"
+
+
+class ChatTurn(BaseModel):
+    hoi: str
+    dap: str | None = None
+
+
+class ChatRequest(BaseModel):
+    cau_hoi: str = Field(min_length=1)
+    session_id: str | None = None
+    lich_su: list[ChatTurn] = Field(default_factory=list)
+
+
+class Feedback(BaseModel):
+    query_id: int | None = None
+    dung: bool
+    ghi_chu: str | None = Field(default=None, max_length=2000)
+
+
+FALLBACK_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Legal RAG</title>
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 16px}
+</style>
+</head><body><h1>Legal RAG v2</h1><p>Chưa build giao diện. Chạy <code>make setup</code> rồi
+<code>cd web &amp;&amp; npm run build</code>. API vẫn chạy: xem <a href="/docs">/docs</a>.</p>
+</body></html>"""
+
+
+def _stale(graph: Graph, node_id: str) -> dict[str, Any] | None:
+    st = graph.is_stale(node_id)
+    return st.to_dict() if st.co_the_loi_thoi else None
+
+
+def create_app(
+    cfg: dict[str, Any] | None = None,
+    store: Store | None = None,
+    graph: Graph | None = None,
+    logs: LogStore | None = None,
+    agent: Any | None = None,
+    web_dist: Path | None = WEB_DIST,
+) -> FastAPI:
+    load_dotenv()
+    cfg = cfg or load_config()
+    if os.environ.get(
+        "LLM_PROVIDER"
+    ):  # đổi nhà cung cấp khi chạy server, ví dụ LLM_PROVIDER=ollama
+        cfg.setdefault("llm", {})["provider"] = os.environ["LLM_PROVIDER"]
+    paths = cfg.get("paths", {})
+    store = store or Store(ROOT / paths.get("legal_db", "data/legal.db"))
+    graph = graph or Graph.load(store)
+    logs = logs or LogStore(ROOT / paths.get("logs_db", "data/logs.db"))
+    api_cfg = cfg.get("api", {})
+    agent_cfg = cfg.get("agent", {})
+    max_q = int(agent_cfg.get("max_question_chars", 2000))
+    creds = basic_auth_credentials()
+    limiter = SessionLimiter(
+        int(api_cfg["session_max_questions"])
+        if creds and api_cfg.get("session_max_questions")
+        else None
+    )
+
+    app = FastAPI(title="Legal RAG v2", version="0.1.0")
+    app.state.agent = agent
+    app.state.agent_error = None
+
+    def get_agent() -> Any:
+        if app.state.agent is None:
+            try:
+                app.state.agent = build_agent(cfg, store, graph, logs=logs)
+            except LLMError as e:
+                app.state.agent_error = str(e)
+                return None
+        return app.state.agent
+
+    if creds:
+
+        @app.middleware("http")
+        async def basic_auth(request: Request, call_next):
+            if request.url.path != "/health" and not check_basic_auth(
+                request.headers.get("authorization"), creds
+            ):
+                return Response(
+                    status_code=401, headers={"WWW-Authenticate": 'Basic realm="legal-rag"'}
+                )
+            return await call_next(request)
+
+    # ----------------------------------------------------------------- hỏi đáp
+
+    @app.post("/api/chat")
+    def chat(req: ChatRequest) -> StreamingResponse:
+        question = req.cau_hoi.strip()
+        if len(question) > max_q:
+            raise HTTPException(413, f"câu hỏi tối đa {max_q} ký tự")
+        if not limiter.take(req.session_id):
+            raise HTTPException(429, "phiên này đã hết số câu hỏi cho phép")
+        ag = get_agent()
+        if ag is None:
+            raise HTTPException(503, f"chưa cấu hình LLM: {app.state.agent_error}")
+        history = [t.model_dump() for t in req.lich_su]
+
+        def run(emit):
+            return ag.answer(question, history=history, emit=emit)
+
+        def finish(res: dict[str, Any]) -> dict[str, Any]:
+            qid = logs.log_query(
+                question,
+                {k: res[k] for k in ("loai", "y", "canh_bao", "markdown")},
+                res["buoc"],
+                session=req.session_id,
+                model=res["model"],
+                prompt=res["prompt"],
+                stats=res["thong_ke"],
+                error=res["loi"],
+            )
+            return {
+                "query_id": qid,
+                "loai": res["loai"],
+                "markdown": res["markdown"],
+                "y": res["y"],
+                "canh_bao": res["canh_bao"],
+                "cau_hoi_lai": res["cau_hoi_lai"],
+                "lua_chon": res["lua_chon"],
+                "trich_dan": res["trich_dan"],
+                "nguon_web": res["nguon_web"],
+                "ui": res["ui"],
+                "thong_ke": res["thong_ke"],
+                "model": res["model"],
+                "loi": res["loi"],
+            }
+
+        return StreamingResponse(
+            stream(run, finish),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/phan-hoi")
+    def feedback(fb: Feedback) -> dict[str, Any]:
+        return {"id": logs.add_feedback(fb.query_id, fb.dung, fb.ghi_chu)}
+
+    # ----------------------------------------------------------------- dữ liệu
+
+    @app.get("/api/dieu/{node_id}")
+    def dieu(node_id: str) -> dict[str, Any]:
+        n = store.node(node_id)
+        if n is None or n["kind"] != "dieu":
+            raise HTTPException(404, "không có điều này")
+        sources = []
+        for doc_id, note in graph.sources(node_id):
+            d = graph.docs.get(doc_id, {})
+            sources.append(
+                {
+                    "id": doc_id,
+                    "so_hieu": d.get("so_hieu"),
+                    "loai": d.get("loai"),
+                    "ten": d.get("title"),
+                    "url": d.get("url"),
+                    "vai_tro": note.get("vai_tro"),
+                    "dieu": note.get("dieu"),
+                }
+            )
+        related = [
+            {
+                "id": r.id,
+                "ten": graph.title.get(r.id) or graph.docs.get(r.id, {}).get("so_hieu"),
+                "dieu": r.note.get("dieu"),
+            }
+            for r in graph.related(node_id, ["LIEN_QUAN"])
+        ]
+        return {
+            "id": n["id"],
+            "ten": n["title"],
+            "so_hieu": n["number"],
+            "noi_dung": n["content"],
+            "ghi_chu_nguon": n["source_note"],
+            "url_phap_dien": n["source_url"],
+            "breadcrumb": [{"id": a, "ten": graph.title[a]} for a in graph.ancestors(node_id)],
+            "van_ban_nguon": sources,
+            "lien_quan": related,
+            "loi_thoi": _stale(graph, node_id),
+        }
+
+    @app.get("/api/cay/{node_id}")
+    def cay(node_id: str) -> dict[str, Any]:
+        nid = None if node_id in ("goc", "") else node_id
+        if nid is not None and nid not in graph.kind:
+            raise HTTPException(404, "không có nút này")
+        return {
+            "id": nid or "goc",
+            "ten": graph.title.get(nid, "Bộ pháp điển") if nid else "Bộ pháp điển",
+            "breadcrumb": [{"id": a, "ten": graph.title[a]} for a in graph.ancestors(nid)]
+            if nid
+            else [],
+            "con": [
+                {
+                    "id": c["id"],
+                    "loai": c["kind"],
+                    "ten": c["title"],
+                    "tom_tat": c["summary"],
+                    "so_con": c["so_con"],
+                }
+                for c in store.children(nid)
+            ],
+        }
+
+    @app.get("/api/van-ban/{doc_id}")
+    def van_ban(doc_id: str) -> dict[str, Any]:
+        d = store.document(doc_id)
+        if d is None:
+            raise HTTPException(404, "không có văn bản này")
+
+        def brief(i: str) -> dict[str, Any]:
+            doc = graph.docs.get(i, {})
+            return {"id": i, "so_hieu": doc.get("so_hieu"), "loai": doc.get("loai")}
+
+        return {
+            **{k: v for k, v in d.items() if k != "do_dai"},
+            "co_toan_van": bool(d.get("do_dai")),
+            "nguon": "thuvienphapluat.vn",
+            "bi_tac_dong_boi": [
+                {**brief(e.src), "loai_canh": e.type} for e in graph.amended_by(doc_id)
+            ],
+            "tac_dong_toi": [{**brief(e.dst), "loai_canh": e.type} for e in graph.amends(doc_id)],
+        }
+
+    @app.get("/api/van-ban/{doc_id}/toan-van")
+    def toan_van(doc_id: str, dieu: str | None = None) -> dict[str, Any]:
+        text = store.document_text(doc_id)
+        if text is None:
+            raise HTTPException(404, "không có văn bản này")
+        positions = {
+            m.group(1): m.start()
+            for m in re.finditer(r"(?:^|\n)\s*Điều\s+(\d+[a-zđ]?)\s*[.:]", text)
+        }
+        out: dict[str, Any] = {"id": doc_id, "noi_dung_md": text, "vi_tri_dieu": positions}
+        if dieu:
+            out["dieu"] = _article_section(text, dieu)
+        return out
+
+    @app.get("/api/tim-kiem")
+    def tim_kiem(q: str, so_luong: int = 20) -> dict[str, Any]:
+        hits = search(store, q[:max_q], limit=max(1, min(so_luong, 50)), graph=graph)
+        return {"ket_qua": [h.to_dict() for h in hits]}
+
+    @app.get("/api/eval")
+    def eval_reports() -> dict[str, Any]:
+        return {
+            k: {kk: vv for kk, vv in v.items() if kk != "_file"}
+            for k, v in latest_reports().items()
+        }
+
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        meta = store.meta()
+        return {
+            "trang_thai": "ok",
+            "du_lieu_tinh_den": agent_cfg.get("data_as_of", "21/7/2026"),
+            "nguon": "Bộ pháp điển (Bộ Tư pháp); văn bản gốc từ thuvienphapluat.vn",
+            "schema_version": meta.get("schema_version"),
+            "hf_revision_phapdien": meta.get("hf_revision_phapdien"),
+            "hf_revision_vbpl": meta.get("hf_revision_vbpl"),
+            "llm": llm_status(cfg, logs),
+            "llm_san_sang": get_agent() is not None,
+        }
+
+    # ----------------------------------------------------------------- frontend
+
+    if web_dist is not None and (web_dist / "index.html").exists():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
+    else:
+
+        @app.get("/", response_class=HTMLResponse)
+        def index() -> str:
+            return FALLBACK_HTML
+
+    @app.exception_handler(FileNotFoundError)
+    def not_found(_req: Request, exc: FileNotFoundError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=500)
+
+    return app
+
+
+def __getattr__(name: str) -> Any:
+    # `uvicorn api.main:app`: tạo app khi được hỏi tới, để import module (test) không mở DB thật.
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)

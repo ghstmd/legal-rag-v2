@@ -165,3 +165,61 @@ revision = "{HDPL_REVISION}"
     )
     assert me.main(["--config", str(cfg)]) == 2
     assert "make build" in capsys.readouterr().err
+
+
+def test_quotas_and_exclude(setup):
+    db, hd, tmp = setup
+    out = tmp / "eval" / "v1.jsonl"
+    meta = me.make_eval(
+        hd,
+        db,
+        out,
+        tmp / "cache",
+        0,
+        0.0,
+        3,
+        HDPL_REVISION,
+        log=lambda *_: None,
+        quotas={"doi_thuong": 1, "don_gian": 5, "nhieu_de_muc": 1},
+        exclude={"h1"},
+        id_start=101,
+    )
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    assert meta["loc"]["loai_da_co_trong_bo_khac"] == 1
+    assert "h1" not in {r["nguon"]["id"] for r in rows}
+    assert rows[0]["id"] == "q0101"
+    groups = {r["nguon"]["id"]: r["nhom"] for r in rows}
+    assert groups["h3"] == "nhieu_de_muc"
+    assert set(groups) == {"h2", "h3", "h11"}
+    assert all(g in ("don_gian", "doi_thuong", "nhieu_de_muc") for g in groups.values())
+
+
+def test_loi_thoi_questions(setup):
+    db, _, tmp = setup
+    out = tmp / "loi_thoi.jsonl"
+    me.make_loi_thoi(db, out, n=10, seed=1, id_start=211, log=lambda *_: None)
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    ids = {r["dieu_ids"][0] for r in rows}
+    assert ids <= {"dieu:r01", "dieu:r02", "dieu:r03", "dieu:r04", "dieu:r08"}
+    assert "dieu:r07" not in ids  # không lỗi thời
+    r = next(x for x in rows if x["dieu_ids"] == ["dieu:r02"])
+    assert r["cau_hoi"] == "Pháp luật quy định thế nào về giải thích từ ngữ?"
+    assert r["can_canh_bao_loi_thoi"] and r["van_ban_moi"] == ["30/2024/QH15"]
+    assert rows[0]["id"] == "q0211" and r["hanh_vi"] == "tra_loi"
+
+
+def test_fill_key_points(setup):
+    _db, hd, _tmp = setup
+    _, _, out, _ = _run(setup, n=10)
+
+    def gen(system: str, user: str) -> str:
+        assert "<tra_loi>" in user
+        if "Thí điểm" in user:
+            return "không phải json"
+        return json.dumps({"y_chinh": ["Ý một.", "Ý hai."]})
+
+    st = me.fill_key_points(out, hd, gen, log=lambda *_: None)
+    assert st == {"can": 4, "dien": 3, "loi": 1}
+    rows = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+    filled = [r for r in rows if r["y_chinh"]]
+    assert len(filled) == 3 and all(r["y_chinh_nguon"] == "rut_tu_hdpl_bang_model" for r in filled)

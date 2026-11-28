@@ -82,6 +82,7 @@ class Node:
     source_note: str | None = None
     related_note: str | None = None
     source_url: str | None = None
+    summary: str | None = None  # tóm tắt sinh offline (đề mục, chương), nạp lúc build
 
 
 CHAPTER_NUMBER_RE = re.compile(r"^(?:Chương|CHƯƠNG)\s+([IVXLCDM]+)\b")

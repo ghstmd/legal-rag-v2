@@ -21,6 +21,7 @@ data/*
 # Frontend
 node_modules/
 web/dist/
+*.tsbuildinfo
 
 # Eval: giữ báo cáo, bỏ cache
 eval/cache/
