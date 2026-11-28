@@ -36,6 +36,7 @@ class AgentState:
     clarify: dict[str, Any] | None = None
     expert_calls: int = 0
     web_calls: int = 0
+    searches_since_read: int = 0  # số lần tim_kiem liên tiếp chưa đọc điều nào
     web_results: list[dict[str, Any]] = field(default_factory=list)
     ui_events: list[dict[str, Any]] = field(default_factory=list)
 
@@ -113,8 +114,41 @@ def tim_kiem(
 ) -> dict:
     n = max(1, min(int(so_luong or ctx.cfg.search_limit), 30))
     hits = search(ctx.store, query, limit=n, khong_dau=khong_dau, graph=ctx.graph)
+    before = set(ctx.state.seen)
     ctx.state.see([h.id for h in hits])
-    return {"so_ket_qua": len(hits), "ket_qua": [h.to_dict() for h in hits]}
+    out = [_hit_brief(h, i, h.id in before) for i, h in enumerate(hits)]
+    res: dict[str, Any] = {"so_ket_qua": len(hits), "ket_qua": out}
+    ctx.state.searches_since_read += 1
+    k = ctx.state.searches_since_read
+    if k >= 3 and not ctx.state.read_ids:
+        res["goi_y"] = (
+            f"Đã tìm {k} lần mà chưa đọc điều nào. Đọc các điều phù hợp nhất bằng doc_dieu "
+            "(nhiều id trong một lần) thay vì tìm tiếp."
+        )
+    return res
+
+
+SNIPPET_TOP = 8  # chỉ các kết quả đầu có đoạn trích, để kết quả tìm không chiếm hết ngân sách token
+
+
+def _hit_brief(h: Any, rank: int, already_seen: bool) -> dict[str, Any]:
+    """Kết quả tìm gọn cho model: bỏ phần đường dẫn trùng với tên điều, rút đoạn trích.
+
+    Điều đã có trong lần tìm trước chỉ còn id và tên.
+    """
+    if already_seen:
+        return {"id": h.id, "ten": h.title, "da_co": True}
+    parts = h.path.split(" > ")
+    d: dict[str, Any] = {
+        "id": h.id,
+        "ten": h.title,
+        "thuoc": " > ".join(p if len(p) <= 70 else p[:69] + "…" for p in parts[1:-1]),
+    }
+    if rank < SNIPPET_TOP and h.snippet:
+        d["doan_trich"] = h.snippet
+    if h.loi_thoi:
+        d["loi_thoi"] = True
+    return d
 
 
 def duyet_cay(ctx: ToolContext, node_id: str | None = None) -> dict:
@@ -185,6 +219,7 @@ def doc_dieu(ctx: ToolContext, ids: list[str] | str) -> dict:
             item["loi_thoi"] = st
         out.append(item)
         ctx.state.read_ids[did] = "dieu"
+        ctx.state.searches_since_read = 0
         ctx.state.evidence[did] = f"{n['title']}\n{content}"
     ctx.state.see([o["id"] for o in out])
     res: dict[str, Any] = {"dieu": out}
@@ -300,6 +335,7 @@ def doc_van_ban(
     if part is None:
         part = text[:limit]
     ctx.state.read_ids[doc_id] = "van_ban"
+    ctx.state.searches_since_read = 0
     ctx.state.evidence[doc_id] = part[:limit]
     return {
         **_doc_brief(ctx, doc_id),
@@ -423,9 +459,10 @@ def _reg(
 
 _reg(
     tim_kiem,
-    "Tìm điều pháp điển bằng từ khóa (FTS5). Trả id, tên, đường dẫn trên cây, đoạn trích, cờ lỗi "
-    "thời. "
-    "Dùng thuật ngữ pháp lý ngắn gọn, ví dụ 'sa thải người lao động', không cần cả câu hỏi.",
+    "Tìm điều pháp điển bằng từ khóa (FTS5). Trả id, tên, đề mục và chương (thuoc), đoạn trích "
+    "của các kết quả đầu, cờ lỗi thời; điều đã có ở lần tìm trước chỉ ghi da_co. "
+    "Dùng thuật ngữ pháp lý ngắn gọn, có dấu, ví dụ 'sa thải người lao động', không cần cả câu "
+    "hỏi.",
     {
         "query": {"type": _S, "description": "từ khóa hoặc cụm từ cần tìm"},
         "so_luong": {"type": "integer", "description": "số kết quả, mặc định 20"},

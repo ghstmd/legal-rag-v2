@@ -72,7 +72,7 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 **Agent** (`agent/`): model rẻ (mặc định Gemini Flash-Lite) tự quyết định trả lời luôn hay gọi
 một trong 11 tool: `tim_kiem`, `duyet_cay`, `doc_dieu`, `lien_quan`, `van_ban`, `mo_van_ban_goc`,
 `doc_van_ban`, `tra_cuu_web`, `hoi_lai`, `tinh_ngay`, `chuyen_gia`. Ngân sách mỗi câu: 8 bước,
-40.000 token đầu vào, 12 lượt LLM. Câu trả lời cuối là JSON gồm các ý và id trích dẫn. Code kiểm
+60.000 token đầu vào, 12 lượt LLM. Câu trả lời cuối là JSON gồm các ý và id trích dẫn. Code kiểm
 tra mọi id đã được đọc và mọi ý về luật đều có căn cứ; sai thì cho model sửa một lần, còn sai thì
 bỏ ý đó và nói rõ. Hết lượt gói miễn phí thì tự chuyển sang Ollama.
 
