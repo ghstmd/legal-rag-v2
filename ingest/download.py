@@ -214,7 +214,14 @@ def inspect_dataset(ds: Dataset, out_root: Path, n: int = 3, limit: int = 240) -
         rows = sum(pq.ParquetFile(f).metadata.num_rows for f in files)
         lines.append(f"## {t.name}: {rows} dòng, {len(files)} file")
         lines.append(dataset.schema.to_string(show_schema_metadata=False))
-        sample = pq.ParquetFile(files[0]).read_row_group(0).slice(0, n).to_pylist()
+        sample: list[dict[str, Any]] = []
+        for f in files:
+            for batch in pq.ParquetFile(f).iter_batches(batch_size=n):
+                sample.extend(batch.to_pylist()[: n - len(sample)])
+                if len(sample) >= n:
+                    break
+            if len(sample) >= n:
+                break
         for i, row in enumerate(sample, 1):
             lines.append(f"--- dòng mẫu {i}")
             lines.append(json.dumps(_short(row, limit), ensure_ascii=False, indent=2, default=str))
