@@ -1,0 +1,87 @@
+# Cấu hình chung. Không chứa bí mật: khóa API để trong .env.
+
+[paths]
+hf_dir = "data/hf"          # parquet tải về: data/hf/<revision>/<config>/*.parquet
+legal_db = "data/legal.db"  # chỉ đọc lúc chạy
+logs_db = "data/logs.db"
+
+[llm]
+provider = "gemini"  # gemini | claude | ollama
+gemini_model = "gemini-2.5-flash"
+claude_model = "claude-sonnet-5-5"
+ollama_model = "qwen2.5:7b-instruct"
+gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
+
+# ---------------------------------------------------------------------------
+# Bộ dữ liệu Hugging Face. Mỗi bộ ghim theo SHA commit đầy đủ (40 ký tự).
+# `make ingest-resolve` in SHA mới nhất; cập nhật bằng tay, có chủ đích.
+#
+# Mỗi [[datasets.<tên>.tables]] là một bảng cần tải:
+#   files   : glob trong repo HF
+#   columns : chỉ các cột này được tải (đọc chọn cột, không tải cột thừa)
+# Cột có tên chứa "embedding" luôn bị chặn, kể cả khi lỡ khai trong columns.
+# ---------------------------------------------------------------------------
+
+[datasets.phapdien]
+repo_id = "tmquan/phapdien-moj-gov-vn"
+revision = "a1b6860c821b7142ffe2385178af4e4bb6f86aff"
+role = "corpus"  # cây pháp điển, nội dung Điều
+
+[[datasets.phapdien.tables]]
+name = "documents"  # mỗi dòng một Điều
+files = "documents-*.parquet"
+columns = [
+    "record_id", "subject_id", "topic_id",
+    "topic_number", "topic_title", "topic_title_vi",
+    "subject_number", "subject_title", "subject_title_vi",
+    "article_id", "article_anchor", "article_title", "chapter_title",
+    "source_note_text", "source_links", "related_note_text",
+    "content_text", "content_char_len", "source_url",
+]
+
+[[datasets.phapdien.tables]]
+name = "subjects"  # 202 đề mục
+files = "subjects.parquet"
+columns = [
+    "subject_id", "topic_id", "topic_number", "topic_title_vi",
+    "subject_number", "subject_title_vi", "source_url", "file_version", "fetch_status",
+]
+
+[[datasets.phapdien.tables]]
+name = "tree_nodes"  # cây chủ đề / đề mục
+files = "tree_nodes.parquet"
+columns = ["node_id", "parent_id", "kind", "number", "title"]
+
+[[datasets.phapdien.tables]]
+name = "ontology_topics"
+files = "ontology_topics.parquet"
+columns = ["topic_id", "topic_number", "topic_title_vi", "topic_title_en", "article_count", "demuc_count"]
+
+[[datasets.phapdien.tables]]
+name = "ontology_subjects"
+files = "ontology_subjects.parquet"
+columns = ["topic_id", "subject_id", "subject_title_vi", "subject_title_en", "article_count"]
+
+[datasets.vbpl]
+repo_id = "tmquan/vbpl-vn"
+# Chưa ghim: repo không truy cập được công khai (xem README phần Dữ liệu).
+revision = ""
+role = "corpus"  # metadata, toàn văn markdown, quan hệ văn bản
+
+[[datasets.vbpl.tables]]
+name = "documents"
+files = "documents-*.parquet"
+columns = []  # điền sau khi xem được schema; rỗng = mọi cột trừ embedding
+
+[datasets.hdpl]
+repo_id = "tmquan/thuvienphapluat-vn-hdpl"
+revision = "e814ecbfa1a1c0c32727c2f2ad2498d52f04b8bd"
+role = "eval"  # chỉ dùng làm eval, không hiển thị
+
+[[datasets.hdpl.tables]]
+name = "documents"  # mỗi dòng một cặp hỏi đáp
+files = "documents-*.parquet"
+columns = [
+    "id", "url", "question", "answer", "category", "area", "published_date",
+    "citations", "num_citations", "content_flag_summary", "answer_chars",
+]

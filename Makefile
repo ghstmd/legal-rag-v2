@@ -1,0 +1,33 @@
+.PHONY: setup test lint format ingest ingest-resolve inspect
+
+UV ?= uv
+
+setup:
+	$(UV) sync
+	@if [ -f web/package.json ]; then cd web && npm install; else echo "web/: chưa có package.json, bỏ qua frontend"; fi
+
+test:
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+	$(UV) run pytest
+
+lint:
+	$(UV) run ruff check .
+
+format:
+	$(UV) run ruff format .
+	$(UV) run ruff check --fix .
+
+# Tải parquet HF (đúng revision ghim trong config.toml) vào data/hf/<revision>/,
+# rồi in schema và 3 dòng mẫu mỗi bảng.
+# Bộ nào lỗi thì vẫn tải tiếp bộ khác và vẫn in schema; mã thoát báo lỗi ở cuối.
+ingest:
+	@$(UV) run python -m ingest.download; s=$$?; \
+	$(UV) run python -m ingest.download --inspect; exit $$s
+
+# In SHA mới nhất của từng bộ để cập nhật revision trong config.toml. Không tải gì.
+ingest-resolve:
+	$(UV) run python -m ingest.download --resolve
+
+inspect:
+	$(UV) run python -m ingest.download --inspect
