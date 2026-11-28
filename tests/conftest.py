@@ -52,3 +52,51 @@ def fake_hf(tmp_path: Path) -> Path:
         _with_noise(read_jsonl("hdpl_documents.jsonl")), hd / "documents-00000-of-00001.parquet"
     )
     return root
+
+
+@pytest.fixture
+def fake_hf_vbpl(tmp_path: Path) -> Path:
+    """Hai shard văn bản có schema lệch nhau (cột kiểu null) và một nguồn JSONL."""
+    root = tmp_path / "remote"
+    vb = root / f"tmquan/thuvienphapluat-vn-vbpl@{REVISION}"
+    vb.mkdir(parents=True)
+    pq.write_table(
+        pa.table(
+            {
+                "id": ["1", "2", "3"],
+                "section": ["van-ban", "cong-van", "van-ban"],
+                "is_english": [False, False, True],
+                "status": ["Còn hiệu lực", None, None],
+                "parent_acts": [["91/2015/QH13"], [], []],
+                "vn_text": ["Số: 45/2019/QH14 ...", "Kính gửi ...", ""],
+                "en_text": [None, None, "Law No ..."],
+            }
+        ),
+        vb / "documents-00000-of-00002.parquet",
+    )
+    pq.write_table(
+        pa.table(
+            {
+                "id": ["4", "5"],
+                "section": ["van-ban", "TCVN"],
+                "is_english": [None, False],  # null: không phải bản tiếng Anh
+                "status": pa.nulls(2),  # kiểu null như shard thật
+                "parent_acts": pa.array([[], []], type=pa.list_(pa.null())),
+                "vn_text": ["Số: 01/2020/NĐ-CP ...", "TCVN ..."],
+                "en_text": pa.nulls(2),
+            }
+        ),
+        vb / "documents-00001-of-00002.parquet",
+    )
+
+    qa = root / f"tmquan/pbgdpl-vn-legal-qna@{REVISION}/data"
+    qa.mkdir(parents=True)
+    rows = [
+        {"item_id": 1, "question_text": "Hỏi?", "answer_text": "Đáp.", "sender_name": "A"},
+        {"item_id": 2, "question_text": "Hỏi 2?", "answer_text": "Đáp 2.", "sender_name": None},
+    ]
+    (qa / "qa.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
+    )
+    (qa / "listings.jsonl").write_text("{}\n", encoding="utf-8")
+    return root
