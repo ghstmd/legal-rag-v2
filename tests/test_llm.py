@@ -21,6 +21,7 @@ from agent.llm import (
     ToolSpec,
     TrackedLLM,
     pacific_day,
+    rate_wait_seconds,
 )
 from engine.store import LogStore
 
@@ -90,12 +91,64 @@ def test_gemini_convert_and_call(monkeypatch):
     assert again[1]["parts"][1]["thoughtSignature"] == "sig"
 
 
-def test_gemini_429_is_quota(monkeypatch):
+def _quota_body(quota_id: str, delay: str) -> dict:
+    return {
+        "error": {
+            "code": 429,
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                    "violations": [{"quotaId": quota_id}],
+                },
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": delay},
+            ],
+        }
+    }
+
+
+def test_gemini_429_per_day_is_quota(monkeypatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr("agent.llm.time.sleep", sleeps.append)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    llm = GeminiLLM("m")
+    body = _quota_body("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "20s")
+    llm.client = _client(lambda req: httpx.Response(429, json=body))
+    with pytest.raises(QuotaExceeded):
+        llm.call([{"role": "user", "content": "q"}])
+    assert sleeps == []  # hết lượt ngày: không chờ
+
+
+def test_gemini_429_per_minute_waits_then_succeeds(monkeypatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr("agent.llm.time.sleep", sleeps.append)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    llm = GeminiLLM("m")
+    calls = []
+    ok = {"candidates": [{"content": {"parts": [{"text": "xong"}]}}], "usageMetadata": {}}
+
+    def handler(req):
+        calls.append(1)
+        if len(calls) < 3:
+            body = _quota_body("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "7.5s")
+            return httpx.Response(429, json=body)
+        return httpx.Response(200, json=ok)
+
+    llm.client = _client(handler)
+    before = rate_wait_seconds()
+    assert llm.call([{"role": "user", "content": "q"}]).text == "xong"
+    assert sleeps == [8.5, 8.5]
+    assert rate_wait_seconds() - before == 17.0  # agent trừ phần này khỏi độ trễ
+
+
+def test_429_without_info_gives_up(monkeypatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr("agent.llm.time.sleep", sleeps.append)
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     llm = GeminiLLM("m")
     llm.client = _client(lambda req: httpx.Response(429, text="quota"))
     with pytest.raises(QuotaExceeded):
         llm.call([{"role": "user", "content": "q"}])
+    assert len(sleeps) == 6
 
 
 def test_claude_convert_and_call(monkeypatch):

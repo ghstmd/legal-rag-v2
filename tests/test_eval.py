@@ -105,6 +105,18 @@ def test_run_agent_resumes_and_scores(fixture_db: Path, tmp_path: Path):
     assert rep["so_cau_da_duyet"] == 1 and rep["bo_eval"] == {"a": 1, "b": 2}
 
 
+def test_latency_excludes_rate_limit_wait():
+    q = {"id": "x", "nhom": "a", "dieu_ids": [], "hanh_vi": "tra_loi"}
+    res = {"loai": "tra_loi", "y": [], "thong_ke": {"ms": 95000, "cho_gioi_han_ms": 90000}}
+    row = re_.row_metrics(q, res)
+    assert row["ms"] == 5000 and row["ms_tong"] == 95000
+    old = re_.row_metrics(q, {"loai": "tra_loi", "y": [], "thong_ke": {"ms": 7000}})
+    assert old["ms"] == 7000  # lượt chạy cũ chưa ghi thời gian chờ
+    tong = re_.summarize([row, {**row, "ms": 3000, "ms_tong": 3000, "cho_ms": 0}])["tong"]
+    assert tong["p95_ms"] < 6000 and tong["p95_ms_gom_cho"] > 90000
+    assert tong["so_cau_cho_gioi_han"] == 1
+
+
 def test_judge_one_and_agreement():
     good = FakeLLM([LLMResponse(text='{"dat": [true, false], "giai_thich": "thiếu ý 2"}')])
     j = judge.judge_one(good, "q", "a", ["ý 1", "ý 2"])

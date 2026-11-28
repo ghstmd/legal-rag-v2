@@ -51,11 +51,19 @@ class WebSearch:
         raise WebSearchError("không có dịch vụ tìm web (thiếu GEMINI_API_KEY hoặc TAVILY_API_KEY)")
 
     def search(self, query: str, domains: list[str] | None = None) -> dict[str, Any]:
+        from agent.llm import LLMError
+
         domains = list(domains or self.domains)
         which = self._which()
         if which == "gemini":
             q = f"{query} (ưu tiên nguồn: {', '.join(domains)})"
-            r = self.gemini.grounded_search(q)
+            try:
+                r = self.gemini.grounded_search(q)
+            except LLMError as e:
+                # Grounding có hạn mức riêng; hết thì dùng Tavily nếu có khóa.
+                if self.provider == "auto" and os.environ.get("TAVILY_API_KEY"):
+                    return self._tavily(query, domains)
+                raise WebSearchError(f"tìm web qua Gemini lỗi: {str(e)[:200]}") from e
             if self.logs is not None:
                 from agent.llm import pacific_day
 

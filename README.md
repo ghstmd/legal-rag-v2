@@ -96,9 +96,14 @@ Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
 
 100 câu `hdpl_v0` đã duyệt tay; các bộ còn lại có `"duyet": null`. Báo cáo mới nhất:
 [`eval/reports/BAO_CAO.md`](eval/reports/BAO_CAO.md). Baseline chỉ FTS trên 240 câu có điều
-vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent chạy local bằng Qwen2.5 7B trên 60 câu:
-Recall@20 0,412, precision trích dẫn 0,502, hành vi đúng 0,733 (chi tiết và giới hạn trong báo cáo
-kỹ thuật); số liệu với Gemini cập nhật sau lượt `make eval-quick` đầu tiên.
+vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make eval-quick`):
+
+| | Recall@20 | Precision trích dẫn | Hành vi đúng | Ý chính (model chấm) | p50 |
+|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | 0,535 | 0,712 | 0,867 | 0,545 | 4,9 s |
+| Qwen2.5 7B (local) | 0,412 | 0,502 | 0,733 | 0,330 | 8,6 s |
+
+Chi tiết, độ trễ và giới hạn trong [báo cáo kỹ thuật](docs/bao_cao_ky_thuat.md).
 
 ## Cấu trúc
 

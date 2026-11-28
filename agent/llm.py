@@ -17,6 +17,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
@@ -106,10 +108,56 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def _post(client: httpx.Client, url: str, retries: int = 3, **kw: Any) -> dict[str, Any]:
-    """POST có thử lại khi lỗi mạng hoặc 5xx. 429 báo QuotaExceeded."""
+MAX_RATE_WAIT = 90.0  # giây; chờ lâu hơn thì coi như hết lượt
+_rate_wait = threading.local()
+
+
+def rate_wait_seconds() -> float:
+    """Tổng số giây luồng hiện tại đã chờ vì giới hạn lượt theo phút (429).
+
+    Agent lấy hiệu hai lần đọc để tách thời gian chờ khỏi độ trễ xử lý.
+    """
+    return getattr(_rate_wait, "total", 0.0)
+
+
+def rate_limit_wait(r: httpx.Response) -> float | None:
+    """Số giây cần chờ nếu 429 chỉ là giới hạn theo phút; None nếu hết hạn mức ngày.
+
+    Gemini trả QuotaFailure (quotaId có "PerDay" khi hết lượt trong ngày) và RetryInfo.retryDelay.
+    Claude và các bên khác: dùng header retry-after nếu có.
+    """
+    try:
+        details = r.json().get("error", {}).get("details", [])
+    except ValueError:
+        details = []
+    delay: float | None = None
+    for d in details:
+        kind = d.get("@type", "")
+        if kind.endswith("QuotaFailure"):
+            if any("PerDay" in v.get("quotaId", "") for v in d.get("violations", [])):
+                return None
+        elif kind.endswith("RetryInfo"):
+            m = re.match(r"([\d.]+)s", d.get("retryDelay", ""))
+            if m:
+                delay = float(m.group(1))
+    if delay is None and r.headers.get("retry-after", "").replace(".", "").isdigit():
+        delay = float(r.headers["retry-after"])
+    if delay is None:
+        delay = 20.0  # không rõ: chờ một lúc, quá rate_retries lần thì coi như hết lượt
+    return None if delay > MAX_RATE_WAIT else delay
+
+
+def _post(
+    client: httpx.Client, url: str, retries: int = 3, rate_retries: int = 6, **kw: Any
+) -> dict[str, Any]:
+    """POST có thử lại khi lỗi mạng hoặc 5xx; 429 theo phút thì chờ rồi gọi lại.
+
+    429 do hết hạn mức ngày (hoặc chờ quá lâu) thì báo QuotaExceeded.
+    """
     delay = 2.0
-    for attempt in range(retries):
+    attempt = 0
+    waited = 0
+    while attempt < retries:
         try:
             r = client.post(url, **kw)
         except httpx.TransportError as e:
@@ -117,12 +165,20 @@ def _post(client: httpx.Client, url: str, retries: int = 3, **kw: Any) -> dict[s
                 raise LLMError(f"lỗi mạng: {e}") from e
             time.sleep(delay)
             delay *= 2
+            attempt += 1
             continue
         if r.status_code == 429:
-            raise QuotaExceeded(f"nhà cung cấp báo hết hạn mức (429): {r.text[:300]}")
+            wait = rate_limit_wait(r)
+            if wait is None or waited >= rate_retries:
+                raise QuotaExceeded(f"nhà cung cấp báo hết hạn mức (429): {r.text[:300]}")
+            waited += 1
+            time.sleep(wait + 1.0)
+            _rate_wait.total = rate_wait_seconds() + wait + 1.0
+            continue
         if r.status_code >= 500 and attempt < retries - 1:
             time.sleep(delay)
             delay *= 2
+            attempt += 1
             continue
         if r.status_code >= 400:
             raise LLMError(f"HTTP {r.status_code}: {r.text[:500]}")

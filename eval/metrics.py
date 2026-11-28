@@ -62,7 +62,8 @@ def summarize(rows: list[dict[str, Any]], ks: Sequence[int] = (5, 20)) -> dict[s
     """Gộp chỉ số theo toàn bộ và theo nhóm.
 
     Mỗi row có thể có: nhom, gold (dieu_ids), retrieved (danh sách id theo thứ tự), cited,
-    hanh_vi_vang, hanh_vi, ms, steps, llm_calls, judge (0–1), error.
+    hanh_vi_vang, hanh_vi, ms (không gồm chờ giới hạn lượt), ms_tong, cho_ms, steps, llm_calls,
+    judge (0–1), error.
     """
 
     def block(rs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -93,6 +94,11 @@ def summarize(rows: list[dict[str, Any]], ks: Sequence[int] = (5, 20)) -> dict[s
         if ms:
             out["p50_ms"] = _r(percentile(ms, 50), 0)
             out["p95_ms"] = _r(percentile(ms, 95), 0)
+        waits = [r["cho_ms"] for r in rs if r.get("cho_ms") is not None]
+        if waits:
+            total = [r["ms_tong"] for r in rs if r.get("ms_tong") is not None]
+            out["p95_ms_gom_cho"] = _r(percentile(total, 95), 0)
+            out["so_cau_cho_gioi_han"] = sum(1 for w in waits if w > 0)
         steps = [r["steps"] for r in rs if r.get("steps") is not None]
         if steps:
             out["so_buoc_tb"] = _r(mean(steps), 2)

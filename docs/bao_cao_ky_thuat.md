@@ -54,23 +54,35 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 | nhieu_de_muc | 0,279 | 0,377 | 0,487 |
 | loi_thoi | 0,567 | 0,733 | 0,528 |
 
-Baseline agent trên 60 câu rút gọn, chạy hoàn toàn local bằng Ollama `qwen2.5:7b-instruct`
-(model chấm cũng là Qwen nên điểm ý chính chỉ để tham khảo):
+Agent trên 60 câu rút gọn (`make eval-quick`). Model chấm ý chính là Qwen2.5 7B chạy local,
+nên điểm ý chính chỉ để tham khảo cho tới khi có 50 câu chấm tay:
 
-| Chỉ số | Trước gợi ý | Sau gợi ý |
-|---|---|---|
-| Recall@20 (điều agent đã thấy) | 0,210 | 0,412 |
-| MRR | 0,189 | 0,402 |
-| Precision trích dẫn | 0,473 | 0,502 |
-| Hành vi đúng (trả lời / hỏi lại / từ chối) | 0,717 | 0,733 |
-| Ý chính đúng (model chấm) | 0,213 | 0,330 |
-| p50 / p95 | 7,2 s / 52 s | 8,6 s / 23 s |
+| Chỉ số | Qwen 7B, trước gợi ý | Qwen 7B, sau gợi ý | Gemini 3.5 Flash-Lite |
+|---|---|---|---|
+| Recall@20 (điều agent đã thấy) | 0,210 | 0,412 | 0,535 |
+| MRR | 0,189 | 0,402 | 0,489 |
+| Precision trích dẫn | 0,473 | 0,502 | 0,712 |
+| Recall trích dẫn | – | 0,102 | 0,340 |
+| Hành vi đúng (trả lời / hỏi lại / từ chối) | 0,717 | 0,733 | 0,867 |
+| Ý chính đúng (model chấm) | 0,213 | 0,330 | 0,545 |
+| Cảnh báo lỗi thời đúng | – | 0,50 | 0,67 |
+| p50 / p95 | 7,2 s / 52 s | 8,6 s / 23 s | 4,9 s / 98 s (*) |
+| Số bước trung bình | – | 1,2 | 2,5 |
 
 "Gợi ý" là phản hồi khi trích dẫn sai: nếu model trả lời mà chưa đọc điều nào, phản hồi chỉ rõ các
 id đã tìm thấy cần đọc bằng `doc_dieu` (hoặc nhắc gọi `tim_kiem` khi chưa tra gì). Model 7B
-thường trả lời ngay không tra cứu (trung bình 1,2 bước), không bao giờ gọi `hoi_lai` (0/6 câu) và
-kém FTS đơn thuần ở truy xuất. Kết quả với Gemini (model mặc định) cần chạy `make eval-quick` khi
-có khóa; báo cáo cập nhật trong `eval/reports/BAO_CAO.md`.
+thường trả lời ngay không tra cứu, không bao giờ gọi `hoi_lai` (0/6 câu).
+
+Gemini Flash-Lite (model mặc định) tốt hơn ở mọi chỉ số chất lượng: hỏi lại đúng 2/6 câu, từ chối
+đúng 4/6, gọi tìm web 3 lần, chưa gọi `chuyen_gia` lần nào. Nhóm yếu nhất là `doi_thuong` (câu
+người dân tự viết, precision trích dẫn 0,571). Ở truy xuất, agent vẫn kém FTS đơn thuần một chút
+(Recall@20 0,535 so với 0,585 trên 48 câu có điều vàng của cùng bộ), vì chỉ tra trung bình 2,5 bước.
+
+(*) Gói miễn phí giới hạn số lượt mỗi phút; gặp 429 thì client chờ theo `retryDelay` rồi gọi lại.
+11/60 câu phải chờ như vậy, đẩy p95 lên 98 s; bỏ 11 câu đó thì p50 4,1 s, p95 7,3 s. Lượt này chạy
+trước khi đo thời gian chờ, nên con số trên là ước lượng. Từ nay agent ghi `cho_gioi_han_ms` và eval
+tính `p95_ms` không gồm thời gian chờ (`p95_ms_gom_cho` giữ tổng). Báo cáo đầy đủ:
+`eval/reports/BAO_CAO.md`.
 
 ## Giới hạn đã biết
 

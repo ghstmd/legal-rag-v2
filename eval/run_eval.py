@@ -96,12 +96,18 @@ def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
         "hanh_vi_vang": q.get("hanh_vi"),
     }
     if "loai" in res:  # chế độ agent
+        st = res.get("thong_ke", {})
+        wait = st.get("cho_gioi_han_ms")
         row.update(
             cited=_cited(res),
             hanh_vi=res["loai"],
-            ms=res.get("thong_ke", {}).get("ms"),
-            steps=res.get("thong_ke", {}).get("buoc"),
-            llm_calls=res.get("thong_ke", {}).get("llm_calls"),
+            # Độ trễ xử lý: bỏ thời gian chờ giới hạn lượt theo phút (gói miễn phí), vì nó phụ
+            # thuộc nhịp chạy eval chứ không phải hệ thống. Lượt chạy cũ không có trường này.
+            ms=st["ms"] - wait if st.get("ms") is not None and wait is not None else st.get("ms"),
+            ms_tong=st.get("ms"),
+            cho_ms=wait,
+            steps=st.get("buoc"),
+            llm_calls=st.get("llm_calls"),
             error=res.get("loi"),
             judge=res.get("_cham"),
         )
@@ -278,6 +284,9 @@ def main(argv: list[str] | None = None) -> int:
     from engine.graph import Graph
 
     logs = LogStore(ROOT / paths.get("logs_db", "data/logs.db"))
+    # Không chuyển sang model dự phòng giữa lượt: hết lượt thì dừng, hôm sau chạy tiếp,
+    # để mọi câu trong một báo cáo do cùng một model trả lời.
+    cfg.setdefault("llm", {})["fallback_provider"] = ""
     agent = build_agent(cfg, store, Graph.load(store), logs=logs, cache=True)
     name = args.ten or f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}".replace(
         "/", "_"
