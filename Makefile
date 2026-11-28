@@ -1,4 +1,4 @@
-.PHONY: setup test lint format ingest ingest-resolve inspect build
+.PHONY: setup test lint format ingest ingest-resolve inspect build eval-data
 
 UV ?= uv
 
@@ -38,3 +38,8 @@ inspect:
 # Chỉ dựng cây pháp điển: uv run python -m pipeline.build_db --no-vbpl
 build:
 	$(UV) run python -m pipeline.build_db
+
+# Sinh 100 câu eval từ hdpl vào eval/datasets/hdpl_v0.jsonl (cần data/legal.db).
+# File duyệt tay ghi vào eval/cache/ (không commit). Đặt "duyet": true/false cho từng câu.
+eval-data:
+	$(UV) run python -m pipeline.make_eval
