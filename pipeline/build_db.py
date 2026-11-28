@@ -1,7 +1,11 @@
 """Dựng data/legal.db từ parquet đã tải và xuất báo cáo build.
 
-Hiện có phần pháp điển: bảng nodes (chủ đề > đề mục > chương > điều), fts_dieu, fts_dieu_kd
-và cạnh LIEN_QUAN lấy từ related_note_text. Phần vbpl (documents, NGUON, ...) làm sau.
+Phần pháp điển: bảng nodes (chủ đề > đề mục > chương > điều), fts_dieu, fts_dieu_kd và cạnh
+LIEN_QUAN giữa các điều, lấy từ related_note_text.
+
+Phần vbpl (bộ thuvienphapluat-vn-vbpl): bảng documents (chỉ văn bản mà pháp điển nhắc tới và văn
+bản sửa đổi, thay thế, bãi bỏ chúng), fts_van_ban, cạnh NGUON (điều → văn bản), LIEN_QUAN (điều →
+điều của văn bản gốc) và SUA_DOI, THAY_THE, BAI_BO, HUONG_DAN giữa các văn bản. Xem ingest/vbpl.py.
 
     python -m pipeline.build_db                    # dùng config.toml
     python -m pipeline.build_db --out /tmp/x.db    # ghi ra chỗ khác
@@ -27,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.search import bo_dau
-from ingest.download import DEFAULT_CONFIG, ROOT, hf_dir_from_config, load_datasets
+from ingest.download import DEFAULT_CONFIG, MANIFEST, ROOT, hf_dir_from_config, load_datasets
 from ingest.phapdien import (
     RESOLVED,
     DieuIndex,
@@ -40,8 +44,9 @@ from ingest.phapdien import (
     parse_related_note,
     resolve,
 )
+from ingest.vbpl import Document, link_documents, shard_files
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 UNRESOLVED = ("khong_tim_thay", "mo_ho", "chuong_muc", "khong_phan_tich")
 DEFAULT_REPORT_DIR = ROOT / "eval" / "reports"
 
@@ -78,6 +83,30 @@ CREATE INDEX edges_dst ON edges(dst, type);
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 
+-- Văn bản gốc lấy từ bộ thuvienphapluat-vn-vbpl trên HF (chỉ các văn bản pháp điển nhắc tới
+-- và các văn bản sửa đổi, thay thế, bãi bỏ chúng). Nguồn là thuvienphapluat.vn.
+CREATE TABLE documents (
+  id             TEXT PRIMARY KEY,   -- 'vb:<id trên thuvienphapluat>'
+  so_hieu        TEXT,               -- như dòng "Số:" của văn bản
+  so_hieu_khoa   TEXT,               -- khóa so khớp: chữ hoa, Đ → D, bỏ khoảng trắng
+  loai           TEXT,
+  co_quan        TEXT,
+  title          TEXT NOT NULL,      -- trích yếu tách từ phần đầu toàn văn
+  ngay_ban_hanh  TEXT,               -- ISO
+  ngay_hieu_luc  TEXT,               -- ISO, hiếm khi có
+  tinh_trang     TEXT,               -- chỉ khoảng 3,5% bộ dữ liệu có
+  noi_dung_md    TEXT,               -- toàn văn, có thể rỗng
+  url            TEXT                -- trang thuvienphapluat.vn
+);
+CREATE INDEX documents_so_hieu ON documents(so_hieu_khoa);
+
+-- Toàn văn văn bản gốc, cho tool doc_van_ban
+CREATE VIRTUAL TABLE fts_van_ban USING fts5(
+  title, noi_dung_md,
+  content='documents', content_rowid='rowid',
+  tokenize = 'unicode61 remove_diacritics 0'
+);
+
 -- Nguồn nội dung của fts_dieu: chỉ các nút điều. Trỏ thẳng vào nodes thì fts_dieu sẽ
 -- "thấy" cả chủ đề, đề mục, chương khi quét bảng, rebuild hay integrity-check.
 CREATE VIEW nodes_dieu AS
@@ -111,12 +140,27 @@ NODE_COLUMNS = (
     "path",
 )
 
+DOCUMENT_COLUMNS = (
+    "id",
+    "so_hieu",
+    "so_hieu_khoa",
+    "loai",
+    "co_quan",
+    "title",
+    "ngay_ban_hanh",
+    "ngay_hieu_luc",
+    "tinh_trang",
+    "noi_dung_md",
+    "url",
+)
+
 
 @dataclass(frozen=True)
 class Expect:
     chu_de: int | None = None
     de_muc: int | None = None
     dieu: int | None = None
+    ty_le_nguon_toi_thieu: float | None = None  # tỷ lệ ghi chú nguồn nối được tới văn bản
 
 
 @dataclass(frozen=True)
@@ -124,9 +168,12 @@ class Check:
     ten: str
     mong_doi: Any
     thuc_te: Any
+    so_sanh: str = "=="  # == | >=
 
     @property
     def dat(self) -> bool:
+        if self.so_sanh == ">=":
+            return self.thuc_te >= self.mong_doi
         return self.mong_doi == self.thuc_te
 
 
@@ -239,9 +286,18 @@ class Edge:
     note: str | None
 
 
-def related_edges(t: PhapdienTables) -> tuple[list[Edge], dict[str, Any], list[dict[str, Any]]]:
-    """Cạnh LIEN_QUAN, thống kê và danh sách mục không phân giải được (giữ nguyên văn)."""
+@dataclass
+class RelatedResult:
+    edges: list[Edge]
+    summary: dict[str, Any]
+    unresolved: list[dict[str, Any]]  # mục không phân giải được, giữ nguyên văn
+    external: list[tuple[str, str]]  # (record_id, mục trỏ tới điều của văn bản gốc)
+
+
+def related_edges(t: PhapdienTables) -> RelatedResult:
+    """Cạnh LIEN_QUAN giữa các điều pháp điển, thống kê và các mục còn lại."""
     index = DieuIndex(t.documents)
+    external: list[tuple[str, str]] = []
     edges: dict[tuple[str, str], Edge] = {}
     stats: Counter[str] = Counter()
     unresolved: list[dict[str, Any]] = []
@@ -261,6 +317,7 @@ def related_edges(t: PhapdienTables) -> tuple[list[Edge], dict[str, Any], list[d
             stats["muc"] += 1
             if item.kind == "ngoai_phap_dien":
                 stats["ngoai_phap_dien"] += 1
+                external.append((src.record_id, item.raw))
                 continue
             if item.kind == "rong":
                 stats["muc_rong"] += 1
@@ -308,7 +365,8 @@ def related_edges(t: PhapdienTables) -> tuple[list[Edge], dict[str, Any], list[d
         },
         "ghi_chu_giai_thich": (
             "ngoai_phap_dien: mục trỏ tới điều của văn bản gốc, không phải điều pháp điển; "
-            "chỉ đếm, để phần vbpl xử lý. muc_rong: mảnh vụn như 'của', ';' trong dữ liệu gốc. "
+            "phần vbpl nối chúng thành LIEN_QUAN điều → văn bản (xem vbpl.lien_quan_van_ban). "
+            "muc_rong: mảnh vụn như 'của', ';' trong dữ liệu gốc. "
             "tieu_de_lech: số hiệu duy nhất nhưng tên trong ghi chú khác tên điều; vẫn nối cạnh, "
             "note có cờ tieu_de_lech. khong_phan_giai: khong_tim_thay (số hiệu không có trong "
             "documents), mo_ho (còn nhiều ứng viên sau khi lọc theo tên, đề mục, chủ đề), "
@@ -316,7 +374,7 @@ def related_edges(t: PhapdienTables) -> tuple[list[Edge], dict[str, Any], list[d
             "sai khung)."
         ),
     }
-    return list(edges.values()), summary, unresolved
+    return RelatedResult(list(edges.values()), summary, unresolved, external)
 
 
 # --------------------------------------------------------------------------- ghi DB
@@ -332,7 +390,13 @@ def _git_commit() -> str:
         return ""
 
 
-def write_db(path: Path, nodes: list[Node], edges: list[Edge], meta: dict[str, str]) -> None:
+def write_db(
+    path: Path,
+    nodes: list[Node],
+    edges: list[Edge],
+    meta: dict[str, str],
+    documents: list[Document] | None = None,
+) -> None:
     if path.exists():
         path.unlink()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -345,6 +409,15 @@ def write_db(path: Path, nodes: list[Node], edges: list[Edge], meta: dict[str, s
         con.executemany(
             f"INSERT INTO nodes ({', '.join(NODE_COLUMNS)}) VALUES ({placeholders})",
             ([getattr(n, c) for c in NODE_COLUMNS] for n in nodes),
+        )
+        placeholders = ", ".join("?" * len(DOCUMENT_COLUMNS))
+        con.executemany(
+            f"INSERT INTO documents ({', '.join(DOCUMENT_COLUMNS)}) VALUES ({placeholders})",
+            ([getattr(d, c) for c in DOCUMENT_COLUMNS] for d in documents or ()),
+        )
+        con.execute(
+            "INSERT INTO fts_van_ban (rowid, title, noi_dung_md) "
+            "SELECT rowid, title, noi_dung_md FROM documents"
         )
         con.executemany(
             "INSERT INTO edges (src, dst, type, note) VALUES (?, ?, ?, ?)",
@@ -362,6 +435,8 @@ def write_db(path: Path, nodes: list[Node], edges: list[Edge], meta: dict[str, s
         con.execute("INSERT INTO fts_dieu_kd (fts_dieu_kd) VALUES ('optimize')")
         # So chỉ mục với nội dung trong nodes_dieu; lệch thì sqlite báo lỗi và build dừng.
         con.execute("INSERT INTO fts_dieu (fts_dieu, rank) VALUES ('integrity-check', 1)")
+        con.execute("INSERT INTO fts_van_ban (fts_van_ban) VALUES ('optimize')")
+        con.execute("INSERT INTO fts_van_ban (fts_van_ban, rank) VALUES ('integrity-check', 1)")
         con.executemany("INSERT INTO meta (key, value) VALUES (?, ?)", sorted(meta.items()))
         con.commit()
         con.execute("ANALYZE")
@@ -381,14 +456,36 @@ def build(
     expect: Expect,
     today: date | None = None,
     log=print,
+    vbpl_revision: str | None = None,
 ) -> tuple[bool, Path]:
-    """Dựng DB và ghi báo cáo. Trả về (mọi kiểm tra đạt, đường dẫn báo cáo)."""
+    """Dựng DB và ghi báo cáo. Trả về (mọi kiểm tra đạt, đường dẫn báo cáo).
+
+    vbpl_revision None thì bỏ phần vbpl (chỉ dựng cây pháp điển)."""
     today = today or date.today()
     t = load_tables(hf_root, revision)
     log(f"đọc {len(t.documents)} điều, {len(t.tree_nodes)} nút cây từ {hf_root / revision}")
     nodes = build_nodes(t)
-    edges, lien_quan, unresolved = related_edges(t)
+    rel = related_edges(t)
+    edges = list(rel.edges)
     checks = data_checks(t, nodes, expect)
+
+    vbpl_report: dict[str, Any] | None = None
+    vbpl_unresolved: list[dict[str, Any]] = []
+    documents: list[Document] = []
+    if vbpl_revision is not None:
+        files = shard_files(_vbpl_dir(hf_root, vbpl_revision))
+        links = link_documents(t.documents, rel.external, files, log=log)
+        documents = links.documents
+        edges += [
+            Edge(e.src, e.dst, e.type, json.dumps(e.note, ensure_ascii=False)) for e in links.edges
+        ]
+        vbpl_report = links.report
+        vbpl_unresolved = links.unresolved
+        if expect.ty_le_nguon_toi_thieu is not None:
+            ratio = links.report["ghi_chu_nguon"]["ty_le_noi_duoc"]
+            checks.append(
+                Check("ty_le_ghi_chu_nguon_noi_duoc", expect.ty_le_nguon_toi_thieu, ratio, ">=")
+            )
     ok = all(c.dat for c in checks)
 
     built_at = datetime.now(UTC).isoformat(timespec="seconds")
@@ -399,8 +496,10 @@ def build(
         "build_commit": commit,
         "built_at": built_at,
     }
+    if vbpl_revision is not None:
+        meta["hf_revision_vbpl"] = vbpl_revision
     part = out.with_name(out.name + ".part")
-    write_db(part, nodes, edges, meta)
+    write_db(part, nodes, edges, meta, documents)
     if ok:
         os.replace(part, out)
 
@@ -411,18 +510,23 @@ def build(
         "build_commit": commit,
         "schema_version": SCHEMA_VERSION,
         "hf_revision_phapdien": revision,
+        "hf_revision_vbpl": vbpl_revision,
         "db": str(out if ok else part),
         "dat": ok,
         "so_nut": {
             **{k: kinds[k] for k in ("chu_de", "de_muc", "chuong", "dieu")},
             "tong": len(nodes),
         },
+        "so_van_ban": len(documents),
         "so_canh": {**dict(sorted(edge_types.items())), "tong": len(edges)},
         "kiem_tra": [{**asdict(c), "dat": c.dat} for c in checks],
         "du_lieu": data_notes(t, nodes),
-        "lien_quan": lien_quan,
-        "khong_phan_giai_chi_tiet": unresolved,
+        "lien_quan": rel.summary,
+        "khong_phan_giai_chi_tiet": rel.unresolved,
     }
+    if vbpl_report is not None:
+        report["vbpl"] = vbpl_report
+        report["vbpl_khong_phan_giai"] = vbpl_unresolved
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / f"build-{today.isoformat()}.json"
     report_path.write_text(
@@ -431,10 +535,19 @@ def build(
 
     log(
         f"nút: {report['so_nut']}; cạnh: {report['so_canh']}; "
-        f"tham chiếu không phân giải được: {lien_quan['khong_phan_giai']['tong']}"
+        f"tham chiếu không phân giải được: {rel.summary['khong_phan_giai']['tong']}"
     )
+    if vbpl_report is not None:
+        g = vbpl_report["ghi_chu_nguon"]
+        log(
+            f"văn bản: {len(documents)}; ghi chú nguồn nối được {g['noi_duoc']}/{g['tong']} "
+            f"({g['ty_le_noi_duoc']:.1%})"
+        )
     for c in checks:
-        log(f"  {'đạt ' if c.dat else 'LỖI '} {c.ten}: mong đợi {c.mong_doi}, thực tế {c.thuc_te}")
+        log(
+            f"  {'đạt ' if c.dat else 'LỖI '} {c.ten}: mong đợi {c.so_sanh} {c.mong_doi}, "
+            f"thực tế {c.thuc_te}"
+        )
     log(f"báo cáo: {report_path}")
     if ok:
         log(f"DB: {out}")
@@ -443,10 +556,25 @@ def build(
     return ok, report_path
 
 
+def _vbpl_dir(hf_root: Path, revision: str) -> Path:
+    rev_dir = hf_root / revision
+    manifest = rev_dir / MANIFEST
+    if not manifest.exists():
+        raise PhapdienError(f"không có {manifest}; chạy `make ingest` trước")
+    got = json.loads(manifest.read_text(encoding="utf-8")).get("revision")
+    if got != revision:
+        raise PhapdienError(f"{manifest}: revision {got!r} khác revision trong config {revision!r}")
+    return rev_dir / "documents"
+
+
 def _expect_from_config(cfg: dict[str, Any]) -> Expect:
     e = cfg.get("build", {}).get("phapdien", {})
+    v = cfg.get("build", {}).get("vbpl", {})
     return Expect(
-        chu_de=e.get("expect_chu_de"), de_muc=e.get("expect_de_muc"), dieu=e.get("expect_dieu")
+        chu_de=e.get("expect_chu_de"),
+        de_muc=e.get("expect_de_muc"),
+        dieu=e.get("expect_dieu"),
+        ty_le_nguon_toi_thieu=v.get("min_ty_le_ghi_chu_nguon"),
     )
 
 
@@ -456,6 +584,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--hf-dir", type=Path, help="mặc định paths.hf_dir trong config")
     ap.add_argument("--out", type=Path, help="mặc định paths.legal_db trong config")
     ap.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
+    ap.add_argument("--no-vbpl", action="store_true", help="bỏ phần vbpl, chỉ dựng cây pháp điển")
     args = ap.parse_args(argv)
 
     with args.config.open("rb") as f:
@@ -468,11 +597,17 @@ def main(argv: list[str] | None = None) -> int:
     if not out.is_absolute():
         out = ROOT / out
     hf_root = args.hf_dir or hf_dir_from_config(args.config)
+    vbpl_rev = ds["vbpl"].revision if "vbpl" in ds and not args.no_vbpl else None
     try:
         ok, _ = build(
-            hf_root, ds["phapdien"].revision, out, args.report_dir, _expect_from_config(cfg)
+            hf_root,
+            ds["phapdien"].revision,
+            out,
+            args.report_dir,
+            _expect_from_config(cfg),
+            vbpl_revision=vbpl_rev,
         )
-    except PhapdienError as e:
+    except (PhapdienError, FileNotFoundError) as e:
         print(f"LỖI: {e}", file=sys.stderr)
         return 2
     return 0 if ok else 1

@@ -1,8 +1,9 @@
 {
-  "built_at": "2026-11-28T08:38:57+00:00",
-  "build_commit": "9711ec14f6ea7e3200a35ceca97034bcd697d111",
-  "schema_version": "1",
+  "built_at": "2026-11-28T11:04:16+00:00",
+  "build_commit": "efa12505bb53c9b44974456952c88805c3eb42d0",
+  "schema_version": "2",
   "hf_revision_phapdien": "a1b6860c821b7142ffe2385178af4e4bb6f86aff",
+  "hf_revision_vbpl": "705ade585384108ded5fc30f40a06fe110bdff22",
   "db": "/home/tmd/projects/RAG/legal-rag-v2/data/legal.db",
   "dat": true,
   "so_nut": {
@@ -12,57 +13,78 @@
     "dieu": 65967,
     "tong": 69093
   },
+  "so_van_ban": 5870,
   "so_canh": {
-    "LIEN_QUAN": 42910,
-    "tong": 42910
+    "BAI_BO": 526,
+    "HUONG_DAN": 62,
+    "LIEN_QUAN": 46283,
+    "NGUON": 69857,
+    "SUA_DOI": 1131,
+    "THAY_THE": 298,
+    "tong": 118157
   },
   "kiem_tra": [
     {
       "ten": "so_chu_de",
       "mong_doi": 43,
       "thuc_te": 43,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "so_de_muc",
       "mong_doi": 202,
       "thuc_te": 202,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "so_dieu",
       "mong_doi": 65967,
       "thuc_te": 65967,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "record_id_trung",
       "mong_doi": 0,
       "thuc_te": 0,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "dieu_co_de_muc_ngoai_cay",
       "mong_doi": 0,
       "thuc_te": 0,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "dieu_lech_chu_de",
       "mong_doi": 0,
       "thuc_te": 0,
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "de_muc_lech_bang_subjects",
       "mong_doi": [],
       "thuc_te": [],
+      "so_sanh": "==",
       "dat": true
     },
     {
       "ten": "de_muc_co_cha_khong_phai_chu_de",
       "mong_doi": 0,
       "thuc_te": 0,
+      "so_sanh": "==",
+      "dat": true
+    },
+    {
+      "ten": "ty_le_ghi_chu_nguon_noi_duoc",
+      "mong_doi": 0.95,
+      "thuc_te": 0.9758,
+      "so_sanh": ">=",
       "dat": true
     }
   ],
@@ -115,7 +137,7 @@
       "chuong_muc": 1421,
       "khong_phan_tich": 42
     },
-    "ghi_chu_giai_thich": "ngoai_phap_dien: mục trỏ tới điều của văn bản gốc, không phải điều pháp điển; chỉ đếm, để phần vbpl xử lý. muc_rong: mảnh vụn như 'của', ';' trong dữ liệu gốc. tieu_de_lech: số hiệu duy nhất nhưng tên trong ghi chú khác tên điều; vẫn nối cạnh, note có cờ tieu_de_lech. khong_phan_giai: khong_tim_thay (số hiệu không có trong documents), mo_ho (còn nhiều ứng viên sau khi lọc theo tên, đề mục, chủ đề), chuong_muc (trỏ tới cả chương/mục/phần), khong_phan_tich (mục hoặc cả ghi chú sai khung)."
+    "ghi_chu_giai_thich": "ngoai_phap_dien: mục trỏ tới điều của văn bản gốc, không phải điều pháp điển; phần vbpl nối chúng thành LIEN_QUAN điều → văn bản (xem vbpl.lien_quan_van_ban). muc_rong: mảnh vụn như 'của', ';' trong dữ liệu gốc. tieu_de_lech: số hiệu duy nhất nhưng tên trong ghi chú khác tên điều; vẫn nối cạnh, note có cờ tieu_de_lech. khong_phan_giai: khong_tim_thay (số hiệu không có trong documents), mo_ho (còn nhiều ứng viên sau khi lọc theo tên, đề mục, chủ đề), chuong_muc (trỏ tới cả chương/mục/phần), khong_phan_tich (mục hoặc cả ghi chú sai khung)."
   },
   "khong_phan_giai_chi_tiet": [
     {
@@ -25554,6 +25576,1968 @@
       "src": "20c2309b48292450",
       "ly_do": "khong_tim_thay",
       "muc": "Điều 19.6.TL.1.1. Phạm vi điều chỉnh và đối tượng áp dụng"
+    }
+  ],
+  "vbpl": {
+    "chi_muc": {
+      "so_van_ban_vbpl": 413123,
+      "co_so_hieu": 406808,
+      "so_hieu_trung": 30796
+    },
+    "ghi_chu_nguon": {
+      "goc_ban_sao": 487,
+      "goc_duy_nhat": 58508,
+      "goc_khong_tim_thay": 1420,
+      "goc_mo_ho": 80,
+      "goc_theo_loai": 5369,
+      "khong_co_so_hieu": 95,
+      "rong": 8,
+      "tong": 65959,
+      "noi_duoc": 64364,
+      "ty_le_noi_duoc": 0.9758
+    },
+    "van_ban_tac_dong": {
+      "ban_sao": 8,
+      "duy_nhat": 5426,
+      "khong_ro_hanh_vi": 221,
+      "khong_tim_thay": 55,
+      "mo_ho": 2,
+      "theo_loai": 59
+    },
+    "lien_quan_van_ban": {
+      "ban_sao": 112,
+      "duy_nhat": 3079,
+      "khong_co_so_hieu": 3910,
+      "khong_tim_thay": 28,
+      "theo_loai": 201
+    },
+    "quan_he_vbpl": {
+      "van_ban_co_trich_dan_toi_van_ban_nguon": 169367,
+      "ban_sao_bo_qua": 7,
+      "dich_khong_tim_thay": 28,
+      "dich_mo_ho": 2,
+      "dich_ngoai_tap": 410,
+      "het_hieu_luc": 151,
+      "hieu_luc_bai_bo": 90,
+      "hieu_luc_thay_the": 298,
+      "trich_yeu": 719
+    },
+    "van_ban": {
+      "tong": 5870,
+      "theo_vai_tro": {
+        "duoc_nhac_trong_trich_yeu": 266,
+        "goc": 4316,
+        "lien_quan": 941,
+        "tac_dong": 646,
+        "tac_dong_tu_vbpl": 1168
+      },
+      "thieu_toan_van": 0,
+      "co_tinh_trang": 1370,
+      "khong_tach_duoc_trich_yeu": 61
+    },
+    "so_canh": {
+      "BAI_BO": 526,
+      "HUONG_DAN": 62,
+      "LIEN_QUAN": 3373,
+      "NGUON": 69857,
+      "SUA_DOI": 1131,
+      "THAY_THE": 298
+    },
+    "canh_trung": {
+      "nguon": 0,
+      "quan_he": 5052,
+      "lien_quan": 19
+    },
+    "mau_quan_he_vbpl": {
+      "trich_yeu": [
+        {
+          "src": "vb:101454",
+          "dst": "vb:68424",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "QUY ĐỊNH CHI TIẾT VÀ HƯỚNG DẪN THI HÀNH MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 77/2008/NĐ-CP NGÀY 16 THÁNG 7 NĂM 2008 CỦA CHÍNH PHỦ VỀ TƯ VẤN PHÁP LUẬT"
+        },
+        {
+          "src": "vb:126035",
+          "dst": "vb:54106",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ QUY ĐỊNH CỦA THÔNG TƯ SỐ 05/2007/TT-UBTDTT NGÀY 20 THÁNG 7 NĂM 2007 CỦA ỦY BAN THỂ DỤC THỂ THAO HƯỚNG"
+        },
+        {
+          "src": "vb:128612",
+          "dst": "vb:120653",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "HƯỚNG DẪN NGHỊ ĐỊNH SỐ 20/2011/NĐ-CP NGÀY 23/3/2011 CỦA CHÍNH PHỦ QUY ĐỊNH CHI TIẾT VÀ HƯỚNG DẪN"
+        },
+        {
+          "src": "vb:128721",
+          "dst": "vb:64482",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 36/2008/NĐ-CP NGÀY 28 THÁNG 3 NĂM 2008 CỦA CHÍNH PHỦ VỀ QUẢN LÝ TÀU BAY K"
+        },
+        {
+          "src": "vb:129987",
+          "dst": "vb:123367",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA THÔNG TƯ SỐ 11/2011/TT-NHNN NGÀY 29/4/2011 CỦA NGÂN HÀNG NHÀ NƯỚC VIỆT NAM QUY ĐỊNH VỀ"
+        },
+        {
+          "src": "vb:133048",
+          "dst": "vb:128046",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA THÔNG TƯ SỐ 17/2011/TT-NHNN NGÀY 18 THÁNG 8 NĂM 2011 QUY ĐỊNH VỀ VIỆC CHO VAY CÓ BẢO ĐẢ"
+        },
+        {
+          "src": "vb:134252",
+          "dst": "vb:96363",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "HƯỚNG DẪN THỰC HIỆN MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 89/2009/NĐ-CP NGÀY 19 THÁNG 10 NĂM 2009 CỦA CHÍNH PHỦ VỀ HOẠT ĐỘNG ĐỐI NG"
+        },
+        {
+          "src": "vb:135399",
+          "dst": "vb:50086",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA QUYẾT ĐỊNH SỐ 139/2002/QĐ-TTG NGÀY 15 THÁNG 10 NĂM 2002 CỦA THỦ TƯỚNG CHÍNH PHỦ VỀ KHÁM,"
+        },
+        {
+          "src": "vb:138019",
+          "dst": "vb:104561",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 45/2010/NĐ-CP NGÀY 21 THÁNG 4 NĂM 2010 CỦA CHÍNH PHỦ QUY ĐỊNH VỀ TỔ CHỨC,"
+        },
+        {
+          "src": "vb:138774",
+          "dst": "vb:123367",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA THÔNG TƯ SỐ 11/2011/TT-NHNN NGÀY 29/4/2011 CỦA THỐNG ĐỐC NGÂN HÀNG NHÀ NƯỚC VIỆT NAM QU"
+        },
+        {
+          "src": "vb:139174",
+          "dst": "vb:99883",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA THÔNG TƯ SỐ 04/2009/TT-BVHTTDL , THÔNG TƯ SỐ 07/2011/TT-BVHTTDL , QUYẾT ĐỊNH SỐ 55/1999/QĐ"
+        },
+        {
+          "src": "vb:139697",
+          "dst": "vb:137569",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "HƯỚNG DẪN MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 24/2012/NĐ-CP NGÀY 03 THÁNG 4 NĂM 2012 CỦA CHÍNH PHỦ VỀ QUẢN LÝ HOẠT ĐỘNG"
+        },
+        {
+          "src": "vb:139765",
+          "dst": "vb:117623",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "QUY ĐỊNH CHI TIẾT THI HÀNH MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 06/2011/NĐ-CP NGÀY 14 THÁNG 01 NĂM 2011 CỦA CHÍNH PHỦ VỀ HỖ TRỢ NGƯỜI CAO"
+        },
+        {
+          "src": "vb:143739",
+          "dst": "vb:138018",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "HƯỚNG DẪN NGHỊ ĐỊNH SỐ 32/2012/NĐ-CP NGÀY 12 THÁNG 4 NĂM 2012 CỦA CHÍNH PHỦ VỀ QUẢN LÝ XUẤT KHẨU"
+        },
+        {
+          "src": "vb:147256",
+          "dst": "vb:54797",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 136/2007/NĐ-CP NGÀY 17 THÁNG 8 NĂM 2007 VỀ XUẤT CẢNH, NHẬP CẢNH CỦA CÔNG D"
+        },
+        {
+          "src": "vb:149144",
+          "dst": "vb:16923",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 30/2007/NĐ-CP NGÀY 01 THÁNG 3 NĂM 2007 CỦA CHÍNH PHỦ VỀ KINH DOANH XỔ SỐ"
+        },
+        {
+          "src": "vb:149966",
+          "dst": "vb:131987",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG THÔNG TƯ SỐ 152/2011/TT-BTC NGÀY 11/11/2011 HƯỚNG DẪN THI HÀNH NGHỊ ĐỊNH SỐ 67/2011/NĐ-"
+        },
+        {
+          "src": "vb:152870",
+          "dst": "vb:137918",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "HƯỚNG DẪN MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 28/2012/NĐ-CP NGÀY 10 THÁNG 4 NĂM 2012 CỦA CHÍNH PHỦ QUY ĐỊNH CHI TIẾT VÀ"
+        },
+        {
+          "src": "vb:162814",
+          "dst": "vb:139487",
+          "type": "HUONG_DAN",
+          "nguon": "trich_yeu",
+          "ngu_canh": "QUY ĐỊNH CHI TIẾT MỘT SỐ NỘI DUNG CỦA NGHỊ ĐỊNH SỐ 45/2012/NĐ-CP NGÀY 21 THÁNG 5 NĂM 2012 CỦA CHÍNH PHỦ VỀ KHUYẾN CÔNG"
+        },
+        {
+          "src": "vb:173620",
+          "dst": "vb:12650",
+          "type": "SUA_DOI",
+          "nguon": "trich_yeu",
+          "ngu_canh": "SỬA ĐỔI, BỔ SUNG MỘT SỐ ĐIỀU CỦA NGHỊ ĐỊNH SỐ 61/2006/NĐ-CP NGÀY 20 THÁNG 6 NĂM 2006 CỦA CHÍNH PHỦ VỀ CHÍNH SÁCH ĐỐI VỚ"
+        }
+      ],
+      "het_hieu_luc": [
+        {
+          "src": "vb:108130",
+          "dst": "vb:12983",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 8 năm 2010. 2. Nghị quyết số 66/2006/QH11 về dự án, công trình quan trọng quốc gia trình Quốc hội quyết định chủ trương đầu tư hết hiệu lực kể từ ngày Nghị quyết này có hiệu lực. 3."
+        },
+        {
+          "src": "vb:287605",
+          "dst": "vb:128590",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "sử dụng séc; Điều 2 Thông tư số 23/2011/TT-NHNN ngày 31/8/2011 về phương án đơn giản hóa thủ tục hành chính lĩnh vực hoạt động thanh toán và các lĩnh vực khác theo Nghị quyết của Chính phủ về đơn giản hóa thủ tục hành chính thuộc phạm vi chức năng quản lý của Ngân hàng Nhà nước hết hiệu lực kể từ ng"
+        },
+        {
+          "src": "vb:292319",
+          "dst": "vb:205242",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "Khoản 2 Điều 28 của Nghị định số 95/2013/NĐ-CP ngày 22 tháng 8 năm 2013 của Chính phủ quy định xử phạt vi phạm hành chính trong lĩnh vực lao động, bảo hiểm xã hội và đưa người lao động Việt Nam đi làm việc ở nước ngoài theo hợp đồng đã được sửa đổi, bổ sung tại Nghị định này sẽ hết hiệu lực kể từ ng"
+        },
+        {
+          "src": "vb:315421",
+          "dst": "vb:22545",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "2016. 2. Điều 13 của Nghị định số 112/2007/NĐ-CP ngày 26 tháng 6 năm 2007 của Chính phủ quy định chi tiết và hướng dẫn thi hành một số điều của Luật thể dục, thể thao hết hiệu lực từ ngày Nghị định này có hiệu lực. Điều"
+        },
+        {
+          "src": "vb:315855",
+          "dst": "vb:461904",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "khí tượng thuỷ văn; Thông tư số 20/2020/TT-BTNMT ngày 30 tháng 12 năm 2020 của Bộ trưởng Bộ Tài nguyên và Môi trường ban hành Định mức kinh tế - kỹ thuật đánh giá chất lượng tài liệu khí tượng thuỷ văn bề mặt hết hiệu lực kể từ ngày Thông tư này có hiệu lực thi hành,"
+        },
+        {
+          "src": "vb:356282",
+          "dst": "vb:133717",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "lịch ; khoản 4 Điều 2 Nghị định số 01/2012/NĐ-CP ngày 04 tháng 01 năm 2012 của Chính phủ sửa đổi, bổ sung, thay thế hoặc bãi bỏ, hủy bỏ các quy định có liên quan đến thủ tục hành chính thuộc phạm vi chức năng quản lý của Bộ Văn hóa, Thể thao và Du lịch hết hiệu lực kể từ ngày Nghị định này có hiệu l"
+        },
+        {
+          "src": "vb:383767",
+          "dst": "vb:222017",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 5 năm 2018. 2. Thông tư liên tịch số 26/2014/TTLT-BTC-BCT ngày 18 tháng 2 năm 2014 của Bộ Tài chính, Bộ Công Thương hướng dẫn trình tự lập, quản lý, sử dụng kinh phí khuyến công quốc gia và kinh phí khuyến công địa phương hết hiệu lực thi hành kể từ ngày Thông tư này có hiệu lực thi hành."
+        },
+        {
+          "src": "vb:384077",
+          "dst": "vb:300348",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 7 năm 2018. 2. Thông tư liên tịch số 37/2015/TTLT-BYT-BTC ngày 29 tháng 10 năm 2015 của Bộ Y tế - Bộ Tài chính quy định thống nhất giá dịch vụ khám bệnh, chữa bệnh bảo hiểm y tế giữa các bệnh viện cùng hạng trên toàn quốc và các văn bản hướng dẫn thực hiện Thông tư này hết hiệu lực thi hành kể"
+        },
+        {
+          "src": "vb:423306",
+          "dst": "vb:282936",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 11 năm 2019. 2. Thông tư số 18/2015/TT-BYT ngày 14 tháng 7 năm 2015 của Bộ trưởng Bộ Y tế ban hành quy trình giám định pháp y tâm thần và biểu mẫu sử dụng trong giám định pháp y tâm thần hết hiệu lực kể từ ngày Thông tư này có hiệu lực. Điều"
+        },
+        {
+          "src": "vb:423654",
+          "dst": "vb:241093",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "01 tháng 11 năm 2019. Thông tư số 20/2014/TT-BYT ngày 12 tháng 6 năm 2014 của Bộ trưởng Bộ Y tế quy định tỷ lệ tổn thương cơ thể sử dụng trong giám định pháp y, giám định pháp y tâm thần hết hiệu lực kể từ ngày Thông tư này có hiệu lực thi hành."
+        },
+        {
+          "src": "vb:446962",
+          "dst": "vb:49586",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "40, Điều 41 và Điều 43 Nghị định số 26/2002/NĐ-CP ngày 21 tháng 3 năm 2002 của Chính phủ về sĩ quan dự bị Quân đội nhân dân Việt Nam hết hiệu lực thi hành kể từ ngày Nghị định này có hiệu lực thi"
+        },
+        {
+          "src": "vb:448140",
+          "dst": "vb:86231",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 9 năm 2020. 2. Thông tư liên tịch số 48/2009/TTLT-BTC-BNN ngày 12 tháng 3 năm 2009 của Liên Bộ Tài chính - Bộ Nông nghiệp và Phát triển nông thôn hướng dẫn chế độ quản lý, sử dụng và thanh quyết toán kinh phí sự nghiệp kinh tế duy tu, bảo dưỡng đê điều hết hiệu lực thi hành kể từ ngày Thông tư"
+        },
+        {
+          "src": "vb:456590",
+          "dst": "vb:395823",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 01 năm 2021. 2. Thông tư số 61/2018/TT-BTC ngày 26/7/2018 của Bộ Tài chính quy định nội dung và mức chi để thực hiện chế độ dinh dưỡng đối với huấn luyện viên, vận động viên thể thao thành tích cao hết hiệu lực thi hành kể từ ngày Thông tư này có hiệu lực thi hành."
+        },
+        {
+          "src": "vb:461560",
+          "dst": "vb:318841",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "quản lý hành chính. 3. Thông tư liên tịch số 102/2016/TTLT-BTC-BGTVT ngày 29 tháng 6 năm 2016 của liên Bộ Tài chính - Bộ Giao thông vận tải hướng dẫn chế độ lập dự toán, quản lý, cấp phát và thanh quyết toán vốn sự nghiệp kinh tế đường thủy nội địa hết hiệu lực thi hành kể từ ngày Thông tư này có hi"
+        },
+        {
+          "src": "vb:468265",
+          "dst": "vb:396446",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "52/2014/NĐ-CP ; Điều 10, Điều 12 Nghị định số 140/2018/NĐ-CP hết hiệu lực kể từ ngày Nghị định này có hiệu lực thi"
+        },
+        {
+          "src": "vb:484771",
+          "dst": "vb:257236",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 11 năm 2021. 2. Thông tư số 07/2014/TT-TTCP ngày 31 tháng 10 năm 2014 của Thanh tra Chính phủ quy định quy trình xử lý đơn khiếu nại, đơn tố cáo, đơn kiến nghị, đơn phản ánh hết hiệu lực kể từ ngày Thông tư này có hiệu lực pháp"
+        },
+        {
+          "src": "vb:484773",
+          "dst": "vb:257241",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 11 năm 2021. 2. Thông tư số 06/2014/TT-TTCP ngày 31 tháng 10 năm 2014 của Thanh tra Chính phủ quy định quy trình tiếp công dân hết hiệu lực kể từ ngày Thông tư này có hiệu lực pháp"
+        },
+        {
+          "src": "vb:494636",
+          "dst": "vb:282421",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 01 năm 2022. 2. Thông tư liên tịch số 17/2015/TTLT-BYT-BLĐTBXH-BCA ngày 09 tháng 7 năm 2015 của Bộ trưởng Bộ Y tế, Bộ trưởng Bộ Lao động - Thương binh và Xã hội và Bộ trưởng Bộ Công an quy định thẩm quyền, thủ tục và quy trình xác định tình trạng nghiện ma túy hết hiệu lực kể từ ngày Thông tư "
+        },
+        {
+          "src": "vb:496456",
+          "dst": "vb:324198",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "tháng 02 năm 2022. 2. Thông tư số 01/2017/TT-BTTTT ngày 16 tháng 02 năm 2017 của Bộ trưởng Bộ Thông tin và Truyền thông ban hành Danh mục sản phẩm công nghệ thông tin trọng điểm hết hiệu lực kể từ ngày thông tư này có hiệu lực thi hành."
+        },
+        {
+          "src": "vb:497263",
+          "dst": "vb:318971",
+          "type": "BAI_BO",
+          "nguon": "het_hieu_luc",
+          "ngu_canh": "năm 2022. 2. Điều 5 Thông tư số 18/2016/TT-BYT ngày 30 tháng 6 năm 2016 của Bộ trưởng Bộ Y tế quy định Danh mục kỹ thuật, danh mục vật tư y tế dùng trong phục hồi chức năng và việc chi trả chi phí phục hồi chức năng ban ngày thuộc phạm vi thanh toán của Quỹ bảo hiểm y tế hết hiệu lực kể từ ngày Thôn"
+        }
+      ],
+      "hieu_luc_bai_bo": [
+        {
+          "src": "vb:133997",
+          "dst": "vb:92526",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "- 18: 2012/BNNPTNT Điều 2. Hiệu lực thi hành 1. Thông tư này bãi bỏ khoản 5, khoản 6 Điều 1 Thông tư số 47/2009/TT-BNNPTNT ngày 31/7/2009 của Bộ Nông nghiệp và Phát"
+        },
+        {
+          "src": "vb:173620",
+          "dst": "vb:12650",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "tại Điều 8, Điều 9 Nghị định 116/2010/NĐ-CP . 3. Nghị định này bãi bỏ Khoản 2 Điều 2, Khoản 3 Điều 9 và Điều 10 của Nghị định 61/2006/NĐ-CP ./. Nơi nhận: - Ban Bí thư Trung ương Đảng;"
+        },
+        {
+          "src": "vb:261806",
+          "dst": "vb:9138",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "dụng kể từ ngày Nghị định này có hiệu lực. 3. Nghị định này bãi bỏ Điều 22 Nghị định số 20/2006/NĐ-CP ngày 20 tháng 02 năm 2006 của Chính phủ"
+        },
+        {
+          "src": "vb:301477",
+          "dst": "vb:133128",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "nhánh của thương nhân nước ngoài tại Việt Nam. 3. Nghị định này bãi bỏ Điều 2 Nghị định số 120/2011/NĐ-CP ngày 16 tháng 12 năm 2011 của Chính phủ"
+        },
+        {
+          "src": "vb:315470",
+          "dst": "vb:181043",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "hiệu lực thi hành từ ngày 01 tháng 7 năm 2016. 2. Nghị định này bãi bỏ: a) Điều 5 đến Điều 19 Nghị định số 30/2013/NĐ-CP ngày 08 tháng 4 năm 2013 của Chính phủ về"
+        },
+        {
+          "src": "vb:317036",
+          "dst": "vb:315674",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "hiệu lực thi hành từ ngày 19 tháng 7 năm 2016. 2. Thông tư này bãi bỏ các quy định sau: a) Các nội dung về thử nghiệm, khảo nghiệm thuốc thú y quy định tại Quyết định số 18/2002/QĐ-BTS ngày 03/6/2002 ban hành Quy chế khảo nghiệm giống thủy sản, thức ăn, thuốc, hóa chất và ch ế phẩm sinh học dùng tro"
+        },
+        {
+          "src": "vb:320926",
+          "dst": "vb:355774",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 02 năm 2025. 2. Nghị định này bãi bỏ nội dung trong các Nghị định sau đây: a) Khoản 2 Điều 1 , Chương II , điểm a khoản 2 Điều 21 ; cụm từ “khí tượng thủy văn” tại tên Nghị định, căn cứ ban hành, tên Chương IV , tại khoản 1 và khoản 4 Điều 1 , tại Điều 2 , tại khoản "
+        },
+        {
+          "src": "vb:320926",
+          "dst": "vb:488081",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 02 năm 2025. 2. Nghị định này bãi bỏ nội dung trong các Nghị định sau đây: a) Khoản 2 Điều 1 , Chương II , điểm a khoản 2 Điều 21 ; cụm từ “khí tượng thủy văn” tại tên Nghị định, căn cứ ban hành, tên Chương IV , tại khoản 1 và khoản 4 Điều 1 , tại Điều 2 , tại khoản "
+        },
+        {
+          "src": "vb:344323",
+          "dst": "vb:285026",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 15 tháng 10 năm 2017 2. Thông tư này bãi bỏ Điều 19 Thông tư số 29/2015/TT-NHNN ngày 22/12/2015 của Thống đốc Ngân hàng"
+        },
+        {
+          "src": "vb:348640",
+          "dst": "vb:126126",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 25 tháng 9 năm 2017. 2. Nghị định này bãi bỏ khoản 3a Điều 3, khoản 3a Điều 5, khoản 3a Điều 6 Nghị định số 55/2011/NĐ-CP ngày 04 tháng 7 năm 2011 của Chính phủ quy"
+        },
+        {
+          "src": "vb:366796",
+          "dst": "vb:327591",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 01 năm 2018. 4. Thông tư này bãi bỏ khoản 1 và khoản 6 Điều 1 Thông tư số 30/2016/TT-NHNN ngày 14 tháng 10 năm 2016 của Thống đốc"
+        },
+        {
+          "src": "vb:386321",
+          "dst": "vb:323602",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "hiệu lực thi hành từ ngày 25 tháng 4 năm 2021. 2. Nghị định này bãi bỏ, bổ sung, thay thế: a) Bãi bỏ một số nội dung tại Nghị định số 134/2016/NĐ-CP gồm: Điểm c khoản 3 Điều 8, điểm b khoản 4 Điều 20, khoản 1 Điều 29 Nghị định số 134/2016/NĐ-CP ; Các cụm từ sau: Cụm từ “(đối với trường"
+        },
+        {
+          "src": "vb:403574",
+          "dst": "vb:368330",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 01 năm 2019. 2. Thông tư này bãi bỏ Thông tư số 18/2017/TT-NHNN ngày 27 tháng 12 năm 2017 của Thống đốc"
+        },
+        {
+          "src": "vb:403901",
+          "dst": "vb:162374",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 18 tháng 02 năm 2019. 2. Thông tư này bãi bỏ khoản 7 Điều 9, điểm d khoản 3 Điều 11 Thông tư số 36/2012/TT-NHNN đã được sửa đổi, bổ sung tại khoản 6, khoản"
+        },
+        {
+          "src": "vb:404031",
+          "dst": "vb:277987",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "có hiệu lực kể từ ngày 01 tháng 01 năm 2019. 2. Thông tư này bãi bỏ Điều 40 Thông tư số 21/2015/TT-BNNPTNT ngày 08 tháng 6 năm 2015 của Bộ trưởng Bộ"
+        },
+        {
+          "src": "vb:422462",
+          "dst": "vb:271479",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "có hiệu lực kể từ ngày 15 tháng 10 năm 2019. 2, Thông tư này bãi bỏ: a) Điều 12, Điều 13, Điều 14, Điều 15, Điều 16 và Điều 17 Thông tư số 49/2015/TT-BTC của Bộ trưởng Bộ Tài chính. b) Điều 20,"
+        },
+        {
+          "src": "vb:422606",
+          "dst": "vb:403901",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 15 tháng 10 năm 2019. 2. Thông tư này bãi bỏ các quy định sau: a) Khoản 6 Điều 1 Thông tư số 27/2014/TT-NHNN ngày 18 tháng 09 năm 2014 của Thống đốc Ngân hàng Nhà nước Việt Nam về việc sửa đổi, bổ sung một số điều của Thông tư số 16/2010/TT-NHNN ; b) Khoản 4 Điều 1 Thông tư s"
+        },
+        {
+          "src": "vb:430224",
+          "dst": "vb:404031",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "quy định về quản lý và sử dụng dê đực giống. 3. Thông tư này bãi bỏ: Điều 7 Thông tư số 43/2018/TT-BNNPTNT ngày 28 tháng 12 năm 2018 của Bộ trưởng"
+        },
+        {
+          "src": "vb:431354",
+          "dst": "vb:300248",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "này có hiệu lực kể từ ngày 05 tháng 02 năm 2020. Thông tư này bãi bỏ một số nội dung của các Thông tư sau: Chương II Phần II Thông tư số 26/2014/TT-BTNMT ngày 28 tháng 5 năm 2014 của Bộ trưởng Bộ Tài nguyên và Môi trường ban hành Quy trình và Định mức kinh tế - kỹ thuật xây dựng cơ sở d ữ liệu tài n"
+        },
+        {
+          "src": "vb:431863",
+          "dst": "vb:128590",
+          "type": "BAI_BO",
+          "nguon": "hieu_luc_bai_bo",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 3 năm 2020. 2. Thông tư này bãi bỏ Điều 1 Thông tư số 23/2011/TT-NHNN ngày 31/8/2011 của Thống đốc Ngân hàng Nhà"
+        }
+      ],
+      "hieu_luc_thay_the": [
+        {
+          "src": "vb:265443",
+          "dst": "vb:184339",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "lực thi hành kể từ ngày 15 tháng 3 năm 2015. 2. Thông tư này thay thế các Thông tư và Quyết định sau: a) Thông tư số 21/2013/TT-BNNPTNT ngày 17/4/2013 của Bộ trưởng Bộ Nông nghiệp"
+        },
+        {
+          "src": "vb:268815",
+          "dst": "vb:174718",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "này có hiệu lực kể từ ngày 01 tháng 5 năm 2015. Thông tư này thay thế một số quy định liên quan tổ chức quản lý các Chương trình được quy định tại các Thông tư sau: a) Thông tư số 02/2012/TT-BKHCN ngày 18 tháng 01 năm 2012 của Bộ trưởng Bộ Khoa học và Công nghệ hướng dẫn quản lý Chương trình quốc gi"
+        },
+        {
+          "src": "vb:285024",
+          "dst": "vb:313204",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "hành Nghị định này có hiệu lực từ ngày 01 tháng 01 năm 2022 và thay thế Nghị định số 50/2016/NĐ-CP ngày 01 tháng 6 năm 2016 của Chính phủ quy"
+        },
+        {
+          "src": "vb:293538",
+          "dst": "vb:128590",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "này có hiệu lực thi hành kể từ ngày 01/7/2016. 2. Thông tư này thay thế cho các văn bản, quy định sau: a) Quyết định số 23/2007/QĐ-NHNN ngày 5/6/2007 của Thống đốc Ngân hàng Nhà nước ban hành quy định về hệ thống mã ngân hàng dùng trong hoạt động nghiệp vụ ngân hàng; b) Quyết định số 43/2007/QĐ-NHNN"
+        },
+        {
+          "src": "vb:294135",
+          "dst": "vb:130933",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "lực thi hành kể từ ngày 13 tháng 5 năm 2016. 2. Thông tư này thay thế các các quy định về giảm định mức giờ dạy đối với giáo viên, giảng viên làm công tác công đoàn không chuyên trách trong các cơ sở giáo dục công lập thuộc hệ thống giáo dục quốc dân tại các văn bản của Bộ trưởng Bộ Giáo dục và Đào "
+        },
+        {
+          "src": "vb:294725",
+          "dst": "vb:131321",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "có hiệu lực kể từ ngày 15 tháng 02 năm 2016. 2. Thông tư này thay thế Thông tư số 03/2008/TT-BTP ngày 25 tháng 8 năm 2008 của Bộ Tư pháp hướng dẫn thi hành một số điều của Nghị định số 79/2007/NĐ-CP ngày 18 tháng 5 năm 2007 của Chính phủ về cấp bản sao từ sổ gốc, chứng thực bản sao từ bản chính, chứ"
+        },
+        {
+          "src": "vb:318607",
+          "dst": "vb:372647",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "lực thi hành từ ngày 18 tháng 10 năm 2026. 2. Nghị định này thay thế Nghị định số 09/2018/NĐ-CP ngày 15 tháng 01 năm 2018 của Chính phủ"
+        },
+        {
+          "src": "vb:324550",
+          "dst": "vb:447029",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "định này có hiệu lực thi hành từ ngày 08 tháng 12 năm 2025 và thay thế Nghị định số 80/2020/NĐ-CP của Chính phủ về quản lý và sử dụng viện"
+        },
+        {
+          "src": "vb:354597",
+          "dst": "vb:113980",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "hiệu lực thi hành từ ngày 05 tháng 6 năm 2018. Quyết định này thay thế Quyết định số 69/2010/QĐ-TTg ngày 03 tháng 11 năm 2010 của Thủ tướng"
+        },
+        {
+          "src": "vb:360333",
+          "dst": "vb:213799",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "lực thi hành từ ngày 20 tháng 10 năm 2018. 2. Nghị định này thay thế Nghị định số 178/2013/NĐ-CP ngày 14 tháng 11 năm 2013 của Chính phủ"
+        },
+        {
+          "src": "vb:380928",
+          "dst": "vb:221383",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "tư này có hiệu lực thi hành kể từ ngày 12 tháng 6 năm 2018, thay thế Thông tư số 02/2014/TT-BXD ngày 12 tháng 02 năm 2014 của Bộ trưởng"
+        },
+        {
+          "src": "vb:381279",
+          "dst": "vb:278965",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "hiệu lực thi hành từ ngày 17 tháng 5 năm 2018. 2. Thông tư này thay thế Thông tư số 13/2015/TT-BCT ngày 16 tháng 6 năm 2015 của Bộ trưởng Bộ"
+        },
+        {
+          "src": "vb:388231",
+          "dst": "vb:224597",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "hiệu lực thi hành từ ngày 03 tháng 9 năm 2018. 2. Thông tư này thay thế Thông tư số 11/2014/TT-BCT ngày 24 tháng 3 năm 2014 của Bộ trưởng Bộ"
+        },
+        {
+          "src": "vb:388309",
+          "dst": "vb:308542",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "tư này có hiệu lực thi hành kể từ ngày 03 tháng 9 năm 2018, thay thế Thông tư số 08/2016/TT-BCT ngày 29 tháng 6 năm 2016 của Bộ trưởng Bộ"
+        },
+        {
+          "src": "vb:388615",
+          "dst": "vb:51283",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "Điều 2. Quyết định này có hiệu lực thi hành kể từ ngày ký và thay thế Quyết định số 956/2003/QĐ-NHNN ngày 19 tháng 8 năm 2003 của Thống đốc Ngân"
+        },
+        {
+          "src": "vb:389793",
+          "dst": "vb:258052",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "này có hiệu lực từ ngày 01 tháng 01 năm 2019. 2. Thông tư này thay thế Thông tư số 142/2014/TT-BTC ngày 25 tháng 9 năm 2014 của Bộ trưởng Bộ"
+        },
+        {
+          "src": "vb:393360",
+          "dst": "vb:371242",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "tư này có hiệu lực thi hành kể từ ngày 31 tháng 8 năm 2018 và thay thế Thông tư số 23/2017/TT-NHNN ngày 29 tháng 12 năm 2017 của Thống đốc"
+        },
+        {
+          "src": "vb:396402",
+          "dst": "vb:300492",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "này có hiệu lực thi hành kể từ ngày 20 tháng 11 năm 2018 và thay thế Thông tư số 140/2015/TT-BQP ngày 16 tháng 12 năm 2015 của Bộ Quốc phòng"
+        },
+        {
+          "src": "vb:400327",
+          "dst": "vb:273298",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "lực thi hành kể từ ngày 01 tháng 01 năm 2019. 2. Thông tư này thay thế Thông tư số 60/2015/TT-BTC ngày 27 tháng 4 năm 2015 của Bộ Tài chính"
+        },
+        {
+          "src": "vb:402848",
+          "dst": "vb:262403",
+          "type": "THAY_THE",
+          "nguon": "hieu_luc_thay_the",
+          "ngu_canh": "có hiệu lực kể từ ngày 01 tháng 01 năm 2019. 2. Thông tư này thay thế Thông tư số 51/2014/TT-BNNPTNT ngày 27/12/2014 của Bộ trưởng Bộ Nông nghiệp"
+        }
+      ]
+    },
+    "ghi_chu_giai_thich": "goc_*: cách phân giải văn bản gốc của ghi chú nguồn (duy_nhat; theo_loai: lọc theo loại văn bản; ban_sao: các dòng trùng toàn văn, lấy một; khong_tim_thay; mo_ho). khong_ro_hanh_vi: một vế 'bởi' có nhiều văn bản mà hành vi lẫn loại, chỉ nối NGUON. quan_he_vbpl: quan hệ tìm trong toàn văn vbpl (trich_yeu, hieu_luc_thay_the, hieu_luc_bai_bo, het_hieu_luc); dich_ngoai_tap: văn bản đích không phải văn bản nguồn của pháp điển nên bỏ. parent_acts và citations không dùng làm cạnh: không có loại quan hệ."
+  },
+  "vbpl_khong_phan_giai": [
+    {
+      "so_hieu": "18/2021/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 63
+    },
+    {
+      "so_hieu": "21/2023/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 46
+    },
+    {
+      "so_hieu": "72/2025/NQLT/UBTVQH15-CP",
+      "loai": "Nghị quyết liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 38
+    },
+    {
+      "so_hieu": "68/2015/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 36
+    },
+    {
+      "so_hieu": "02/2013/TT-BNNPTNT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 35
+    },
+    {
+      "so_hieu": "116/2017/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 33
+    },
+    {
+      "so_hieu": "74/CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 32
+    },
+    {
+      "so_hieu": "04/2020/TT-BYT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 31
+    },
+    {
+      "so_hieu": "12/2018/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 30
+    },
+    {
+      "so_hieu": "71/2007/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 29
+    },
+    {
+      "so_hieu": "299/2017/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 28
+    },
+    {
+      "so_hieu": "73-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 27,
+      "ung_vien": [
+        "vb:21947",
+        "vb:38636",
+        "vb:38832",
+        "vb:39436",
+        "vb:40214",
+        "vb:55731"
+      ]
+    },
+    {
+      "so_hieu": "07/2023/TT-BYT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 25
+    },
+    {
+      "so_hieu": "01/2018/TTLT-BCA-BQP",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 23
+    },
+    {
+      "so_hieu": "02/2021/TTLT-TANDTC-VKSNDTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 22
+    },
+    {
+      "so_hieu": "43/2021/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 22
+    },
+    {
+      "so_hieu": "20/2013/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 22
+    },
+    {
+      "so_hieu": "121/2014/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 21
+    },
+    {
+      "so_hieu": "23/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 18
+    },
+    {
+      "so_hieu": "02/2020/TT-BGD",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 18
+    },
+    {
+      "so_hieu": "02/2014/TT-BNNPTNT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 18
+    },
+    {
+      "so_hieu": "100/2025/NQLT/UBTVQH15-CP",
+      "loai": "Nghị quyết liên tịch",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 18
+    },
+    {
+      "so_hieu": "05/2018/TTLT-VKSNDTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 18
+    },
+    {
+      "so_hieu": "30/2015/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 17
+    },
+    {
+      "so_hieu": "25/2020/TT-NHNN",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 17
+    },
+    {
+      "so_hieu": "13/CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 17
+    },
+    {
+      "so_hieu": "55/2010/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "33/2012/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "11/2014/TTLT-BQP-BNV",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "11/2016/TTLT-BTP-TANDTC-VKSNDT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "01/2015/TT-VKSTC",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "71/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 16
+    },
+    {
+      "so_hieu": "297/2016/TT-BTC",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 15
+    },
+    {
+      "so_hieu": "01/2021/TTLT-TANDTC-VKSNDTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 15
+    },
+    {
+      "so_hieu": "89/TC-TCT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 15
+    },
+    {
+      "so_hieu": "64/2020/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 15
+    },
+    {
+      "so_hieu": "39/2018/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 14
+    },
+    {
+      "so_hieu": "70/2019/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 14
+    },
+    {
+      "so_hieu": "07/2013/TTLT-BTP-BCA-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 14
+    },
+    {
+      "so_hieu": "05/2016/TTLT/BTP-BCA-BTC-TANDTC-VKSNDTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 14
+    },
+    {
+      "so_hieu": "12/2021/TTLT-BTP-VKSNDTC-TANDTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 14
+    },
+    {
+      "so_hieu": "11/2020/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 13
+    },
+    {
+      "so_hieu": "11/2015/TTLT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 13
+    },
+    {
+      "so_hieu": "40/2013/TT-BGDĐT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 13
+    },
+    {
+      "so_hieu": "84-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 13,
+      "ung_vien": [
+        "vb:20320",
+        "vb:38837",
+        "vb:40270"
+      ]
+    },
+    {
+      "so_hieu": "13/2016/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 13
+    },
+    {
+      "so_hieu": "69/2013/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "105/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "123/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "235/2009/TTLT/BTC-BGTVT-BTT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "102-SL/L-004",
+      "loai": "Sắc lệnh",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "73/2019/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 12
+    },
+    {
+      "so_hieu": "69/2020/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 11
+    },
+    {
+      "so_hieu": "03/2018/TTLT-BCA",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 11
+    },
+    {
+      "so_hieu": "46/2014/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "27/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "25/2014/TT-BNNPTTN",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "159/2006/NĐ",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "05/2018/TTLT-BCA",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "63/2013/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 10
+    },
+    {
+      "so_hieu": "128/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "35/2021/TT",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "09/1998/TTLT-BGDĐT-BTP",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "01/2025/TTLT-KTNN",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "30/2015/TTLT-BTNMT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "77/2011/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "78/2011/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "120/2021/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "11/2016/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 9
+    },
+    {
+      "so_hieu": "02/TTLB",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 9,
+      "ung_vien": [
+        "vb:42878",
+        "vb:44591"
+      ]
+    },
+    {
+      "so_hieu": "50/2022/NĐ",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 8
+    },
+    {
+      "so_hieu": "81/2014/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 8,
+      "ung_vien": [
+        "vb:262380",
+        "vb:330525"
+      ]
+    },
+    {
+      "so_hieu": "33/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "119/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "285/2016/TT-BTC",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "38/2014/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "39/2014/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "01/2012/QĐ",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 7
+    },
+    {
+      "so_hieu": "01/2016/NQ.HĐTP",
+      "loai": "Nghị quyết",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "18/2009/TTLT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "08/2004/TTLT/BTM-BTC-BGTVT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "101/2014/TTLT-BTC-BVHTTDL",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "12/2016/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "06/2018/TT-BNNPTN",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 6
+    },
+    {
+      "so_hieu": "14/2016/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "666/2025/NQ-CP",
+      "loai": "Nghị quyết",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "56/2022/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "03/2017/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "18/1999/TTLT/BTCCBCP-BTC-BNNPTNT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "2076/1998/TTLT/BQP-BLĐTBXH-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "65/2014/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "92/TT-LB",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "05/2020/TT",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "228/1999/NQ-UBTVQH10",
+      "loai": "Nghị quyết",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 5,
+      "ung_vien": [
+        "vb:46366",
+        "vb:46562"
+      ]
+    },
+    {
+      "so_hieu": "05/1998/TTLT/TCCP-CCB",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "32/2018/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "08/2021/TT-BXD",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "01/1999/NQLT-TP-VHTT-NNPTNT-DTMN-ND",
+      "loai": "Nghị quyết liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 5
+    },
+    {
+      "so_hieu": "07/2016/TTLT-BYT-BTC-BLĐTBXH",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "08/2006/TTLT/BGDĐT-BCA",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "22/2005/TTLT/BLĐTBXH-BTC-BGD",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "46/2001/TTLT/BTC-BGDĐT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "39/2016/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "64/2006/TTLT/BNN-BNV-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "08/2014/TT-BNNPTTN",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "61/2000/TT-BNNPTNT/KH",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "89/2015/N",
+      "loai": "Nghị định",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "69/2007/TTLT/BQP-BLĐTBXH-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "01/2019/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "11/2003/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 4,
+      "ung_vien": [
+        "vb:17548",
+        "vb:54575"
+      ]
+    },
+    {
+      "so_hieu": "31-L/CTN",
+      "loai": "Pháp lệnh",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 4,
+      "ung_vien": [
+        "vb:38697",
+        "vb:38698"
+      ]
+    },
+    {
+      "so_hieu": "133/1999/TTLT/BTC-BTM-BCN",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 4
+    },
+    {
+      "so_hieu": "162/2004/TTLT/BQP-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "09/2002/TTLT/BTCCBCP-BLĐTBXH-BTC-BYT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "67/2006/TT-BVHTT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "06/2007/TTLT-BGDĐT-BNV-BTC",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "42/2020/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "159/2006/QĐ-BQP",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "16/2018/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "14/2006/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 3,
+      "ung_vien": [
+        "vb:10015",
+        "vb:78101",
+        "vb:8278"
+      ]
+    },
+    {
+      "so_hieu": "36/2017/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "56/1999/QĐ-NHNN2",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "119-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 3,
+      "ung_vien": [
+        "vb:38878",
+        "vb:44160"
+      ]
+    },
+    {
+      "so_hieu": "22/2016/TT-BTNMT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "23/2016/TT-BTNMT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "45/2017/TT-BTNMT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "47/2006/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "05/2020/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "19/2008/NQLT-CP-UBTUMTTQVN",
+      "loai": "Nghị quyết liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "02/2002/TTLT/BTC-MTTW",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "80/2025/UBTVQH15",
+      "loai": "Nghị quyết",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "57/2003/TT-BGDĐT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "61/1998/QĐ-BGDĐT",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "05/2008/PL-UBTVQH12",
+      "loai": "Pháp lệnh",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "12/2016/TT",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 3
+    },
+    {
+      "so_hieu": "14/2016/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "01/2025/TT-BNV",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 2,
+      "ung_vien": [
+        "vb:640187",
+        "vb:648032"
+      ]
+    },
+    {
+      "so_hieu": "21/2004/TTLT/BLĐTBXH-BYT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "17/2013/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "10/2017/TT-BQP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "89/2015/N",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "89-TC/TCT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "mo_ho",
+      "so_lan": 2,
+      "ung_vien": [
+        "vb:38442",
+        "vb:42415"
+      ]
+    },
+    {
+      "so_hieu": "619/TTg",
+      "loai": "Quyết định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "06/2018/TT-BNNPTN",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "67/2007/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "35/2000/QH10",
+      "loai": "Nghị quyết",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "09/2013/TT-BKHCN",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 2
+    },
+    {
+      "so_hieu": "35/2021/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "53/2016",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "21/2008/TTLT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "10/2005/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "211/2013/TT-BTP",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "82/2016/TT-BTP",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "619/TTg",
+      "loai": "Quyết định",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "11/2003/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "tac_dong",
+      "ly_do": "mo_ho",
+      "so_lan": 1,
+      "ung_vien": [
+        "vb:17548",
+        "vb:54575"
+      ]
+    },
+    {
+      "so_hieu": "59-TC/TCT",
+      "loai": "Thông tư",
+      "vai_tro": "tac_dong",
+      "ly_do": "mo_ho",
+      "so_lan": 1,
+      "ung_vien": [
+        "vb:38376",
+        "vb:40968"
+      ]
+    },
+    {
+      "so_hieu": "03/TC-TCT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "59/TC-TCT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "04/2016/TT",
+      "loai": "Thông tư",
+      "vai_tro": "goc",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "01/2018/UBNVQH14",
+      "loai": "Pháp lệnh",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "62/2011/TTLT/BTC-BCT-BGTVT",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "68/2007/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "tac_dong",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "137/2009/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "86/2005/TTLT/BQP-BCA",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "04/2017/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "122/2020/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "85/2013/NĐ-CPng",
+      "loai": "Nghị định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "34/2007/PL-UBTVQH11",
+      "loai": "Pháp lệnh",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "55/2007/QĐ-TTg",
+      "loai": "Quyết định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "46/2011/TT-BNNPTNT",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "27/2004/QĐ-BGDĐT",
+      "loai": "Quyết định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "10/2005/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "38/2017/TT-BTNMT",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "45/2009/TT",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "42/2020/NĐ-CP",
+      "loai": "Nghị định",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "43/2014/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "20/2010/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "40/2018/TT-BCA",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "12/2010/TT",
+      "loai": "Thông tư",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
+    },
+    {
+      "so_hieu": "05/2013/TTLT-BCA-BQP",
+      "loai": "Thông tư liên tịch",
+      "vai_tro": "lien_quan",
+      "ly_do": "khong_tim_thay",
+      "so_lan": 1
     }
   ]
 }

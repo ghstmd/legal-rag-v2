@@ -312,7 +312,9 @@ def test_failed_check_keeps_old_db(fake_phapdien_hf: Path, tmp_path: Path):
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["dat"] is False
     failed = [c for c in report["kiem_tra"] if not c["dat"]]
-    assert failed == [{"ten": "so_chu_de", "mong_doi": 42, "thuc_te": 2, "dat": False}]
+    assert failed == [
+        {"ten": "so_chu_de", "mong_doi": 42, "thuc_te": 2, "so_sanh": "==", "dat": False}
+    ]
 
 
 def _config(tmp_path: Path, expect_chu_de: int) -> Path:
