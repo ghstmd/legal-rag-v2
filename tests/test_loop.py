@@ -63,6 +63,7 @@ def test_happy_path(base):
     assert res["da_xem"][0] == "dieu:r02" and res["da_doc"] == ["dieu:r02"]
     assert [s["tool"] for s in res["buoc"]] == ["tim_kiem", "doc_dieu"]
     assert res["thong_ke"]["llm_calls"] == 3 and res["thong_ke"]["buoc"] == 2
+    assert res["thong_ke"]["cho_gioi_han_ms"] == 0
     assert events.count("buoc") == 2 and "trich_dan" in events
     # Tin nhắn tool nằm sau tin nhắn assistant có tool_calls tương ứng.
     roles = [m["role"] for m in llm.calls[-1]]

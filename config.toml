@@ -7,7 +7,7 @@ logs_db = "data/logs.db"
 
 [llm]
 provider = "gemini"  # gemini | claude | ollama: model chính của agent
-gemini_model = "gemini-2.5-flash-lite"
+gemini_model = "gemini-3.5-flash-lite"
 claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
 ollama_num_ctx = 16384
@@ -15,7 +15,7 @@ gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
 fallback_provider = "ollama"  # dùng khi model chính hết lượt trong ngày
 # Model mạnh hơn cho tool chuyen_gia (tối đa 1 lần mỗi câu).
 chuyen_gia_provider = "gemini"
-chuyen_gia_model = "gemini-2.5-flash"
+chuyen_gia_model = "gemini-3.6-flash"
 # Model chấm eval: khác model trả lời, chạy local để không tốn lượt gói miễn phí.
 cham_provider = "ollama"
 cham_model = "qwen2.5:7b-instruct"

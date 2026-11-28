@@ -544,8 +544,10 @@ def run_tool(ctx: ToolContext, name: str, args: dict[str, Any]) -> tuple[dict[st
     clean = {k: v for k, v in (args or {}).items() if k in allowed}
     try:
         res = fn(ctx, **clean)
-    except ToolError as e:
+    except (ToolError, WebSearchError) as e:
         res = {"loi": str(e)}
+    except LLMError as e:  # lời gọi LLM bên trong tool: không làm hỏng cả câu trả lời
+        res = {"loi": f"tool {name} lỗi: {str(e)[:200]}"}
     except TypeError as e:
         res = {"loi": f"tham số không hợp lệ: {e}"}
     return res, int((time.monotonic() - t0) * 1000)

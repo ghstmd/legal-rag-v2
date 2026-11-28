@@ -117,6 +117,23 @@ def test_tinh_ngay_hoi_lai_web(ctx: ToolContext):
     assert "loi" in run_tool(ctx, "tinh_ngay", {"ngay": "01/01/2026"})[0]  # thiếu tham số
 
 
+def test_web_grounding_quota_is_tool_error(ctx: ToolContext, monkeypatch):
+    from agent.llm import QuotaExceeded
+    from agent.web import WebSearch
+
+    class QuotaGemini:
+        model = "g"
+
+        def grounded_search(self, q):
+            raise QuotaExceeded("429")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    ctx.web = WebSearch({}, gemini=QuotaGemini())
+    res, _ = run_tool(ctx, "tra_cuu_web", {"query": "luật mới"})
+    assert "Gemini lỗi" in res["loi"]  # không ném lỗi ra vòng lặp agent
+
+
 def test_chuyen_gia(ctx: ToolContext):
     assert "loi" in run_tool(ctx, "chuyen_gia", {"tinh_huong": "x"})[0]  # chưa có model
     ctx.expert = FakeLLM([LLMResponse(text="Phân tích [dieu:r02]", tokens_in=50)])

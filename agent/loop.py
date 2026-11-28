@@ -28,7 +28,7 @@ from agent.citations import (
     parse_answer,
     render_markdown,
 )
-from agent.llm import LLMError, QuotaExceeded
+from agent.llm import LLMError, QuotaExceeded, rate_wait_seconds
 from agent.policies import AgentConfig, Budget
 from agent.tools import (
     PROMPTS,
@@ -85,6 +85,7 @@ class Agent:
         emit: Emit | None = None,
     ) -> dict[str, Any]:
         t0 = time.monotonic()
+        wait0 = rate_wait_seconds()
         emit = emit or (lambda name, data: None)
         question = question.strip()[: self.cfg.max_question_chars]
         state = AgentState(budget=Budget.from_config(self.cfg))
@@ -221,6 +222,8 @@ class Agent:
         cite_meta = self._cite_meta(final, stale)
         markdown = render_markdown(final, cite_meta, notes, state.web_results)
         ms = int((time.monotonic() - t0) * 1000)
+        # Thời gian chờ giới hạn lượt theo phút của nhà cung cấp, đã nằm trong ms.
+        wait_ms = int((rate_wait_seconds() - wait0) * 1000)
         result = {
             "loai": final.loai,
             "y": [asdict(p) for p in final.y],
@@ -235,7 +238,7 @@ class Agent:
             "da_xem": list(state.seen),
             "da_doc": list(state.read_ids),
             "ui": state.ui_events,
-            "thong_ke": {**state.budget.to_dict(), "ms": ms},
+            "thong_ke": {**state.budget.to_dict(), "ms": ms, "cho_gioi_han_ms": wait_ms},
             "model": f"{self.llm.provider}/{self.llm.model}",
             "prompt": self.cfg.prompt,
             "loi": error,

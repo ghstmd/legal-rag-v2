@@ -67,9 +67,9 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
 - [x] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval (đã duyệt)
 - [x] Tuần 2: graph engine, FTS5, tóm tắt nút (cổng G1: baseline FTS R@5 0,399, R@20 0,554)
 - [x] Tuần 3: agent và 11 tool, bộ eval 300 câu (200 câu ngoài `hdpl_v0` chưa duyệt tay)
-- [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2). Đã có công cụ (run_eval, judge, regress) và
-      baseline agent với Ollama; còn: chạy eval bằng Gemini, 50 câu chấm tay, chốt ngưỡng và
-      quyết định sqlite-vec
+- [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2). Đã có công cụ (run_eval, judge, regress),
+      eval-quick với Ollama và Gemini 3.5 Flash-Lite (R@20 0,535, precision trích dẫn 0,712);
+      còn: eval 300 câu bằng Gemini, 50 câu chấm tay, chốt ngưỡng và quyết định sqlite-vec
 - [ ] Tuần 5: API và giao diện (cổng G3). Đã chạy được trên localhost; còn: 10 câu demo, đo p95
-      với Gemini
+      với Gemini không gồm thời gian chờ giới hạn lượt
 - [ ] Tuần 6: Docker, README, video demo (cổng G4). Đã có Docker, README, sơ đồ; còn: video demo

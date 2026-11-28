@@ -23,6 +23,8 @@ COLS = (
     "y_chinh_dung",
     "p50_ms",
     "p95_ms",
+    "p95_ms_gom_cho",
+    "so_cau_cho_gioi_han",
     "so_buoc_tb",
     "llm_calls_tb",
 )
