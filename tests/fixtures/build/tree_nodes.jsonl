@@ -1,0 +1,5 @@
+{"node_id": "t2", "parent_id": null, "kind": "topic", "number": 2, "title": "Đất đai"}
+{"node_id": "t1", "parent_id": null, "kind": "topic", "number": 1, "title": "Dân sự"}
+{"node_id": "s2", "parent_id": "t1", "kind": "subject", "number": 2, "title": "Thừa kế"}
+{"node_id": "s1", "parent_id": "t1", "kind": "subject", "number": 1, "title": "Hợp đồng"}
+{"node_id": "s3", "parent_id": "t2", "kind": "subject", "number": 1, "title": "Quản lý đất đai"}
