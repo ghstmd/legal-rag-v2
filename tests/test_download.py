@@ -126,10 +126,73 @@ def test_inspect_in_schema_va_3_dong(fake_hf: Path, tmp_path: Path) -> None:
 
 def test_config_that_hop_le() -> None:
     datasets = {d.key: d for d in dl.load_datasets()}
-    assert set(datasets) == {"phapdien", "vbpl", "hdpl"}
+    assert set(datasets) == {"phapdien", "vbpl", "hdpl", "pbgdpl"}
     for d in datasets.values():
         for t in d.tables:
             assert not any(dl.DROP_COLUMN_RE.search(c) for c in t.columns), (d.key, t.name)
-    assert dl.SHA_RE.match(datasets["phapdien"].revision)
-    assert dl.SHA_RE.match(datasets["hdpl"].revision)
-    assert datasets["hdpl"].role == "eval"
+    assert all(dl.SHA_RE.match(d.revision) for d in datasets.values())
+    assert {k for k, d in datasets.items() if d.role == "eval"} == {"hdpl", "pbgdpl"}
+    assert "sender_name" not in datasets["pbgdpl"].tables[0].columns
+
+
+VBPL = dl.Dataset(
+    "vbpl",
+    "tmquan/thuvienphapluat-vn-vbpl",
+    REVISION,
+    "corpus",
+    (
+        dl.Table(
+            "documents",
+            "documents-*.parquet",
+            ("id", "status", "parent_acts", "vn_text"),
+            (dl.Where("is_english", "!=", True), dl.Where("section", "==", "van-ban")),
+        ),
+    ),
+)
+
+
+def test_loc_dong_va_hop_nhat_schema(fake_hf_vbpl: Path, tmp_path: Path) -> None:
+    dest = _run(VBPL, fake_hf_vbpl, tmp_path / "hf")
+    files = sorted((dest / "documents").glob("*.parquet"))
+    schemas = [pq.read_schema(f) for f in files]
+    assert schemas[0].equals(schemas[1])  # shard 2 đã ép null -> string, list<string>
+    assert schemas[0].field("status").type == pa.string()
+    assert schemas[0].field("parent_acts").type == pa.list_(pa.string())
+
+    table = pq.read_table(files)
+    # Bỏ cong-van (2), bản tiếng Anh (3), TCVN (5); is_english null (4) được giữ.
+    assert table["id"].to_pylist() == ["1", "4"]
+    assert table.column_names == ["id", "status", "parent_acts", "vn_text"]  # cột lọc không giữ
+
+    m = json.loads((dest / dl.MANIFEST).read_text(encoding="utf-8"))
+    assert m["tables"]["documents"]["rows"] == 2
+    assert m["tables"]["documents"]["where"][0] == {
+        "column": "is_english",
+        "op": "!=",
+        "value": True,
+    }
+
+
+def test_in_va_not_in() -> None:
+    t = pa.table({"x": ["a", "b", None, "c"]})
+    keep_in = t.filter(dl.where_mask(t, [dl.Where("x", "in", ["a", "c"])]))
+    keep_not = t.filter(dl.where_mask(t, [dl.Where("x", "not_in", ["a", "c"])]))
+    assert keep_in["x"].to_pylist() == ["a", "c"]
+    assert keep_not["x"].to_pylist() == ["b", None]
+    with pytest.raises(dl.DownloadError, match="op"):
+        dl.where_mask(t, [dl.Where("x", "like", "a")])
+
+
+def test_jsonl_trong_thu_muc_con(fake_hf_vbpl: Path, tmp_path: Path) -> None:
+    ds = dl.Dataset(
+        "pbgdpl",
+        "tmquan/pbgdpl-vn-legal-qna",
+        REVISION,
+        "eval",
+        (dl.Table("qa", "data/qa.jsonl", ("item_id", "question_text", "answer_text")),),
+    )
+    dest = _run(ds, fake_hf_vbpl, tmp_path / "hf")
+    assert [f.name for f in (dest / "qa").iterdir()] == ["qa.parquet"]
+    table = pq.read_table(dest / "qa" / "qa.parquet")
+    assert table.column_names == ["item_id", "question_text", "answer_text"]  # không có sender_name
+    assert table.num_rows == 2
