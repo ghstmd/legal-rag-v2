@@ -13,7 +13,7 @@ from typing import Any
 @dataclass(frozen=True)
 class AgentConfig:
     max_steps: int = 8  # số lời gọi tool tối đa mỗi câu
-    max_tokens_in: int = 40_000
+    max_tokens_in: int = 60_000
     max_llm_calls: int = 12
     citation_retries: int = 1  # số lần cho model sửa khi trích dẫn sai
     max_doc_dieu_ids: int = 5
@@ -26,7 +26,7 @@ class AgentConfig:
     web_max: int = 2
     max_question_chars: int = 2000
     history_turns: int = 3  # số lượt hỏi đáp trước đưa vào prompt
-    prompt: str = "he_thong_v1"
+    prompt: str = "he_thong_v2"
     prompt_chuyen_gia: str = "chuyen_gia_v1"
     data_as_of: str = "21/7/2026"
 

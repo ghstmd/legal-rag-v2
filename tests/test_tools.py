@@ -50,6 +50,21 @@ def test_tim_kiem_and_seen(ctx: ToolContext):
     assert "dieu:r02" in ctx.state.seen and not ctx.state.read_ids
 
 
+def test_tim_kiem_compact_and_nudge(ctx: ToolContext):
+    q = {"query": "giải thích từ ngữ hợp đồng"}
+    first, _ = run_tool(ctx, "tim_kiem", q)
+    top = first["ket_qua"][0]
+    assert "duong_dan" not in top and top["thuoc"] and "Điều" not in top["thuoc"]
+    again, _ = run_tool(ctx, "tim_kiem", q)
+    assert again["ket_qua"][0] == {"id": top["id"], "ten": top["ten"], "da_co": True}
+    assert "goi_y" not in again
+    third, _ = run_tool(ctx, "tim_kiem", q)
+    assert "doc_dieu" in third["goi_y"]  # 3 lần tìm mà chưa đọc
+    run_tool(ctx, "doc_dieu", {"ids": [top["id"]]})
+    assert ctx.state.searches_since_read == 0
+    assert "goi_y" not in run_tool(ctx, "tim_kiem", q)[0]
+
+
 def test_duyet_cay(ctx: ToolContext):
     root, _ = run_tool(ctx, "duyet_cay", {})
     assert [c["id"] for c in root["con"]] == ["cd:1", "cd:2"]

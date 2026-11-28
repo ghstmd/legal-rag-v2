@@ -29,7 +29,7 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 - **Tìm kiếm** (`engine/search.py`): FTS5 với `bm25(5, 1, 2)` trên tên, nội dung, đường dẫn; truy
   vấn là các cụm hai âm tiết và âm tiết đơn nối bằng OR, sau khi bỏ cụm hỏi đáp và mở rộng bằng
   bảng đồng nghĩa. Không cần thư viện tách từ.
-- **Agent** (`agent/loop.py`): vòng lặp gọi tool với ngân sách (8 bước, 40 nghìn token đầu vào, 12
+- **Agent** (`agent/loop.py`): vòng lặp gọi tool với ngân sách (8 bước, 60 nghìn token đầu vào, 12
   lượt LLM). Câu trả lời là JSON gồm các ý và id; `agent/citations.py` kiểm tra bằng code rằng mọi
   id đã được đọc trong phiên, mọi ý về luật có căn cứ. Sai thì cho model sửa một lần, còn sai thì
   bỏ ý và nói rõ.

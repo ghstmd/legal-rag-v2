@@ -22,7 +22,7 @@ cham_model = "qwen2.5:7b-instruct"
 
 [agent]
 max_steps = 8
-max_tokens_in = 40000
+max_tokens_in = 60000  # cộng dồn mọi lượt gọi trong một câu
 max_llm_calls = 12
 citation_retries = 1
 max_chars_dieu = 4000
@@ -30,7 +30,7 @@ search_limit = 20
 expert_max = 1
 web_max = 2
 max_question_chars = 2000
-prompt = "he_thong_v1"
+prompt = "he_thong_v2"
 prompt_chuyen_gia = "chuyen_gia_v1"
 data_as_of = "21/7/2026"
 
