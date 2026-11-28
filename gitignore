@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Bí mật
+.env
+.env.*
+!.env.example
+
+# Dữ liệu: dựng lại được từ HF, chỉ giữ file tóm tắt
+data/*
+!data/summaries.jsonl
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Frontend
+node_modules/
+web/dist/
+
+# Eval: giữ báo cáo, bỏ cache
+eval/cache/
+
+# Editor, hệ điều hành
+.vscode/
+.idea/
+.DS_Store
