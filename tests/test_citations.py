@@ -21,6 +21,11 @@ def test_parse_answer_variants():
         '"lua_chon": ["xác định thời hạn"]}'
     )
     assert ask.loai == "hoi_lai" and ask.lua_chon == ["xác định thời hạn"]
+    bullets = parse_answer(
+        '{"y": [{"noi_dung": "- Không quá 180 ngày", "trich_dan": ["dieu:x"]}, '
+        '"• B", "- -C", "-5%"]}'
+    )
+    assert [p.noi_dung for p in bullets.y] == ["Không quá 180 ngày", "B", "-C", "-5%"]
 
 
 def test_check_citations():

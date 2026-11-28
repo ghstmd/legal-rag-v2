@@ -40,7 +40,11 @@ class LLMError(Exception):
 
 
 class QuotaExceeded(LLMError):
-    pass
+    """Hết hạn mức trong ngày: bỏ model này tới hết ngày."""
+
+
+class Unavailable(LLMError):
+    """Quá tải (5xx) hoặc lỗi mạng sau khi đã thử lại: chỉ bỏ qua model cho lượt gọi này."""
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,7 @@ class LLMResponse:
             "tool_calls": [asdict(c) for c in self.tool_calls],
             "_raw": self.raw,
             "_provider": self.provider,
+            "_model": self.model,
         }
 
 
@@ -147,6 +152,24 @@ def rate_limit_wait(r: httpx.Response) -> float | None:
     return None if delay > MAX_RATE_WAIT else delay
 
 
+def quota_ids(r: httpx.Response) -> list[str]:
+    """Các quotaId trong lỗi 429 của Gemini (ví dụ GenerateRequestsPerDayPerProjectPerModel-…).
+
+    Chữ "PerModel" cho biết hạn mức tính riêng từng model (chuỗi dự phòng Gemini mới có ích).
+    """
+    try:
+        details = r.json().get("error", {}).get("details", [])
+    except ValueError:
+        return []
+    return [
+        v.get("quotaId", "")
+        for d in details
+        if d.get("@type", "").endswith("QuotaFailure")
+        for v in d.get("violations", [])
+        if v.get("quotaId")
+    ]
+
+
 def _post(
     client: httpx.Client, url: str, retries: int = 3, rate_retries: int = 6, **kw: Any
 ) -> dict[str, Any]:
@@ -162,7 +185,7 @@ def _post(
             r = client.post(url, **kw)
         except httpx.TransportError as e:
             if attempt == retries - 1:
-                raise LLMError(f"lỗi mạng: {e}") from e
+                raise Unavailable(f"lỗi mạng: {e}") from e
             time.sleep(delay)
             delay *= 2
             attempt += 1
@@ -170,7 +193,8 @@ def _post(
         if r.status_code == 429:
             wait = rate_limit_wait(r)
             if wait is None or waited >= rate_retries:
-                raise QuotaExceeded(f"nhà cung cấp báo hết hạn mức (429): {r.text[:300]}")
+                ids = ", ".join(dict.fromkeys(quota_ids(r))) or "không rõ quotaId"
+                raise QuotaExceeded(f"nhà cung cấp báo hết hạn mức (429; {ids}): {r.text[:200]}")
             waited += 1
             time.sleep(wait + 1.0)
             _rate_wait.total = rate_wait_seconds() + wait + 1.0
@@ -180,6 +204,8 @@ def _post(
             delay *= 2
             attempt += 1
             continue
+        if r.status_code >= 500:
+            raise Unavailable(f"HTTP {r.status_code}: {r.text[:300]}")
         if r.status_code >= 400:
             raise LLMError(f"HTTP {r.status_code}: {r.text[:500]}")
         return r.json()
@@ -211,6 +237,10 @@ def _gemini_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+# Giá trị Gemini chấp nhận thay cho thoughtSignature khi lời gọi hàm không do chính model đó sinh.
+FOREIGN_SIGNATURE = "skip_thought_signature_validator"
+
+
 class GeminiLLM:
     provider = "gemini"
     BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -223,7 +253,15 @@ class GeminiLLM:
         self.client = httpx.Client(timeout=timeout, headers={"x-goog-api-key": self.api_key})
 
     @staticmethod
-    def convert(messages: list[dict[str, Any]]) -> tuple[str | None, list[dict[str, Any]]]:
+    def convert(
+        messages: list[dict[str, Any]], model: str | None = None
+    ) -> tuple[str | None, list[dict[str, Any]]]:
+        """Đổi hội thoại sang contents của Gemini.
+
+        Phần gốc (_raw, có thoughtSignature) chỉ gửi lại cho đúng model đã sinh ra nó: chữ ký gắn
+        với từng model. Lượt do model khác sinh (khi chuyển sang model dự phòng) thì dựng lại, với
+        chữ ký giả mà Gemini chấp nhận cho lời gọi hàm không do nó sinh ra.
+        """
         system = None
         contents: list[dict[str, Any]] = []
         for m in messages:
@@ -233,12 +271,16 @@ class GeminiLLM:
             elif role == "user":
                 contents.append({"role": "user", "parts": [{"text": m["content"]}]})
             elif role == "assistant":
-                if m.get("_provider") == "gemini" and m.get("_raw"):
+                same = model is None or m.get("_model") in (None, model)
+                if m.get("_provider") == "gemini" and m.get("_raw") and same:
                     parts = m["_raw"]
                 else:
                     parts = [{"text": m["content"]}] if m.get("content") else []
                     parts += [
-                        {"functionCall": {"name": c["name"], "args": c["args"]}}
+                        {
+                            "functionCall": {"name": c["name"], "args": c["args"]},
+                            "thoughtSignature": FOREIGN_SIGNATURE,
+                        }
                         for c in m.get("tool_calls") or []
                     ]
                 contents.append({"role": "model", "parts": parts or [{"text": ""}]})
@@ -266,7 +308,7 @@ class GeminiLLM:
         temperature: float = 0.0,
         max_tokens: int = 4096,
     ) -> LLMResponse:
-        system, contents = self.convert(messages)
+        system, contents = self.convert(messages, self.model)
         body: dict[str, Any] = {
             "contents": contents,
             "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
@@ -642,12 +684,21 @@ class CachedLLM:
 
 
 class FallbackLLM:
-    """Gọi model chính; hết hạn mức thì chuyển sang model dự phòng cho đến hết phiên."""
+    """Gọi lần lượt model chính rồi các model dự phòng.
 
-    def __init__(self, primary: Any, fallback: Any | None):
+    Hết hạn mức ngày (QuotaExceeded): bỏ model đó tới hết ngày giờ Thái Bình Dương, sang ngày
+    mới thì dùng lại model chính. Quá tải hoặc lỗi mạng (Unavailable): chỉ bỏ qua cho lượt gọi
+    này. `provider`/`model` là của lượt gọi thành công gần nhất.
+    """
+
+    def __init__(self, primary: Any, fallbacks: Any | list[Any] | None = None):
+        if fallbacks is not None and not isinstance(fallbacks, list):
+            fallbacks = [fallbacks]
         self.primary = primary
-        self.fallback = fallback
+        self.chain: list[Any] = [primary, *(fallbacks or [])]
         self.active = primary
+        self._exhausted: dict[int, str] = {}  # vị trí trong chain → ngày đã hết lượt
+        self.switches: list[dict[str, str]] = []  # mỗi lần bỏ qua một model: model, lý do
 
     @property
     def provider(self) -> str:
@@ -658,13 +709,32 @@ class FallbackLLM:
         return self.active.model
 
     def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
-        try:
-            return self.active.call(messages, tools, json_mode, temperature, max_tokens)
-        except QuotaExceeded:
-            if self.fallback is None or self.active is self.fallback:
-                raise
-            self.active = self.fallback
-            return self.active.call(messages, tools, json_mode, temperature, max_tokens)
+        today = pacific_day()
+        last: LLMError | None = None
+        for i, llm in enumerate(self.chain):
+            if self._exhausted.get(i) == today:
+                continue
+            try:
+                r = llm.call(messages, tools, json_mode, temperature, max_tokens)
+            except QuotaExceeded as e:
+                self._exhausted[i] = today
+                self._note(llm, "het_luot", e)
+                last = e
+                continue
+            except Unavailable as e:
+                self._note(llm, "qua_tai", e)
+                last = e
+                continue
+            self.active = llm
+            return r
+        raise last or QuotaExceeded("mọi model đều đã hết lượt hôm nay")
+
+    def _note(self, llm: Any, kind: str, e: Exception) -> None:
+        if len(self.chain) > 1:
+            self.switches.append(
+                {"model": f"{llm.provider}/{llm.model}", "loai": kind, "ly_do": str(e)[:300]}
+            )
+            del self.switches[:-50]
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.active, name)
@@ -716,11 +786,32 @@ def get_llm(
         return inner
 
     primary = wrap(provider, model)
-    fb_provider = llm_cfg.get("fallback_provider")
-    fallback = None
-    if role == "chinh" and fb_provider and fb_provider != provider:
-        try:
-            fallback = wrap(fb_provider, llm_cfg.get(f"{fb_provider}_model"))
-        except LLMError:
-            fallback = None
-    return FallbackLLM(primary, fallback)
+    fallbacks = []
+    if role == "chinh":
+        for p, m in fallback_chain(llm_cfg):
+            if (p, m) == (provider, model):
+                continue
+            try:
+                fallbacks.append(wrap(p, m))
+            except LLMError:  # thiếu khóa hoặc provider lạ: bỏ qua mục này
+                continue
+    return FallbackLLM(primary, fallbacks)
+
+
+def fallback_chain(llm_cfg: dict[str, Any]) -> list[tuple[str, str]]:
+    """Danh sách (provider, model) dự phòng từ `fallback = ["gemini:…", "ollama:…"]`.
+
+    Model có thể chứa dấu hai chấm (qwen2.5:7b-instruct): chỉ tách ở dấu đầu tiên. Còn hỗ trợ
+    khóa cũ `fallback_provider` (dùng model mặc định của provider đó).
+    """
+    items = llm_cfg.get("fallback")
+    if items is None and llm_cfg.get("fallback_provider"):
+        p = llm_cfg["fallback_provider"]
+        return [(p, llm_cfg.get(f"{p}_model", ""))]
+    out = []
+    for it in items or []:
+        p, _, m = str(it).partition(":")
+        m = m or llm_cfg.get(f"{p}_model", "")
+        if p and m:
+            out.append((p.strip(), m.strip()))
+    return out

@@ -12,7 +12,10 @@ claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
 ollama_num_ctx = 16384
 gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
-fallback_provider = "ollama"  # dùng khi model chính hết lượt trong ngày
+# Dự phòng, thử lần lượt ("provider:model"). Mỗi model Gemini có hạn mức ngày riêng: model chính
+# hết lượt thì sang model kế tiếp tới hết ngày; model quá tải (503) chỉ bị bỏ qua cho lượt gọi đó.
+# Ollama chạy local, cuối cùng. Eval không dùng dự phòng (mỗi báo cáo một model).
+fallback = ["gemini:gemini-3.1-flash-lite", "ollama:qwen2.5:7b-instruct"]
 # Model mạnh hơn cho tool chuyen_gia (tối đa 1 lần mỗi câu).
 chuyen_gia_provider = "gemini"
 chuyen_gia_model = "gemini-3.6-flash"

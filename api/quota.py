@@ -13,7 +13,7 @@ import secrets
 import threading
 from typing import Any
 
-from agent.llm import pacific_day
+from agent.llm import fallback_chain, pacific_day
 from engine.store import LogStore
 
 
@@ -69,5 +69,5 @@ def llm_status(cfg: dict[str, Any], logs: LogStore | None) -> dict[str, Any]:
         "da_dung_hom_nay": used,
         "han_muc": limit,
         "con_lai": max(0, int(limit) - used) if limit else None,
-        "du_phong": llm.get("fallback_provider"),
+        "du_phong": [f"{p}/{m}" for p, m in fallback_chain(llm)],
     }

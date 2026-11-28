@@ -150,7 +150,7 @@ def test_no_llm_configured(fixture_db: Path, tmp_path: Path, monkeypatch):
     monkeypatch.setattr("agent.llm.load_dotenv", lambda *a, **k: None)
     monkeypatch.setattr("api.main.load_dotenv", lambda *a, **k: None)
     store = Store(fixture_db)
-    cfg = {**CFG, "llm": {**CFG["llm"], "fallback_provider": None}}
+    cfg = {**CFG, "llm": {**CFG["llm"], "fallback": []}}
     app = create_app(cfg, store, Graph.load(store), LogStore(tmp_path / "l.db"), web_dist=None)
     with TestClient(app) as c:
         r = c.post("/api/chat", json={"cau_hoi": "a"})
