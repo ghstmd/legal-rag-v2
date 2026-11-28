@@ -69,6 +69,14 @@ def _extract_json(text: str) -> Any:
     return None
 
 
+_BULLET_RE = re.compile(r"^(?:[-*•+]\s+)+")
+
+
+def _clean_point(s: str) -> str:
+    """Bỏ gạch đầu dòng model tự thêm (render đã thêm), để không thành "- - …"."""
+    return _BULLET_RE.sub("", s.strip()).strip()
+
+
 def parse_answer(text: str) -> Draft | None:
     """Câu trả lời cuối của model ở dạng JSON. Sai dạng thì None."""
     obj = _extract_json(text or "")
@@ -80,14 +88,15 @@ def parse_answer(text: str) -> Draft | None:
     points = []
     for p in obj.get("y") or []:
         if isinstance(p, str):
-            points.append(Point(p))
-        elif isinstance(p, dict) and str(p.get("noi_dung") or "").strip():
+            if _clean_point(p):
+                points.append(Point(_clean_point(p)))
+        elif isinstance(p, dict) and _clean_point(str(p.get("noi_dung") or "")):
             ids = p.get("trich_dan") or []
             if isinstance(ids, str):
                 ids = [ids]
             points.append(
                 Point(
-                    str(p["noi_dung"]).strip(),
+                    _clean_point(str(p["noi_dung"])),
                     [str(i).strip() for i in ids if str(i).strip()],
                     bool(p.get("chung")),
                 )

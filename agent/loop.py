@@ -103,6 +103,9 @@ class Agent:
         msgs.append({"role": "user", "content": question})
 
         steps: list[dict[str, Any]] = []
+        models: dict[str, None] = {}  # các model đã trả lời (khác nhau khi chuyển sang dự phòng)
+        switches = getattr(self.llm, "switches", None)
+        n_switch = len(switches) if isinstance(switches, list) else 0
         retries = 0
         draft: Draft | None = None
         stop_reason: str | None = None
@@ -135,6 +138,9 @@ class Agent:
                 error = f"loi_llm: {e}"
                 break
             state.budget.charge_llm(out.tokens_in, out.tokens_out)
+            models.setdefault(
+                f"{out.provider or self.llm.provider}/{out.model or self.llm.model}", None
+            )
             msgs.append(out.as_message())
 
             if out.tool_calls and use_tools:
@@ -239,7 +245,9 @@ class Agent:
             "da_doc": list(state.read_ids),
             "ui": state.ui_events,
             "thong_ke": {**state.budget.to_dict(), "ms": ms, "cho_gioi_han_ms": wait_ms},
-            "model": f"{self.llm.provider}/{self.llm.model}",
+            "model": list(models)[-1] if models else f"{self.llm.provider}/{self.llm.model}",
+            "cac_model": list(models),
+            "chuyen_model": switches[n_switch:] if isinstance(switches, list) else [],
             "prompt": self.cfg.prompt,
             "loi": error,
         }

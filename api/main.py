@@ -135,7 +135,10 @@ def create_app(
         def finish(res: dict[str, Any]) -> dict[str, Any]:
             qid = logs.log_query(
                 question,
-                {k: res[k] for k in ("loai", "y", "canh_bao", "markdown")},
+                {
+                    k: res.get(k)
+                    for k in ("loai", "y", "canh_bao", "markdown", "cac_model", "chuyen_model")
+                },
                 res["buoc"],
                 session=req.session_id,
                 model=res["model"],

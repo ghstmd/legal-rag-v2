@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from agent.llm import (
+    FOREIGN_SIGNATURE,
     CachedLLM,
     ClaudeLLM,
     FakeLLM,
@@ -20,6 +21,8 @@ from agent.llm import (
     ToolCall,
     ToolSpec,
     TrackedLLM,
+    Unavailable,
+    fallback_chain,
     pacific_day,
     rate_wait_seconds,
 )
@@ -48,7 +51,13 @@ def test_gemini_convert_and_call(monkeypatch):
     system, contents = GeminiLLM.convert(CONVO)
     assert system == "hệ thống"
     assert [c["role"] for c in contents] == ["user", "model", "user"]
-    assert contents[1]["parts"] == [{"functionCall": {"name": "tim_kiem", "args": {"query": "x"}}}]
+    # Lượt assistant không có phần gốc của Gemini: dựng lại, kèm chữ ký giả.
+    assert contents[1]["parts"] == [
+        {
+            "functionCall": {"name": "tim_kiem", "args": {"query": "x"}},
+            "thoughtSignature": FOREIGN_SIGNATURE,
+        }
+    ]
     resp = contents[2]["parts"]
     assert len(resp) == 2 and resp[0]["functionResponse"]["response"] == {
         "ket_qua": {"so_ket_qua": 1}
@@ -113,7 +122,7 @@ def test_gemini_429_per_day_is_quota(monkeypatch):
     llm = GeminiLLM("m")
     body = _quota_body("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "20s")
     llm.client = _client(lambda req: httpx.Response(429, json=body))
-    with pytest.raises(QuotaExceeded):
+    with pytest.raises(QuotaExceeded, match="PerDayPerProjectPerModel"):
         llm.call([{"role": "user", "content": "q"}])
     assert sleeps == []  # hết lượt ngày: không chờ
 
@@ -207,6 +216,95 @@ def test_ollama_call():
     llm.client = _client(handler, base_url="http://x")
     r = llm.call(CONVO[:4], tools=[TOOL])
     assert r.tool_calls == [ToolCall("call_0", "doc_dieu", {"ids": ["dieu:a"]})]
+
+
+class _Flaky:
+    """LLM giả: lần lượt ném lỗi hoặc trả lời theo danh sách."""
+
+    provider = "fake"
+
+    def __init__(self, model: str, script: list):
+        self.model = model
+        self.script = list(script)
+        self.calls = 0
+
+    def call(self, *a, **k):
+        self.calls += 1
+        item = self.script.pop(0) if self.script else LLMResponse(text=self.model)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def test_fallback_chain_quota_and_overload(monkeypatch):
+    day = ["2026-11-29"]
+    monkeypatch.setattr("agent.llm.pacific_day", lambda *a: day[0])
+    main = _Flaky("chinh", [QuotaExceeded("429 ngày")])
+    lite = _Flaky("du-phong-1", [Unavailable("503"), LLMResponse(text="lite")])
+    local = _Flaky("local", [])
+    fb = FallbackLLM(main, [lite, local])
+    q = [{"role": "user", "content": "q"}]
+    # chính hết lượt, dự phòng 1 quá tải → dùng local cho lượt này
+    assert fb.call(q).text == "local" and fb.model == "local"
+    assert [(s["model"], s["loai"]) for s in fb.switches] == [
+        ("fake/chinh", "het_luot"),
+        ("fake/du-phong-1", "qua_tai"),
+    ]
+    # lượt sau: bỏ model chính (hết lượt hôm nay), thử lại dự phòng 1
+    assert fb.call(q).text == "lite" and fb.model == "du-phong-1"
+    assert main.calls == 1
+    # sang ngày mới: dùng lại model chính
+    day[0] = "2026-11-30"
+    assert fb.call(q).text == "chinh" and main.calls == 2
+    # mọi model hết lượt → QuotaExceeded để agent báo hết lượt
+    only = FallbackLLM(_Flaky("a", [QuotaExceeded("x")]), [])
+    with pytest.raises(QuotaExceeded):
+        only.call(q)
+    with pytest.raises(QuotaExceeded, match="mọi model"):
+        only.call(q)
+
+
+def test_fallback_chain_config():
+    cfg = {
+        "gemini_model": "g",
+        "fallback": ["gemini:gemini-3.1-flash-lite", "ollama:qwen2.5:7b-instruct", "ollama"],
+        "ollama_model": "qwen-mac-dinh",
+    }
+    assert fallback_chain(cfg) == [
+        ("gemini", "gemini-3.1-flash-lite"),
+        ("ollama", "qwen2.5:7b-instruct"),
+        ("ollama", "qwen-mac-dinh"),
+    ]
+    assert fallback_chain({"fallback_provider": "ollama", "ollama_model": "q"}) == [("ollama", "q")]
+    assert fallback_chain({}) == []
+
+
+def test_gemini_503_is_unavailable(monkeypatch):
+    monkeypatch.setattr("agent.llm.time.sleep", lambda s: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    llm = GeminiLLM("m")
+    llm.client = _client(lambda req: httpx.Response(503, text="overloaded"))
+    with pytest.raises(Unavailable):
+        llm.call([{"role": "user", "content": "q"}])
+
+
+def test_gemini_raw_only_for_same_model():
+    msg = {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{"id": "c", "name": "tim_kiem", "args": {"query": "x"}}],
+        "_raw": [
+            {"functionCall": {"name": "tim_kiem", "args": {"query": "x"}}, "thoughtSignature": "s"}
+        ],
+        "_provider": "gemini",
+        "_model": "gemini-a",
+    }
+    _, same = GeminiLLM.convert([msg], "gemini-a")
+    assert same[0]["parts"][0]["thoughtSignature"] == "s"
+    _, other = GeminiLLM.convert([msg], "gemini-b")
+    assert other[0]["parts"][0]["thoughtSignature"] == FOREIGN_SIGNATURE
+    _, from_ollama = GeminiLLM.convert([{**msg, "_provider": "ollama", "_raw": None}], "gemini-a")
+    assert from_ollama[0]["parts"][0]["thoughtSignature"] == FOREIGN_SIGNATURE
 
 
 def test_tracked_cached_fallback(tmp_path: Path):

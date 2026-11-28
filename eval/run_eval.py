@@ -145,6 +145,8 @@ def _compact(res: dict[str, Any]) -> dict[str, Any]:
         "da_doc",
         "thong_ke",
         "model",
+        "cac_model",
+        "chuyen_model",
         "prompt",
         "loi",
         "markdown",
@@ -286,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     logs = LogStore(ROOT / paths.get("logs_db", "data/logs.db"))
     # Không chuyển sang model dự phòng giữa lượt: hết lượt thì dừng, hôm sau chạy tiếp,
     # để mọi câu trong một báo cáo do cùng một model trả lời.
-    cfg.setdefault("llm", {})["fallback_provider"] = ""
+    cfg.setdefault("llm", {})["fallback"] = []
     agent = build_agent(cfg, store, Graph.load(store), logs=logs, cache=True)
     name = args.ten or f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}".replace(
         "/", "_"
