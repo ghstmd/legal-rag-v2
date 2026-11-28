@@ -32,7 +32,9 @@ ingest-resolve:
 inspect:
 	$(UV) run python -m ingest.download --inspect
 
-# Dựng data/legal.db từ parquet đã tải, ghi báo cáo eval/reports/build-<ngày>.json.
-# Kiểm tra số chủ đề, đề mục, điều (config.toml [build.phapdien]); không đạt thì giữ DB cũ.
+# Dựng data/legal.db từ parquet đã tải (pháp điển và vbpl), ghi báo cáo
+# eval/reports/build-<ngày>.json. Mất khoảng 3 phút: phải đọc toàn bộ 413 nghìn văn bản vbpl
+# hai lượt. Kiểm tra trong config.toml [build.*]; không đạt thì giữ DB cũ.
+# Chỉ dựng cây pháp điển: uv run python -m pipeline.build_db --no-vbpl
 build:
 	$(UV) run python -m pipeline.build_db

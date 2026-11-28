@@ -124,3 +124,36 @@ def fake_phapdien_hf(tmp_path: Path) -> Path:
     )
     (rev / "_manifest.json").write_text(json.dumps({"revision": REVISION}), encoding="utf-8")
     return root
+
+
+VBPL_REVISION = "fedcba9876543210fedcba9876543210fedcba98"
+CITATION_TYPE = pa.list_(
+    pa.struct(
+        [(k, pa.string()) for k in ("diem", "dieu", "khoan", "kind", "raw", "source", "target")]
+    )
+)
+
+
+@pytest.fixture
+def fake_vbpl_hf(fake_phapdien_hf: Path) -> Path:
+    """Thêm bộ vbpl giả (hai shard) vào cùng gốc data/hf giả với pháp điển."""
+    rev = fake_phapdien_hf / VBPL_REVISION
+    (rev / "documents").mkdir(parents=True)
+    rows = read_jsonl("build/vbpl_documents.jsonl")
+    cols = list(rows[0])
+    schema = pa.schema(
+        [
+            (c, CITATION_TYPE if c == "citations" else pa.list_(pa.string()))
+            if c in ("citations", "parent_acts")
+            else (c, pa.bool_() if c == "is_english" else pa.string())
+            for c in cols
+        ]
+    )
+    half = len(rows) // 2
+    for i, part in enumerate((rows[:half], rows[half:])):
+        pq.write_table(
+            pa.Table.from_pylist(part, schema=schema),
+            rev / "documents" / f"documents-0000{i}-of-00002.parquet",
+        )
+    (rev / "_manifest.json").write_text(json.dumps({"revision": VBPL_REVISION}), encoding="utf-8")
+    return fake_phapdien_hf
