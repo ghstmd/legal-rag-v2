@@ -156,14 +156,21 @@ def _compact(res: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+OVERLOAD_WAITS = (30.0, 60.0, 120.0)  # giây chờ trước mỗi lần thử lại câu gặp quá tải (5xx)
+
+
 def run_agent(
     questions: list[dict[str, Any]],
     agent,
     run_file: Path,
     max_new: int | None,
     log=print,
+    sleep=time.sleep,
 ) -> tuple[dict[str, dict[str, Any]], bool]:
-    """Chạy agent cho các câu chưa có trong run_file. Trả về (kết quả theo id, đã xong hết)."""
+    """Chạy agent cho các câu chưa có trong run_file. Trả về (kết quả theo id, đã xong hết).
+
+    Quá tải (5xx) thì chờ rồi chạy lại cả câu, tối đa len(OVERLOAD_WAITS) lần.
+    """
     done: dict[str, dict[str, Any]] = {}
     if run_file.exists():
         for line in run_file.read_text(encoding="utf-8").splitlines():
@@ -179,8 +186,17 @@ def run_agent(
             if max_new is not None and new >= max_new:
                 break
             res = agent.answer(q["cau_hoi"])
-            if res.get("loi", "") and str(res["loi"]).startswith("het_luot"):
-                log(f"  dừng ở {q['id']}: {res['loi']}")
+            for wait in OVERLOAD_WAITS:
+                if not str(res.get("loi") or "").startswith("qua_tai"):
+                    break
+                log(f"  {q['id']}: quá tải, chờ {wait:.0f} s rồi chạy lại câu này")
+                sleep(wait)
+                res = agent.answer(q["cau_hoi"])
+            # Hết lượt, vẫn quá tải hoặc lỗi LLM (khóa bị từ chối, lỗi HTTP): dừng, không ghi
+            # câu này, để lần chạy sau làm lại thay vì tính như một câu trả lời sai.
+            loi = str(res.get("loi") or "")
+            if loi.startswith(("het_luot", "qua_tai", "loi_llm")):
+                log(f"  dừng ở {q['id']}: {loi[:300]}")
                 return done, False
             done[q["id"]] = _compact(res)
             f.write(

@@ -28,7 +28,7 @@ from agent.citations import (
     parse_answer,
     render_markdown,
 )
-from agent.llm import LLMError, QuotaExceeded, rate_wait_seconds
+from agent.llm import LLMError, QuotaExceeded, Unavailable, rate_wait_seconds
 from agent.policies import AgentConfig, Budget
 from agent.tools import (
     PROMPTS,
@@ -133,6 +133,9 @@ class Agent:
                 )
             except QuotaExceeded as e:
                 error = f"het_luot: {e}"
+                break
+            except Unavailable as e:  # 5xx hoặc lỗi mạng ở mọi model còn dùng được
+                error = f"qua_tai: {e}"
                 break
             except LLMError as e:
                 error = f"loi_llm: {e}"
