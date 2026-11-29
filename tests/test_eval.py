@@ -168,5 +168,8 @@ def test_report_page(tmp_path: Path):
     }
     (tmp_path / "x.json").write_text(json.dumps(r), encoding="utf-8")
     (tmp_path / "build-2026-07-21.json").write_text("{}", encoding="utf-8")
-    md = report_page.render(report_page.latest_reports(tmp_path))
+    (tmp_path / "baseline-fts.json").write_text(json.dumps({**r, "commit": "cu"}), encoding="utf-8")
+    latest = report_page.latest_reports(tmp_path)
+    assert latest["fts"]["_file"] == "x.json"
+    md = report_page.render(latest)
     assert "## fts" in md and "| **tổng** | 2 | 0.500 |" in md

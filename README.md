@@ -100,10 +100,14 @@ Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
 [`eval/reports/BAO_CAO.md`](eval/reports/BAO_CAO.md). Baseline chỉ FTS trên 240 câu có điều
 vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make eval-quick`):
 
-| | Recall@20 | Precision trích dẫn | Hành vi đúng | Ý chính (model chấm) | p50 |
-|---|---|---|---|---|---|
-| Gemini 3.5 Flash-Lite | 0,535 | 0,712 | 0,867 | 0,545 | 4,9 s |
-| Qwen2.5 7B (local) | 0,412 | 0,502 | 0,733 | 0,330 | 8,6 s |
+| | Recall@20 | Precision trích dẫn | Recall trích dẫn | Hành vi đúng | Ý chính (model chấm) | p50 |
+|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite, prompt v2 | 0,596 | 0,647 | 0,458 | 0,950 | 0,583 | 5,4 s |
+| Gemini 3.5 Flash-Lite, prompt v1 | 0,535 | 0,712 | 0,340 | 0,867 | 0,545 | 4,9 s |
+| Qwen2.5 7B (local), prompt v1 | 0,412 | 0,502 | 0,102 | 0,733 | 0,330 | 8,6 s |
+
+Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
+`python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.
 
 Chi tiết, độ trễ và giới hạn trong [báo cáo kỹ thuật](docs/bao_cao_ky_thuat.md).
 
