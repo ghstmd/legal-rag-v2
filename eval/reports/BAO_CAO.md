@@ -2,6 +2,24 @@
 
 Sinh tự động bởi `python -m eval.report_page`.
 
+## agent
+
+commit `595cab5`; ngày 2026-11-29; 256 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 100/256 (`2026-11-29-595cab5-agent.json`).
+
+Chốt sớm: chưa chạy 44 câu (hoi_lai 20, tu_choi 24).
+
+Tỷ lệ câu lỗi thời có cảnh báo: 0.467.
+
+| Nhóm | so_cau | recall@5 | recall@20 | mrr | trich_dan_precision | trich_dan_recall | hanh_vi_dung | y_chinh_dung | p50_ms | p95_ms | p95_ms_gom_cho | so_cau_cho_gioi_han | so_buoc_tb | llm_calls_tb |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **tổng** | 256 | 0.365 | 0.519 | 0.484 | 0.672 | 0.392 | 0.910 | 0.594 | 7182 | 28390 | 134067 | 64 | 3.280 | 4.330 |
+| doi_thuong | 50 | 0.428 | 0.585 | 0.436 | 0.737 | 0.440 | 0.980 | 0.540 | 7301 | 20316 | 60266 | 12 | 3.500 | 4.680 |
+| don_gian | 120 | 0.342 | 0.521 | 0.506 | 0.709 | 0.414 | 0.950 | 0.628 | 7569 | 25433 | 136504 | 36 | 3.330 | 4.470 |
+| hoi_lai | 10 | – | – | – | – | – | 0.600 | – | 1276 | 11086 | 55636 | 1 | 2.100 | 2.600 |
+| loi_thoi | 30 | 0.567 | 0.633 | 0.507 | 0.475 | 0.433 | 0.767 | – | 5518 | 19093 | 50569 | 6 | 2.970 | 4.000 |
+| nhieu_de_muc | 40 | 0.204 | 0.344 | 0.462 | 0.591 | 0.233 | 0.875 | 0.554 | 9906 | 64607 | 135198 | 9 | 3.850 | 4.650 |
+| tu_choi | 6 | – | – | – | – | – | 1.000 | – | 1362 | 1478 | 1478 | 0 | 0.000 | 1.000 |
+
 ## agent-quick
 
 commit `552bd36`; ngày 2026-11-29; 60 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 24/60 (`2026-11-29-552bd36-agent-quick.json`).

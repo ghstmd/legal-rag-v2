@@ -77,6 +77,9 @@ def render(reports: dict[str, dict[str, Any]]) -> str:
             meta.append(f"model `{r.get('provider')}/{r['model']}`, prompt `{r.get('prompt')}`")
         meta.append(f"đã duyệt {r.get('so_cau_da_duyet', 0)}/{r['so_cau']}")
         lines += ["; ".join(meta) + f" (`{r['_file']}`).", ""]
+        if r.get("chua_chay"):
+            thieu = ", ".join(f"{g} {n}" for g, n in r["chua_chay"]["theo_nhom"].items())
+            lines += [f"Chốt sớm: chưa chạy {r['chua_chay']['so_cau']} câu ({thieu}).", ""]
         if r.get("canh_bao_loi_thoi_dung") is not None:
             lines += [f"Tỷ lệ câu lỗi thời có cảnh báo: {r['canh_bao_loi_thoi_dung']:.3f}.", ""]
         lines += [*table(r), ""]

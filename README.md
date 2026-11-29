@@ -105,6 +105,10 @@ vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make ev
 | Gemini 3.5 Flash-Lite, prompt v1 | 0,535 | 0,712 | 0,340 | 0,867 | 0,545 | 4,9 s |
 | Qwen2.5 7B (local), prompt v1 | 0,412 | 0,502 | 0,102 | 0,733 | 0,330 | 8,6 s |
 
+Eval đầy đủ (Gemini, prompt v2) chốt ở 256/300 câu, thiếu 20 câu `hoi_lai` và 24 câu `tu_choi`
+vì hết hạn mức: Recall@20 0,519 (FTS đơn thuần 0,554 trên cùng 240 câu có điều vàng), precision
+trích dẫn 0,672, recall trích dẫn 0,392, hành vi đúng 0,910, ý chính 0,594, p50 7,2 s, p95 28 s.
+
 Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
 `python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.
 

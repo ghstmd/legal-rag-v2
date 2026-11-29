@@ -268,6 +268,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ten", help="tên lượt chạy (file ghi tiếp trong eval/cache/)")
     ap.add_argument("--provider", choices=["gemini", "claude", "ollama"])
     ap.add_argument("--cham", action="store_true", help="chấm ý chính bằng model chấm")
+    ap.add_argument(
+        "--chot",
+        action="store_true",
+        help="không chạy câu mới; ghi báo cáo từ các câu đã có, kèm số câu còn thiếu",
+    )
     ap.add_argument("--config", type=Path)
     ap.add_argument("--out-dir", type=Path, default=REPORTS)
     args = ap.parse_args(argv)
@@ -311,8 +316,16 @@ def main(argv: list[str] | None = None) -> int:
     ).replace(":", "_")
     name += "-quick" if args.quick else ""
     run_file = CACHE / f"run-{name}.jsonl"
-    results, finished = run_agent(questions, agent, run_file, args.lo)
-    if not finished:
+    results, finished = run_agent(questions, agent, run_file, 0 if args.chot else args.lo)
+    if args.chot and not finished:
+        missing = [q for q in questions if q["id"] not in results]
+        extra["chua_chay"] = {
+            "so_cau": len(missing),
+            "theo_nhom": dict(sorted(Counter(q["nhom"] for q in missing).items())),
+            "ghi_chu": "Chốt trước khi chạy đủ bộ eval; chỉ số chỉ tính trên các câu đã chạy.",
+        }
+        questions = [q for q in questions if q["id"] in results]
+    elif not finished:
         print(
             f"chưa xong: {len(results)}/{len(questions)} câu; chạy lại lệnh này để làm tiếp "
             f"({run_file})"
