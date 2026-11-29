@@ -105,6 +105,44 @@ def test_run_agent_resumes_and_scores(fixture_db: Path, tmp_path: Path):
     assert rep["so_cau_da_duyet"] == 1 and rep["bo_eval"] == {"a": 1, "b": 2}
 
 
+def test_run_agent_stops_on_llm_error(tmp_path: Path):
+    class Broken:
+        def answer(self, q):
+            return {"loai": "tra_loi", "y": [], "loi": "loi_llm: khóa bị từ chối (HTTP 401)"}
+
+    run_file = tmp_path / "run.jsonl"
+    logs: list[str] = []
+    done, finished = re_.run_agent(Q, Broken(), run_file, None, log=logs.append)
+    assert done == {} and not finished and "dừng ở q1" in logs[-1]
+    assert run_file.read_text(encoding="utf-8") == ""  # không ghi câu lỗi
+
+
+def test_run_agent_retries_overload(tmp_path: Path):
+    ok = {"loai": "tu_choi", "y": [], "thong_ke": {"llm_calls": 1, "ms": 5}}
+    script = [{"loai": "tra_loi", "y": [], "loi": "qua_tai: HTTP 503"}] * 2 + [ok] * 2
+
+    class Flaky:
+        def answer(self, q):
+            return script.pop(0)
+
+    waits: list[float] = []
+    run_file = tmp_path / "run.jsonl"
+    done, finished = re_.run_agent(
+        Q[:2], Flaky(), run_file, None, log=lambda *_: None, sleep=waits.append
+    )
+    assert finished and set(done) == {"q1", "q2"} and waits == [30.0, 60.0]
+    always = [{"loai": "tra_loi", "y": [], "loi": "qua_tai: HTTP 503"}] * 10
+
+    class Down:
+        def answer(self, q):
+            return always.pop(0)
+
+    done, finished = re_.run_agent(
+        Q, Down(), tmp_path / "r2.jsonl", None, log=lambda *_: None, sleep=lambda s: None
+    )
+    assert done == {} and not finished and len(always) == 6  # 1 lần đầu + 3 lần thử lại
+
+
 def test_latency_excludes_rate_limit_wait():
     q = {"id": "x", "nhom": "a", "dieu_ids": [], "hanh_vi": "tra_loi"}
     res = {"loai": "tra_loi", "y": [], "thong_ke": {"ms": 95000, "cho_gioi_han_ms": 90000}}

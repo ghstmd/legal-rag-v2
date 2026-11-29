@@ -15,6 +15,7 @@ from agent.llm import (
     FakeLLM,
     FallbackLLM,
     GeminiLLM,
+    KeyInvalid,
     LLMResponse,
     OllamaLLM,
     QuotaExceeded,
@@ -288,6 +289,33 @@ def test_gemini_503_is_unavailable(monkeypatch):
     llm.client = _client(lambda req: httpx.Response(503, text="overloaded"))
     with pytest.raises(Unavailable):
         llm.call([{"role": "user", "content": "q"}])
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(401, '{"reason": "ACCOUNT_STATE_INVALID"}'), (403, "denied"), (400, "API_KEY_INVALID")],
+)
+def test_gemini_rejected_key_is_key_invalid(status, body):
+    llm = GeminiLLM("m", api_key="k")
+    llm.client = _client(lambda req: httpx.Response(status, text=body))
+    with pytest.raises(KeyInvalid):
+        llm.call([{"role": "user", "content": "q"}])
+
+
+def test_fallback_skips_rejected_key_for_session(monkeypatch):
+    day = ["2026-11-29"]
+    monkeypatch.setattr("agent.llm.pacific_day", lambda *a: day[0])
+    bad = _Flaky("k1", [KeyInvalid("401")])
+    good = _Flaky("k2", [])
+    fb = FallbackLLM(bad, [good])
+    q = [{"role": "user", "content": "q"}]
+    assert fb.call(q).text == "k2" and fb.switches[0]["loai"] == "khoa_loi"
+    day[0] = "2026-11-30"  # sang ngày mới vẫn không thử lại khóa bị từ chối
+    assert fb.call(q).text == "k2" and bad.calls == 1
+    # khóa này hết lượt, khóa kia bị từ chối → báo hết lượt
+    mixed = FallbackLLM(_Flaky("a", [QuotaExceeded("429")]), [_Flaky("b", [KeyInvalid("401")])])
+    with pytest.raises(QuotaExceeded):
+        mixed.call(q)
 
 
 def test_gemini_raw_only_for_same_model():

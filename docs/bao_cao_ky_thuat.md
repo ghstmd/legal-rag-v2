@@ -39,12 +39,13 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 - **Lớp LLM** (`agent/llm.py`): một interface cho Gemini (REST, giữ nguyên part gốc để gửi lại
   `thoughtSignature`), Claude, Ollama; đếm lượt theo ngày giờ Thái Bình Dương, cache theo nội dung
   lời gọi để chạy lại eval không tốn lượt. Chuỗi dự phòng `gemini-3.5-flash-lite` →
-  `gemini-3.1-flash-lite` → Ollama: mỗi model Gemini có hạn mức ngày riêng, hết lượt thì bỏ model
-  đó tới hết ngày, quá tải (503) thì chỉ bỏ qua lượt gọi đó. Có nhiều khóa Gemini thì mỗi model đi
-  qua hết các khóa (đếm lượt riêng từng cặp model–khóa) trước khi sang model kế tiếp. Chuyển model
-  hoặc khóa giữa một câu thì không gửi lại `thoughtSignature` cũ (chữ ký gắn với từng model) mà
-  dùng chữ ký giả Gemini chấp nhận. Eval không dùng dự phòng, để mỗi báo cáo chỉ có một model. Không dùng bí danh
-  (`gemini-flash-latest`) vì model đằng sau có thể đổi, làm số liệu eval không lặp lại được.
+  `gemini-3.1-flash-lite` → Ollama: mỗi model Gemini có hạn mức ngày riêng, hết lượt thì bỏ model đó
+  tới hết ngày, quá tải (503) thì chỉ bỏ qua lượt gọi đó, khóa bị từ chối (401/403) thì bỏ khóa đó
+  tới hết phiên. Có nhiều khóa Gemini thì mỗi model đi qua hết các khóa (đếm lượt riêng từng cặp
+  model–khóa) trước khi sang model kế tiếp. Chuyển model hoặc khóa giữa một câu thì không gửi lại
+  `thoughtSignature` cũ (chữ ký gắn với từng model) mà dùng chữ ký giả Gemini chấp nhận. Eval không
+  dùng dự phòng, để mỗi báo cáo chỉ có một model. Không dùng bí danh (`gemini-flash-latest`) vì
+  model đằng sau có thể đổi, làm số liệu eval không lặp lại được.
 - **Tóm tắt nút** (`pipeline/summarize_nodes.py`): Qwen2.5 7B trên GPU tóm tắt đề mục và chương từ
   tên các mục con; chỉ để điều hướng khi duyệt cây, không làm căn cứ.
 

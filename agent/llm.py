@@ -47,6 +47,10 @@ class Unavailable(LLMError):
     """Quá tải (5xx) hoặc lỗi mạng sau khi đã thử lại: chỉ bỏ qua model cho lượt gọi này."""
 
 
+class KeyInvalid(LLMError):
+    """Khóa bị từ chối (401/403, hoặc 400 API_KEY_INVALID): bỏ khóa này tới hết phiên."""
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -208,6 +212,8 @@ def _post(
             continue
         if r.status_code >= 500:
             raise Unavailable(f"HTTP {r.status_code}: {r.text[:300]}")
+        if r.status_code in (401, 403) or (r.status_code == 400 and "API_KEY_INVALID" in r.text):
+            raise KeyInvalid(f"khóa bị từ chối (HTTP {r.status_code}): {r.text[:300]}")
         if r.status_code >= 400:
             raise LLMError(f"HTTP {r.status_code}: {r.text[:500]}")
         return r.json()
@@ -730,8 +736,11 @@ class FallbackLLM:
 
     Hết hạn mức ngày (QuotaExceeded): bỏ model đó tới hết ngày giờ Thái Bình Dương, sang ngày
     mới thì dùng lại model chính. Quá tải hoặc lỗi mạng (Unavailable): chỉ bỏ qua cho lượt gọi
-    này. `provider`/`model` là của lượt gọi thành công gần nhất.
+    này. Khóa bị từ chối (KeyInvalid): bỏ tới hết phiên. `provider`/`model` là của lượt gọi
+    thành công gần nhất.
     """
+
+    BO_HAN = "*"
 
     def __init__(self, primary: Any, fallbacks: Any | list[Any] | None = None):
         if fallbacks is not None and not isinstance(fallbacks, list):
@@ -739,7 +748,8 @@ class FallbackLLM:
         self.primary = primary
         self.chain: list[Any] = [primary, *(fallbacks or [])]
         self.active = primary
-        self._exhausted: dict[int, str] = {}  # vị trí trong chain → ngày đã hết lượt
+        # vị trí trong chain → ngày đã hết lượt, hoặc BO_HAN khi khóa bị từ chối
+        self._exhausted: dict[int, str] = {}
         self.switches: list[dict[str, str]] = []  # mỗi lần bỏ qua một model: model, lý do
 
     @property
@@ -753,14 +763,20 @@ class FallbackLLM:
     def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
         today = pacific_day()
         last: LLMError | None = None
+        quota: QuotaExceeded | None = None
         for i, llm in enumerate(self.chain):
-            if self._exhausted.get(i) == today:
+            if self._exhausted.get(i) in (today, self.BO_HAN):
                 continue
             try:
                 r = llm.call(messages, tools, json_mode, temperature, max_tokens)
             except QuotaExceeded as e:
                 self._exhausted[i] = today
                 self._note(llm, "het_luot", e)
+                last = quota = e
+                continue
+            except KeyInvalid as e:
+                self._exhausted[i] = self.BO_HAN
+                self._note(llm, "khoa_loi", e)
                 last = e
                 continue
             except Unavailable as e:
@@ -769,6 +785,8 @@ class FallbackLLM:
                 continue
             self.active = llm
             return r
+        if quota is not None and isinstance(last, KeyInvalid):
+            raise quota  # khóa còn lại hết lượt: báo hết lượt, khóa lỗi đã ghi trong switches
         raise last or QuotaExceeded("mọi model đều đã hết lượt hôm nay")
 
     def _note(self, llm: Any, kind: str, e: Exception) -> None:
