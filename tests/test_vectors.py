@@ -126,3 +126,41 @@ def test_build_loads_vectors_from_cache(vec_db: Path, tmp_path: Path):
     import json
 
     assert json.loads(report.read_text(encoding="utf-8"))["vector"]["co_vector"] == n
+
+
+def test_query_embedder_backs_off_after_error(monkeypatch):
+    import httpx
+
+    from agent.llm import OllamaEmbedder, Unavailable
+
+    clock = [100.0]
+    monkeypatch.setattr("agent.llm.time.monotonic", lambda: clock[0])
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(500, text="lỗi")
+
+    e = OllamaEmbedder("m", retry_after=60)
+    e.client = httpx.Client(base_url="http://x", transport=httpx.MockTransport(handler))
+    assert e.last_ok is None
+    with pytest.raises(LLMError):
+        e(["a"])
+    assert not e.available and e.last_ok is False
+    with pytest.raises(Unavailable, match="tạm bỏ qua"):
+        e(["a"])
+    assert len(calls) == 1  # trong 60 s không gọi lại Ollama
+    clock[0] += 61
+    with pytest.raises(LLMError):
+        e(["a"])
+    assert len(calls) == 2
+
+
+def test_get_embedder_query_settings():
+    from agent.llm import get_embedder
+
+    cfg = {"embed": {"model": "bge-m3", "timeout": 120, "timeout_tim": 3, "bo_qua_sau_loi": 30}}
+    q, batch = get_embedder(cfg, query=True), get_embedder(cfg)
+    assert q.client.timeout.read == 3 and q.retry_after == 30
+    assert batch.client.timeout.read == 120 and batch.retry_after == 0
+    assert get_embedder({"embed": {"model": ""}}) is None

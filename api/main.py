@@ -62,6 +62,20 @@ def _stale(graph: Graph, node_id: str) -> dict[str, Any] | None:
     return st.to_dict() if st.co_the_loi_thoi else None
 
 
+def _semantic_status(agent: Any, meta: dict[str, str]) -> dict[str, Any]:
+    """tim_kiem có xếp lại theo nghĩa không: cần vec_dieu trong legal.db và Ollama trả lời được.
+
+    trang_thai: tat (không có vector hoặc [embed] trống), chua_dung (chưa tìm lần nào), ok, loi
+    (lần gọi gần nhất lỗi: đang dùng thứ tự FTS).
+    """
+    embed = getattr(agent, "embed", None)
+    if embed is None:
+        state = "tat"
+    else:
+        state = {None: "chua_dung", True: "ok", False: "loi"}[getattr(embed, "last_ok", None)]
+    return {"model": meta.get("embed_model"), "trang_thai": state}
+
+
 def create_app(
     cfg: dict[str, Any] | None = None,
     store: Store | None = None,
@@ -295,6 +309,7 @@ def create_app(
             "hf_revision_vbpl": meta.get("hf_revision_vbpl"),
             "llm": llm_status(cfg, logs),
             "llm_san_sang": get_agent() is not None,
+            "xep_lai_theo_nghia": _semantic_status(get_agent(), meta),
         }
 
     # ----------------------------------------------------------------- frontend

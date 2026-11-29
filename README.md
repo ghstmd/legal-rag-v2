@@ -24,11 +24,17 @@ make serve                 # http://localhost:8000
 ```
 
 Hoặc bằng Docker (dựng `legal.db` ở lần chạy đầu, dùng `data/summaries.jsonl` có sẵn nên không
-cần GPU; không có vector nên `tim_kiem` chỉ dùng FTS):
+cần GPU). Container dùng chung thư mục `data/` với máy. Mặc định không có Ollama nên `tim_kiem` chỉ
+dùng FTS; muốn xếp lại theo nghĩa thì chạy `make embed` trên máy rồi bật Ollama trong compose:
 
 ```bash
 cp .env.example .env && docker compose up
+# tùy chọn, cần GPU NVIDIA:
+docker compose --profile ollama up -d && docker compose exec ollama ollama pull bge-m3
 ```
+
+`/health` cho biết `xep_lai_theo_nghia`: `tat`, `chua_dung` (chưa tìm lần nào), `ok`, hoặc `loi`
+(Ollama không trả lời, đang dùng thứ tự FTS và thử lại sau 60 giây).
 
 Hỏi thử ở terminal: `uv run python -m agent.cli ask "Lao động nữ được nghỉ thai sản bao lâu?"`.
 Thêm `--provider ollama` để chạy hoàn toàn local.

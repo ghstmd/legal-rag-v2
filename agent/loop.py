@@ -314,7 +314,7 @@ def build_agent(
     embed = None
     if store.meta().get("embed_model"):  # legal.db có vector (make embed): xếp lại theo nghĩa
         try:
-            embed = get_embedder(cfg)
+            embed = get_embedder(cfg, query=True)
         except _E:
             embed = None
     agent_cfg = AgentConfig.from_config(cfg)

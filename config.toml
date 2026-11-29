@@ -35,7 +35,9 @@ cham_model = "qwen2.5:7b-instruct"
 provider = "ollama"
 model = "bge-m3"
 batch = 64
-timeout = 120
+timeout = 120      # make embed (theo lô)
+timeout_tim = 5    # embedding câu tìm lúc chạy
+bo_qua_sau_loi = 60  # embedding câu tìm lỗi thì dùng FTS bấy nhiêu giây rồi mới thử lại
 keep_alive = "30m"  # Ollama giữ model trên GPU bấy lâu sau lần gọi cuối
 
 [agent]

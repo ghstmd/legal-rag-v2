@@ -815,10 +815,20 @@ class OllamaEmbedder:
     provider = "ollama"
 
     def __init__(
-        self, model: str, host: str | None = None, timeout: float = 120.0, keep_alive: str = "30m"
+        self,
+        model: str,
+        host: str | None = None,
+        timeout: float = 120.0,
+        keep_alive: str = "30m",
+        retry_after: float = 0.0,
     ):
         self.model = model
         self.keep_alive = keep_alive  # giữ model trên GPU giữa các câu (nạp lại mất ~1,5 s)
+        # Lỗi thì bỏ qua embedding bấy nhiêu giây (0: không bỏ), để Ollama treo hoặc không chạy
+        # không làm mỗi lần tim_kiem phải chờ hết timeout.
+        self.retry_after = retry_after
+        self._down_until = 0.0
+        self.last_ok: bool | None = None  # None: chưa gọi lần nào
         self.client = httpx.Client(
             base_url=host or os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
             timeout=timeout,
@@ -827,6 +837,23 @@ class OllamaEmbedder:
     def __call__(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        if time.monotonic() < self._down_until:
+            raise Unavailable("tạm bỏ qua embedding sau lỗi gần đây")
+        try:
+            out = self._embed(texts)
+        except LLMError:
+            self.last_ok = False
+            if self.retry_after > 0:
+                self._down_until = time.monotonic() + self.retry_after
+            raise
+        self.last_ok = True
+        return out
+
+    @property
+    def available(self) -> bool:
+        return time.monotonic() >= self._down_until
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
         try:
             body = {"model": self.model, "input": texts, "keep_alive": self.keep_alive}
             r = self.client.post("/api/embed", json=body)
@@ -840,8 +867,11 @@ class OllamaEmbedder:
         return vecs
 
 
-def get_embedder(cfg: dict[str, Any]) -> OllamaEmbedder | None:
-    """Embedder theo [embed] trong config; None nếu tắt (model rỗng)."""
+def get_embedder(cfg: dict[str, Any], query: bool = False) -> OllamaEmbedder | None:
+    """Embedder theo [embed] trong config; None nếu tắt (model rỗng).
+
+    query=True: cho câu tìm lúc chạy, timeout ngắn (timeout_tim) và tạm bỏ qua sau lỗi.
+    """
     e = cfg.get("embed", {})
     model = e.get("model", "")
     if not model:
@@ -849,7 +879,10 @@ def get_embedder(cfg: dict[str, Any]) -> OllamaEmbedder | None:
     if e.get("provider", "ollama") != "ollama":
         raise LLMError(f"chưa hỗ trợ embedding qua {e.get('provider')!r}")
     return OllamaEmbedder(
-        model, timeout=float(e.get("timeout", 120)), keep_alive=str(e.get("keep_alive", "30m"))
+        model,
+        timeout=float(e.get("timeout_tim", 5) if query else e.get("timeout", 120)),
+        keep_alive=str(e.get("keep_alive", "30m")),
+        retry_after=float(e.get("bo_qua_sau_loi", 60)) if query else 0.0,
     )
 
 
