@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize eval-data eval-fts eval-quick eval report serve tunnel
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report serve tunnel
 
 UV ?= uv
 
@@ -52,6 +52,10 @@ eval-data:
 # Xong thì chạy lại `make build` để nạp vào legal.db.
 summarize:
 	$(UV) run python -m pipeline.summarize_nodes
+
+# Vector bge-m3 cho mọi điều vào legal.db (Ollama, GPU, ~14 phút lần đầu; có bộ đệm, ghi tiếp được).
+embed:
+	$(UV) run python -m pipeline.embed_nodes
 
 # Eval chỉ truy xuất FTS, không tốn lượt LLM.
 eval-fts:

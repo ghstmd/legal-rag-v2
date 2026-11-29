@@ -12,17 +12,19 @@ Bản demo cho CV. Nội dung do AI tạo, không phải tư vấn pháp lý.
 ## Chạy nhanh
 
 Cần [uv](https://docs.astral.sh/uv/) (tự tải Python 3.12), Node 22+ để build giao diện, và một
-khóa Gemini miễn phí ([Google AI Studio](https://aistudio.google.com/)). Ollama là tùy chọn.
+khóa Gemini miễn phí ([Google AI Studio](https://aistudio.google.com/)). Ollama là tùy chọn: có
+thì `tim_kiem` xếp lại kết quả theo nghĩa bằng `bge-m3`, không có thì chỉ dùng FTS.
 
 ```bash
 make setup                 # uv sync, build giao diện vào web/dist
 cp .env.example .env       # điền GEMINI_API_KEY
 make ingest build          # tải dữ liệu HF (~2,4 GB) và dựng data/legal.db (~3 phút)
+ollama pull bge-m3 && make embed   # tùy chọn: vector điều (~14 phút trên GPU lần đầu)
 make serve                 # http://localhost:8000
 ```
 
 Hoặc bằng Docker (dựng `legal.db` ở lần chạy đầu, dùng `data/summaries.jsonl` có sẵn nên không
-cần GPU):
+cần GPU; không có vector nên `tim_kiem` chỉ dùng FTS):
 
 ```bash
 cp .env.example .env && docker compose up
@@ -40,6 +42,7 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make ingest` | Tải parquet HF theo đúng revision ghim trong `config.toml` |
 | `make build` | Dựng `data/legal.db` và `eval/reports/build-<ngày>.json` |
 | `make summarize` | Tóm tắt đề mục và chương bằng Ollama (GPU), ghi tiếp được |
+| `make embed` | Vector `bge-m3` cho mọi điều vào `legal.db` (Ollama, GPU), có bộ đệm |
 | `make eval-data` | Sinh câu eval từ hdpl |
 | `make eval-fts` | Eval chỉ truy xuất FTS, không tốn lượt LLM |
 | `make eval-quick` | Eval agent 60 câu (trước mỗi lần merge) |
@@ -109,9 +112,10 @@ Eval đầy đủ (Gemini, prompt v2) chốt ở 256/300 câu, thiếu 20 câu `
 vì hết hạn mức: Recall@20 0,519 (FTS đơn thuần 0,554 trên cùng 240 câu có điều vàng), precision
 trích dẫn 0,672, recall trích dẫn 0,392, hành vi đúng 0,910, ý chính 0,594, p50 7,2 s, p95 28 s.
 
-Chưa dùng vector (`sqlite-vec`): phần lớn điều vàng bị mất ở bước agent không đọc điều đã thấy
-và ở xếp hạng FTS, chỉ khoảng 22% nằm ngoài top 200 FTS (`python -m eval.phan_tich_truot`, xem báo
-cáo kỹ thuật).
+Truy xuất theo nghĩa (cổng G2): xếp lại top 100 FTS bằng vector `bge-m3` lưu trong `legal.db`
+nâng Recall@20 trên 240 câu có điều vàng từ 0,555 lên 0,617 (bộ dev 300 câu: 0,515 → 0,562),
+thêm khoảng 90 ms mỗi lần tìm. Không dùng vector DB hay `sqlite-vec`: ghép tìm vector trên cả kho
+chỉ tăng Recall@100. Phân tích trong báo cáo kỹ thuật (`python -m eval.phan_tich_truot`).
 
 Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
 `python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.
@@ -122,8 +126,8 @@ Chi tiết, độ trễ và giới hạn trong [báo cáo kỹ thuật](docs/bao
 
 ```
 ingest/    tải HF, đọc pháp điển, khớp văn bản vbpl
-pipeline/  build_db, summarize_nodes, make_eval
-engine/    store (SQLite), graph (RAM), search (FTS5), dong_nghia.tsv
+pipeline/  build_db, summarize_nodes, embed_nodes, make_eval
+engine/    store (SQLite), graph (RAM), search (FTS5), vectors (xếp lại theo nghĩa), dong_nghia.tsv
 agent/     llm, tools, loop, policies, citations, web, cli, prompts/*.md
 api/       main (FastAPI), sse, quota
 web/       Vite + React

@@ -29,6 +29,15 @@ chuyen_gia_model = "gemini-3.6-flash"
 cham_provider = "ollama"
 cham_model = "qwen2.5:7b-instruct"
 
+[embed]
+# Vector điều để xếp lại top kết quả FTS theo nghĩa (make embed; quyết định ở cổng G2). Chạy local
+# qua Ollama (ollama pull bge-m3). Để model = "" thì tắt: tim_kiem chỉ dùng FTS.
+provider = "ollama"
+model = "bge-m3"
+batch = 64
+timeout = 120
+keep_alive = "30m"  # Ollama giữ model trên GPU bấy lâu sau lần gọi cuối
+
 [agent]
 max_steps = 8
 max_tokens_in = 60000  # cộng dồn mọi lượt gọi trong một câu
@@ -36,6 +45,8 @@ max_llm_calls = 12
 citation_retries = 1
 max_chars_dieu = 4000
 search_limit = 20
+# Lấy bấy nhiêu kết quả FTS rồi xếp lại theo nghĩa (cần vec_dieu trong legal.db); 0 là tắt.
+xep_lai_top = 100
 # tim_kiem tự đọc (qua doc_dieu) bấy nhiêu kết quả đầu chưa đọc, mỗi điều tối đa max_chars_doc_kem
 # ký tự; 0 là tắt. Lý do: eval/phan_tich_truot.py.
 doc_kem = 3

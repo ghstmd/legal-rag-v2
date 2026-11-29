@@ -493,6 +493,8 @@ def build(
     log=print,
     vbpl_revision: str | None = None,
     summaries_path: Path | None = None,
+    embed_cache: Path | None = None,
+    embed_model: str | None = None,
 ) -> tuple[bool, Path]:
     """Dựng DB và ghi báo cáo. Trả về (mọi kiểm tra đạt, đường dẫn báo cáo).
 
@@ -539,6 +541,12 @@ def build(
         meta["hf_revision_vbpl"] = vbpl_revision
     part = out.with_name(out.name + ".part")
     write_db(part, nodes, edges, meta, documents)
+    vec: dict[str, Any] | None = None
+    if embed_cache is not None and embed_model and embed_cache.exists():
+        from engine.vectors import write_vectors
+
+        vec = write_vectors(part, embed_cache, embed_model)
+        log(f"vector: {vec['co_vector']}/{vec['so_dieu']} điều từ {embed_cache}")
     if ok:
         os.replace(part, out)
 
@@ -564,6 +572,7 @@ def build(
         "khong_phan_giai_chi_tiet": rel.unresolved,
     }
     report["tom_tat_nut"] = {k: v for k, v in summaries.items() if k != "map"}
+    report["vector"] = vec  # None: chưa có bộ đệm embedding (make embed)
     if vbpl_report is not None:
         report["vbpl"] = vbpl_report
         report["vbpl_khong_phan_giai"] = vbpl_unresolved
@@ -626,6 +635,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
     ap.add_argument("--no-vbpl", action="store_true", help="bỏ phần vbpl, chỉ dựng cây pháp điển")
     ap.add_argument("--summaries", type=Path, default=ROOT / "data" / "summaries.jsonl")
+    ap.add_argument("--embed-cache", type=Path, default=ROOT / "data" / "embeddings.db")
     args = ap.parse_args(argv)
 
     with args.config.open("rb") as f:
@@ -648,6 +658,8 @@ def main(argv: list[str] | None = None) -> int:
             _expect_from_config(cfg),
             vbpl_revision=vbpl_rev,
             summaries_path=args.summaries,
+            embed_cache=args.embed_cache,
+            embed_model=cfg.get("embed", {}).get("model") or None,
         )
     except (PhapdienError, FileNotFoundError) as e:
         print(f"LỖI: {e}", file=sys.stderr)

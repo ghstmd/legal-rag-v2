@@ -805,6 +805,54 @@ class FallbackLLM:
         return getattr(self.active, name)
 
 
+# --------------------------------------------------------------------------- embedding
+
+
+class OllamaEmbedder:
+    """Embedding qua Ollama (/api/embed). Dùng để xếp lại kết quả FTS theo nghĩa (engine/vectors.py)
+    và dựng vector điều (pipeline/embed_nodes.py). Chạy local nên không đếm lượt."""
+
+    provider = "ollama"
+
+    def __init__(
+        self, model: str, host: str | None = None, timeout: float = 120.0, keep_alive: str = "30m"
+    ):
+        self.model = model
+        self.keep_alive = keep_alive  # giữ model trên GPU giữa các câu (nạp lại mất ~1,5 s)
+        self.client = httpx.Client(
+            base_url=host or os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
+            timeout=timeout,
+        )
+
+    def __call__(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        try:
+            body = {"model": self.model, "input": texts, "keep_alive": self.keep_alive}
+            r = self.client.post("/api/embed", json=body)
+        except httpx.HTTPError as e:
+            raise Unavailable(f"Ollama embedding: {e}") from e
+        if r.status_code >= 400:
+            raise LLMError(f"Ollama embedding HTTP {r.status_code}: {r.text[:300]}")
+        vecs = r.json().get("embeddings") or []
+        if len(vecs) != len(texts):
+            raise LLMError(f"Ollama trả {len(vecs)} vector cho {len(texts)} văn bản")
+        return vecs
+
+
+def get_embedder(cfg: dict[str, Any]) -> OllamaEmbedder | None:
+    """Embedder theo [embed] trong config; None nếu tắt (model rỗng)."""
+    e = cfg.get("embed", {})
+    model = e.get("model", "")
+    if not model:
+        return None
+    if e.get("provider", "ollama") != "ollama":
+        raise LLMError(f"chưa hỗ trợ embedding qua {e.get('provider')!r}")
+    return OllamaEmbedder(
+        model, timeout=float(e.get("timeout", 120)), keep_alive=str(e.get("keep_alive", "30m"))
+    )
+
+
 # --------------------------------------------------------------------------- tạo từ config
 
 

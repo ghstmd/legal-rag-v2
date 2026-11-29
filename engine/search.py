@@ -16,7 +16,7 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from engine.graph import Graph
@@ -291,6 +291,32 @@ def search(
             st = graph.is_stale(h.id)
             h.loi_thoi = st.to_dict() if st.co_the_loi_thoi else None
     return hits
+
+
+def rerank_hits(
+    store: Store, question: str, hits: list[Hit], embed: Any, model: str | None = None
+) -> tuple[list[Hit], bool]:
+    """Xếp lại hits theo nghĩa bằng vector điều trong legal.db (engine/vectors.py).
+
+    Trả (hits, đã xếp lại). Giữ nguyên thứ tự FTS khi legal.db không có vector của đúng model
+    hoặc embedding lỗi (ví dụ Ollama không chạy).
+    """
+    from engine import vectors
+
+    if not hits or embed is None:
+        return hits, False
+    if model is not None and store.meta().get("embed_model") != model:
+        return hits, False
+    vecs = vectors.load(store.con, [h.id for h in hits])
+    if not vecs:
+        return hits, False
+    try:
+        qv = embed([question])[0]
+    except Exception:  # embedding chỉ để xếp hạng: lỗi thì dùng thứ tự FTS
+        return hits, False
+    order = vectors.rerank(qv, [h.id for h in hits], vecs)
+    by_id = {h.id: h for h in hits}
+    return [by_id[i] for i in order], True
 
 
 def search_documents(store: Store, question: str, limit: int = 10) -> list[dict]:

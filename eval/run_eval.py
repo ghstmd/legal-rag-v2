@@ -117,16 +117,21 @@ def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
 # --------------------------------------------------------------------------- chế độ
 
 
-def run_fts(questions: list[dict[str, Any]], store, limit: int = 20) -> list[dict[str, Any]]:
-    from engine.search import search
+def run_fts(
+    questions: list[dict[str, Any]], store, limit: int = 20, embed=None, depth: int = 100
+) -> list[dict[str, Any]]:
+    """FTS trên câu hỏi gốc; có `embed` thì lấy `depth` kết quả rồi xếp lại theo nghĩa."""
+    from engine.search import rerank_hits, search
 
     out = []
     for q in questions:
         if not q.get("dieu_ids"):
             continue
         t0 = time.monotonic()
-        hits = search(store, q["cau_hoi"], limit=limit)
-        res = {"da_xem": [h.id for h in hits]}
+        hits = search(store, q["cau_hoi"], limit=max(limit, depth) if embed else limit)
+        if embed is not None:
+            hits, _ = rerank_hits(store, q["cau_hoi"], hits, embed, getattr(embed, "model", None))
+        res = {"da_xem": [h.id for h in hits[:limit]]}
         row = row_metrics(q, res)
         row["ms"] = int((time.monotonic() - t0) * 1000)
         out.append(row)
@@ -273,6 +278,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="không chạy câu mới; ghi báo cáo từ các câu đã có, kèm số câu còn thiếu",
     )
+    ap.add_argument(
+        "--xep-lai", action="store_true", help="fts: xếp lại top kết quả theo nghĩa ([embed])"
+    )
     ap.add_argument("--config", type=Path)
     ap.add_argument("--out-dir", type=Path, default=REPORTS)
     args = ap.parse_args(argv)
@@ -294,11 +302,21 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     if args.che_do == "fts":
-        rows = run_fts(questions, store)
+        embed = None
+        if args.xep_lai:
+            from agent.llm import get_embedder
+
+            embed = get_embedder(cfg)
+            if embed is None or store.meta().get("embed_model") != embed.model:
+                print("legal.db chưa có vector của [embed].model (make embed)", file=sys.stderr)
+                return 2
+        depth = int(cfg.get("agent", {}).get("xep_lai_top", 100))
+        rows = run_fts(questions, store, embed=embed, depth=depth)
         extra["ghi_chu"] = "Chỉ truy xuất FTS trên câu có dieu_ids; không gọi LLM."
-        path = write_report(
-            "fts" + ("-quick" if args.quick else ""), rows, questions, extra, args.out_dir
-        )
+        if embed is not None:
+            extra["xep_lai"] = {"model": embed.model, "top": depth}
+        mode = "fts" + ("-xep-lai" if embed else "") + ("-quick" if args.quick else "")
+        path = write_report(mode, rows, questions, extra, args.out_dir)
         print(json.dumps(summarize(rows)["tong"], ensure_ascii=False))
         print(f"báo cáo: {path}")
         return 0

@@ -1,0 +1,94 @@
+{
+  "tao_luc": "2026-11-29T10:22:05+00:00",
+  "hf_revision_hdpl": "e814ecbfa1a1c0c32727c2f2ad2498d52f04b8bd",
+  "legal_db": {
+    "build_commit": "6da0b542b7db96b43dc825eddf5e088b9c328dae",
+    "built_at": "2026-11-28T13:47:49+00:00",
+    "hf_revision_phapdien": "a1b6860c821b7142ffe2385178af4e4bb6f86aff",
+    "hf_revision_vbpl": "705ade585384108ded5fc30f40a06fe110bdff22",
+    "schema_version": "2"
+  },
+  "tham_so": {
+    "n": 300,
+    "han_ngach": null,
+    "ty_le_nhieu_de_muc": 0.25,
+    "seed": 2026,
+    "max_dieu": 4,
+    "loai_tru": 210
+  },
+  "loc": {
+    "du_dieu_kien": 9323,
+    "loai_co_noi_dung": 2164,
+    "loai_da_co_trong_bo_khac": 210,
+    "loai_dang_cau_hoi": 22828,
+    "loai_do_dai_cau_hoi": 3757,
+    "loai_khong_co_trich_dan_dieu": 9914,
+    "loai_qua_nhieu_dieu": 1169,
+    "loai_tieu_de_cau_khach": 38351,
+    "loai_trich_dan_khong_noi_duoc": 22029,
+    "loai_trung_cau_hoi": 8,
+    "tong": 109543,
+    "trich_dan_sua_doi_bo_qua": 10059
+  },
+  "tap_ung_vien": {
+    "tong": 9113,
+    "theo_nhom": {
+      "don_gian": 7654,
+      "nhieu_de_muc": 1459
+    },
+    "doi_thuong": 3520,
+    "so_chu_de": 42
+  },
+  "bo_eval": {
+    "tong": 300,
+    "theo_nhom": {
+      "don_gian": 225,
+      "nhieu_de_muc": 75
+    },
+    "theo_chu_de": {
+      "An ninh quốc gia": 7,
+      "Bưu chính, viễn thông": 9,
+      "Bảo hiểm": 9,
+      "Bổ trợ tư pháp": 8,
+      "Chính sách xã hội": 8,
+      "Cán bộ, công chức, viên chức": 10,
+      "Công nghiệp": 6,
+      "Doanh nghiệp, hợp tác xã": 9,
+      "Dân số, gia đình, trẻ em, bình đẳng giới": 8,
+      "Dân sự": 14,
+      "Dân tộc": 5,
+      "Giao thông, vận tải": 8,
+      "Giáo dục, đào tạo": 5,
+      "Hành chính tư pháp": 9,
+      "Hình sự": 8,
+      "Khiếu nại, tố cáo": 6,
+      "Khoa học, công nghệ": 7,
+      "Kế toán, kiểm toán": 8,
+      "Lao động": 7,
+      "Môi trường": 6,
+      "Ngoại giao, điều ước quốc tế": 6,
+      "Ngân hàng, tiền tệ": 7,
+      "Nông nghiệp, nông thôn": 7,
+      "Quốc phòng": 7,
+      "Thi hành án": 7,
+      "Thuế, phí, lệ phí, các khoản thu khác": 10,
+      "Thông tin, báo chí, xuất bản": 7,
+      "Thương mại, đầu tư, chứng khoán": 8,
+      "Thống kê": 7,
+      "Trật tự, an toàn xã hội": 9,
+      "Tài chính": 6,
+      "Tài nguyên": 7,
+      "Tài sản công, nợ công, dự trữ nhà nước": 5,
+      "Tương trợ tư pháp": 5,
+      "Tố tụng và các phương thức giải quyết tranh chấp": 8,
+      "Tổ chức bộ máy nhà nước": 5,
+      "Tổ chức chính trị - xã hội, hội": 2,
+      "Văn hóa, thể thao, du lịch": 7,
+      "Văn thư lưu trữ": 6,
+      "Xây dựng pháp luật và thi hành pháp luật": 5,
+      "Xây dựng, nhà ở, đô thị": 6,
+      "Y tế, dược": 6
+    }
+  },
+  "ghi_chu": "Chỉ dùng làm eval. Câu hỏi lấy từ thuvienphapluat.vn (bộ hdpl trên HF), câu trả lời không ghi vào đây. Trích dẫn trong hdpl chưa được kiểm chứng: chỉ tin các câu có duyet = true. y_chinh để trống, bổ sung khi duyệt."
+}

@@ -21,6 +21,7 @@ class AgentConfig:
     max_chars_van_ban: int = 4000
     max_tool_result_chars: int = 16_000
     search_limit: int = 20
+    xep_lai_top: int = 100  # số kết quả FTS xếp lại theo nghĩa trước khi lấy search_limit; 0 là tắt
     doc_kem: int = 3  # tim_kiem tự đọc (qua doc_dieu) bấy nhiêu kết quả đầu chưa đọc; 0 là tắt
     max_chars_doc_kem: int = 1500  # nội dung mỗi điều đọc kèm; dài hơn thì đánh dấu rut_gon
     tree_max_children: int = 120
