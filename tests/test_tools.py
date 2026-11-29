@@ -19,11 +19,15 @@ def base(fixture_db: Path):
     return store, Graph.load(store)
 
 
+def _make_ctx(base, **kw) -> ToolContext:
+    store, graph = base
+    cfg = AgentConfig(**kw)
+    return ToolContext(store, graph, cfg, AgentState(Budget.from_config(cfg)))
+
+
 @pytest.fixture
 def ctx(base) -> ToolContext:
-    store, graph = base
-    cfg = AgentConfig()
-    return ToolContext(store, graph, cfg, AgentState(Budget.from_config(cfg)))
+    return _make_ctx(base, doc_kem=0)  # đọc kèm có test riêng
 
 
 def test_eleven_tools():
@@ -63,6 +67,22 @@ def test_tim_kiem_compact_and_nudge(ctx: ToolContext):
     run_tool(ctx, "doc_dieu", {"ids": [top["id"]]})
     assert ctx.state.searches_since_read == 0
     assert "goi_y" not in run_tool(ctx, "tim_kiem", q)[0]
+
+
+def test_tim_kiem_reads_along(base):
+    c = _make_ctx(base, doc_kem=2, max_chars_doc_kem=30)
+    res, _ = run_tool(c, "tim_kiem", {"query": "giải thích từ ngữ hợp đồng"})
+    kem = res["doc_kem"]
+    assert [k["id"] for k in kem] == [h["id"] for h in res["ket_qua"][:2]]
+    assert set(c.state.read_ids) == {k["id"] for k in kem} and "ghi_chu" in res
+    assert any(k.get("rut_gon") for k in kem)
+    assert all(("còn" in k["noi_dung"]) == bool(k.get("rut_gon")) for k in kem)
+    top = res["ket_qua"][0]
+    assert top["da_doc"] and "doan_trich" not in top and top["thuoc"]
+    # lần tìm sau: điều đã đọc không đọc lại, đọc tiếp kết quả kế
+    again, _ = run_tool(c, "tim_kiem", {"query": "giải thích từ ngữ hợp đồng"})
+    assert not {k["id"] for k in again.get("doc_kem", [])} & {k["id"] for k in kem}
+    assert len(c.state.evidence[kem[0]["id"]]) > 30  # bằng chứng giữ đủ nội dung
 
 
 def test_duyet_cay(ctx: ToolContext):

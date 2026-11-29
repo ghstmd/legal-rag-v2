@@ -115,9 +115,16 @@ def tim_kiem(
     n = max(1, min(int(so_luong or ctx.cfg.search_limit), 30))
     hits = search(ctx.store, query, limit=n, khong_dau=khong_dau, graph=ctx.graph)
     before = set(ctx.state.seen)
+    kem = _doc_kem(ctx, hits)
     ctx.state.see([h.id for h in hits])
-    out = [_hit_brief(h, i, h.id in before) for i, h in enumerate(hits)]
+    out = [_hit_brief(h, i, h.id in before, h.id in kem) for i, h in enumerate(hits)]
     res: dict[str, Any] = {"so_ket_qua": len(hits), "ket_qua": out}
+    if kem:
+        res["doc_kem"] = list(kem.values())
+        res["ghi_chu"] = (
+            f"Đã đọc sẵn {len(kem)} kết quả đầu (doc_kem), trích dẫn được. Điều có rut_gon thì "
+            "đọc đủ bằng doc_dieu nếu cần; các kết quả khác cũng đọc bằng doc_dieu."
+        )
     ctx.state.searches_since_read += 1
     k = ctx.state.searches_since_read
     if k >= 3 and not ctx.state.read_ids:
@@ -131,10 +138,33 @@ def tim_kiem(
 SNIPPET_TOP = 8  # chỉ các kết quả đầu có đoạn trích, để kết quả tìm không chiếm hết ngân sách token
 
 
-def _hit_brief(h: Any, rank: int, already_seen: bool) -> dict[str, Any]:
+def _doc_kem(ctx: ToolContext, hits: list[Any]) -> dict[str, dict[str, Any]]:
+    """Đọc các kết quả đầu chưa đọc bằng doc_dieu (nguồn trích dẫn), trả bản gọn theo id.
+
+    Đo trên eval 256 câu: 22,7% điều vàng agent đã thấy trong kết quả tìm mà không đọc, 47/135
+    điều đó nằm trong 3 kết quả đầu của một lần tìm.
+    """
+    ids = [h.id for h in hits if h.id not in ctx.state.read_ids][: max(0, ctx.cfg.doc_kem)]
+    if not ids:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for d in doc_dieu(ctx, ids)["dieu"]:
+        full = ctx.state.evidence.get(d["id"], "")
+        content = full.split("\n", 1)[1] if "\n" in full else d["noi_dung"]
+        clipped = _clip(content, ctx.cfg.max_chars_doc_kem)
+        item: dict[str, Any] = {"id": d["id"], "ten": d["ten"], "noi_dung": clipped}
+        if clipped != " ".join(content.split()):
+            item["rut_gon"] = True
+        if d.get("loi_thoi"):
+            item["loi_thoi"] = d["loi_thoi"]
+        out[d["id"]] = item
+    return out
+
+
+def _hit_brief(h: Any, rank: int, already_seen: bool, read_along: bool = False) -> dict[str, Any]:
     """Kết quả tìm gọn cho model: bỏ phần đường dẫn trùng với tên điều, rút đoạn trích.
 
-    Điều đã có trong lần tìm trước chỉ còn id và tên.
+    Điều đã có trong lần tìm trước chỉ còn id và tên; điều đọc kèm thì nội dung nằm ở doc_kem.
     """
     if already_seen:
         return {"id": h.id, "ten": h.title, "da_co": True}
@@ -144,7 +174,9 @@ def _hit_brief(h: Any, rank: int, already_seen: bool) -> dict[str, Any]:
         "ten": h.title,
         "thuoc": " > ".join(p if len(p) <= 70 else p[:69] + "…" for p in parts[1:-1]),
     }
-    if rank < SNIPPET_TOP and h.snippet:
+    if read_along:
+        d["da_doc"] = True
+    elif rank < SNIPPET_TOP and h.snippet:
         d["doan_trich"] = h.snippet
     if h.loi_thoi:
         d["loi_thoi"] = True
@@ -460,7 +492,8 @@ def _reg(
 _reg(
     tim_kiem,
     "Tìm điều pháp điển bằng từ khóa (FTS5). Trả id, tên, đề mục và chương (thuoc), đoạn trích "
-    "của các kết quả đầu, cờ lỗi thời; điều đã có ở lần tìm trước chỉ ghi da_co. "
+    "của các kết quả đầu, cờ lỗi thời; điều đã có ở lần tìm trước chỉ ghi da_co. Vài kết quả "
+    "đầu được đọc sẵn (doc_kem, trích dẫn được như doc_dieu). "
     "Dùng thuật ngữ pháp lý ngắn gọn, có dấu, ví dụ 'sa thải người lao động', không cần cả câu "
     "hỏi.",
     {

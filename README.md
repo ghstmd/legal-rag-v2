@@ -109,6 +109,10 @@ Eval đầy đủ (Gemini, prompt v2) chốt ở 256/300 câu, thiếu 20 câu `
 vì hết hạn mức: Recall@20 0,519 (FTS đơn thuần 0,554 trên cùng 240 câu có điều vàng), precision
 trích dẫn 0,672, recall trích dẫn 0,392, hành vi đúng 0,910, ý chính 0,594, p50 7,2 s, p95 28 s.
 
+Chưa dùng vector (`sqlite-vec`): phần lớn điều vàng bị mất ở bước agent không đọc điều đã thấy
+và ở xếp hạng FTS, chỉ khoảng 22% nằm ngoài top 200 FTS (`python -m eval.phan_tich_truot`, xem báo
+cáo kỹ thuật).
+
 Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
 `python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.
 
@@ -123,7 +127,7 @@ engine/    store (SQLite), graph (RAM), search (FTS5), dong_nghia.tsv
 agent/     llm, tools, loop, policies, citations, web, cli, prompts/*.md
 api/       main (FastAPI), sse, quota
 web/       Vite + React
-eval/      datasets, run_eval, metrics, judge, regress, report_page, reports/
+eval/      datasets, run_eval, metrics, judge, regress, report_page, phan_tich_truot, reports/
 tests/     fixtures nhỏ, chạy không cần dữ liệu thật
 ```
 

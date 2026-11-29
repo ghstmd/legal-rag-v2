@@ -232,3 +232,19 @@ def test_report_page(tmp_path: Path):
     assert latest["fts"]["_file"] == "x.json"
     md = report_page.render(latest)
     assert "## fts" in md and "| **tổng** | 2 | 0.500 |" in md
+
+
+def test_phan_tich_truot():
+    from eval import phan_tich_truot as pt
+
+    qs = [
+        {"id": "a", "nhom": "x", "cau_hoi": "?", "dieu_ids": ["d1", "d2", "d3", "d4"]},
+        {"id": "b", "nhom": "x", "cau_hoi": "?", "dieu_ids": []},
+    ]
+    res = {"a": {"da_doc": ["d1"], "da_xem": ["d1", "d2"]}, "b": {}}
+    hits = [f"z{i}" for i in range(30)] + ["d3"]  # d3 ở hạng 30, d4 không có
+    out = pt.analyze(qs, res, lambda q: hits)
+    assert out["so_dieu_vang"] == 4 and out["so_cau"] == 1
+    assert out["loai"]["da_doc"] == 0.25 and out["loai"]["fts21_100"] == 0.25
+    assert out["loai"]["fts_khong_thay"] == 0.25
+    assert out["tran_recall"]["agent_thay"] == 0.5 and out["tran_recall"]["fts100"] == 0.25

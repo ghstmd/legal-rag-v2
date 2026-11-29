@@ -71,7 +71,9 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
       eval-quick với Ollama và Gemini 3.5 Flash-Lite; baseline prompt v2 (R@20 0,596, precision
       trích dẫn 0,647, hành vi đúng 0,950) trong `eval/reports/baseline-agent-quick.json`;
       eval đầy đủ chốt ở 256/300 câu (R@20 0,519, FTS 0,554; precision 0,672; hành vi 0,910);
-      còn: 50 câu chấm tay, chốt ngưỡng và quyết định sqlite-vec
+      quyết định chưa thêm sqlite-vec (mất chủ yếu ở bước đọc và xếp hạng FTS, xem
+      `eval/phan_tich_truot.py`); đã thêm đọc kèm 3 kết quả đầu (`doc_kem`), chưa eval-quick;
+      còn: 50 câu chấm tay, chốt ngưỡng, xếp hạng lại top 100 FTS
 - [ ] Tuần 5: API và giao diện (cổng G3). Đã chạy được trên localhost; p95 eval-quick không gồm
       thời gian chờ 12,9 s; còn: 10 câu demo, đo p95 qua giao diện
 - [ ] Tuần 6: Docker, README, video demo (cổng G4). Đã có Docker, README, sơ đồ; còn: video demo

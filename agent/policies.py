@@ -21,6 +21,8 @@ class AgentConfig:
     max_chars_van_ban: int = 4000
     max_tool_result_chars: int = 16_000
     search_limit: int = 20
+    doc_kem: int = 3  # tim_kiem tự đọc (qua doc_dieu) bấy nhiêu kết quả đầu chưa đọc; 0 là tắt
+    max_chars_doc_kem: int = 1500  # nội dung mỗi điều đọc kèm; dài hơn thì đánh dấu rut_gon
     tree_max_children: int = 120
     expert_max: int = 1
     web_max: int = 2

@@ -35,6 +35,9 @@ def test_system_prompt_lists_topics(base):
     assert '{"loai": "tra_loi"' in p
 
 
+NO_KEM = AgentConfig(doc_kem=0)  # kịch bản gọi doc_dieu tường minh sau tim_kiem
+
+
 def test_happy_path(base):
     store, graph = base
     llm = FakeLLM(
@@ -55,7 +58,9 @@ def test_happy_path(base):
         ]
     )
     events = []
-    res = Agent(store, graph, llm).answer("Hợp đồng là gì?", emit=lambda n, d: events.append(n))
+    res = Agent(store, graph, llm, NO_KEM).answer(
+        "Hợp đồng là gì?", emit=lambda n, d: events.append(n)
+    )
     assert res["loai"] == "tra_loi" and res["loi"] is None
     assert res["y"][0]["trich_dan"] == ["dieu:r02"]
     assert res["trich_dan"][0]["ten"] == "Điều 1.1.LQ.2. Giải thích từ ngữ"
@@ -161,7 +166,20 @@ def test_retry_hint_lists_unread_hits(base):
             final({"y": [{"noi_dung": "Đã đọc", "trich_dan": ["dieu:r02"]}]}),
         ]
     )
-    res = Agent(store, graph, llm).answer("Hợp đồng là gì?")
+    res = Agent(store, graph, llm, NO_KEM).answer("Hợp đồng là gì?")
     hint = llm.calls[2][-1]["content"]
     assert "Gợi ý: gọi doc_dieu" in hint and "dieu:r02" in hint
+    assert res["y"][0]["trich_dan"] == ["dieu:r02"]
+
+
+def test_search_reads_top_hits_along(base):
+    store, graph = base
+    llm = FakeLLM(
+        [
+            call("tim_kiem", query="giải thích từ ngữ hợp đồng"),
+            final({"y": [{"noi_dung": "Hợp đồng là thỏa thuận.", "trich_dan": ["dieu:r02"]}]}),
+        ]
+    )
+    res = Agent(store, graph, llm, AgentConfig(doc_kem=2)).answer("Hợp đồng là gì?")
+    assert res["loai"] == "tra_loi" and res["da_doc"][0] == "dieu:r02" and len(res["da_doc"]) == 2
     assert res["y"][0]["trich_dan"] == ["dieu:r02"]
