@@ -74,9 +74,8 @@ một trong 11 tool: `tim_kiem`, `duyet_cay`, `doc_dieu`, `lien_quan`, `van_ban`
 `doc_van_ban`, `tra_cuu_web`, `hoi_lai`, `tinh_ngay`, `chuyen_gia`. Ngân sách mỗi câu: 8 bước,
 60.000 token đầu vào, 12 lượt LLM. Câu trả lời cuối là JSON gồm các ý và id trích dẫn. Code kiểm
 tra mọi id đã được đọc và mọi ý về luật đều có căn cứ; sai thì cho model sửa một lần, còn sai thì
-bỏ ý đó và nói rõ. Hết lượt gói miễn phí thì xoay sang khóa Gemini kế tiếp (`GEMINI_API_KEY_2`, …
-trong `.env`), hết các khóa thì chuyển lần lượt sang `gemini-3.1-flash-lite` rồi Ollama (`fallback`
-trong `config.toml`).
+bỏ ý đó và nói rõ. Model chính hết lượt gói miễn phí trong ngày thì chuyển lần lượt sang
+`gemini-3.1-flash-lite` (hạn mức riêng) rồi Ollama (`fallback` trong `config.toml`).
 
 **Cờ lỗi thời** (`engine/graph.py`): điều bị gắn cờ khi văn bản gốc của nó bị một văn bản khác
 trong bộ vbpl thay thế, bãi bỏ hoặc sửa đổi (tìm thấy trong toàn văn), mà văn bản đó chưa có trong

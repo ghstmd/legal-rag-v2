@@ -41,11 +41,11 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
   lời gọi để chạy lại eval không tốn lượt. Chuỗi dự phòng `gemini-3.5-flash-lite` →
   `gemini-3.1-flash-lite` → Ollama: mỗi model Gemini có hạn mức ngày riêng, hết lượt thì bỏ model đó
   tới hết ngày, quá tải (503) thì chỉ bỏ qua lượt gọi đó, khóa bị từ chối (401/403) thì bỏ khóa đó
-  tới hết phiên. Có nhiều khóa Gemini thì mỗi model đi qua hết các khóa (đếm lượt riêng từng cặp
-  model–khóa) trước khi sang model kế tiếp. Chuyển model hoặc khóa giữa một câu thì không gửi lại
-  `thoughtSignature` cũ (chữ ký gắn với từng model) mà dùng chữ ký giả Gemini chấp nhận. Eval không
-  dùng dự phòng, để mỗi báo cáo chỉ có một model. Không dùng bí danh (`gemini-flash-latest`) vì
-  model đằng sau có thể đổi, làm số liệu eval không lặp lại được.
+  tới hết phiên. Khóa dự phòng (`GEMINI_API_KEY_2`, …) được thử khi khóa trước lỗi, đếm lượt riêng
+  từng cặp model–khóa. Chuyển model hoặc khóa giữa một câu thì không gửi lại `thoughtSignature` cũ
+  (chữ ký gắn với từng model) mà dùng chữ ký giả Gemini chấp nhận. Eval không dùng dự phòng, để mỗi
+  báo cáo chỉ có một model. Không dùng bí danh (`gemini-flash-latest`) vì model đằng sau có thể đổi,
+  làm số liệu eval không lặp lại được.
 - **Tóm tắt nút** (`pipeline/summarize_nodes.py`): Qwen2.5 7B trên GPU tóm tắt đề mục và chương từ
   tên các mục con; chỉ để điều hướng khi duyệt cây, không làm căn cứ.
 
@@ -108,3 +108,9 @@ và eval tính `p95_ms` không gồm thời gian chờ: 12,9 s; tính cả thờ
 - Trích yếu văn bản giữ nguyên chữ hoa như bản gốc; đôi khi lẫn tên cơ quan ban hành.
 - Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều; các bộ ngoài `hdpl_v0` chưa duyệt tay.
 - Mức đồng ý của model chấm với chấm tay cần 50 câu chấm tay (`python -m eval.judge mau`).
+- Gói miễn phí chỉ 500 lượt/ngày cho model chính, nên eval 300 câu (khoảng 1.300 lượt) chạy trong
+  nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả
+  ba dự án phụ bị Google vô hiệu (401 `ACCOUNT_STATE_INVALID`, 403 `CONSUMER_SUSPENDED`). Điều
+  khoản Gemini API không cho lách giới hạn sử dụng, nên dự án chỉ dùng một khóa; muốn nhanh hơn
+  thì bật trả phí. Code vẫn giữ khóa dự phòng và bỏ qua khóa bị từ chối, để một khóa hỏng không
+  làm dừng cả câu.
