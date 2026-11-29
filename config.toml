@@ -36,6 +36,10 @@ max_llm_calls = 12
 citation_retries = 1
 max_chars_dieu = 4000
 search_limit = 20
+# tim_kiem tự đọc (qua doc_dieu) bấy nhiêu kết quả đầu chưa đọc, mỗi điều tối đa max_chars_doc_kem
+# ký tự; 0 là tắt. Lý do: eval/phan_tich_truot.py.
+doc_kem = 3
+max_chars_doc_kem = 1500
 expert_max = 1
 web_max = 2
 max_question_chars = 2000

@@ -340,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         model=agent.llm.model,
         provider=agent.llm.provider,
         prompt=agent.cfg.prompt,
+        doc_kem=agent.cfg.doc_kem,
         lan_chay=run_file.name,
         canh_bao_loi_thoi_dung=stale_warning_rate(questions, results),
     )

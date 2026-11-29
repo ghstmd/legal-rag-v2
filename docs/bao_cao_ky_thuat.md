@@ -136,6 +136,47 @@ Nhận xét:
   đọc điều thuộc đủ các đề mục vàng ở 14 câu, chỉ một phần ở 19 câu, và không đề mục nào ở 7 câu.
 - Hành vi `hoi_lai` 6/10: 4 câu còn lại agent trả lời luôn dù câu hỏi thiếu dữ kiện.
 
+### Cổng G2: có thêm `sqlite-vec` không
+
+**Quyết định: chưa thêm.** `python -m eval.phan_tich_truot <file lượt chạy>` xếp 594 điều vàng của
+240 câu vào từng loại, và tính trần recall nếu lấy đủ một tập điều:
+
+| Loại điều vàng | Tỷ lệ |
+|---|---|
+| Agent đã đọc | 38,9% |
+| Agent đã thấy trong kết quả tìm nhưng không đọc | 22,7% |
+| Trong top 20 FTS nhưng agent bỏ lỡ | 3,0% |
+| FTS hạng 21–100 | 12,5% |
+| FTS hạng 101–200 | 4,7% |
+| FTS không thấy trong top 200 | 18,2% |
+
+| Tập điều | Trần recall |
+|---|---|
+| Agent đã đọc | 0,415 |
+| Agent đã thấy | 0,630 |
+| FTS top 20 / 50 / 100 / 200 | 0,555 / 0,653 / 0,728 / 0,779 |
+| Agent đã thấy + FTS top 100 | 0,778 |
+
+- Mất nhiều nhất ở bước đọc: agent đã thấy 0,630 nhưng chỉ đọc 0,415. Vector không sửa được
+  phần này.
+- Mất thứ hai ở xếp hạng: FTS có 73% điều vàng trong top 100, chỉ 55% trong top 20. Xếp hạng lại
+  ứng viên FTS không cần chỉ mục vector.
+- Chỉ khoảng 22% điều vàng nằm ngoài top 200 FTS. Xem 14 mẫu thì khoảng một nửa là nhãn chỉ liên
+  quan xa (ví dụ "Ai được cấp chứng chỉ quản lý rừng?" có điều vàng "Áp dụng xử phạt vi phạm hành
+  chính"), nửa còn lại khác từ ngữ thật ("tình trạng khẩn cấp về dịch bệnh" và "Trình tự công bố
+  dịch bệnh"). Vector chỉ có thể cứu phần sau, ước khoảng 10% điều vàng; con số này đánh giá trên
+  mẫu nhỏ, chưa đo bằng model embedding.
+
+Thứ tự cải thiện: cho agent đọc nhiều hơn những điều đã thấy, rồi xếp hạng lại top 100 FTS. Xét
+lại `sqlite-vec` khi phần còn thiếu chủ yếu là khác từ ngữ.
+
+Bước đầu đã làm: `tim_kiem` tự đọc 3 kết quả đầu chưa đọc (`doc_kem` trong `config.toml`). Nội
+dung lấy qua `doc_dieu`, nên vẫn là nguồn trích dẫn hợp lệ; phần đưa vào prompt rút còn id, tên,
+tối đa 1.500 ký tự nội dung (75% số điều ngắn hơn) và cờ lỗi thời, bản đủ giữ làm bằng chứng. Chạy
+lại các truy vấn agent đã gọi trên FTS: 47/135 điều vàng "đã thấy mà không đọc" nằm trong 3 kết
+quả đầu của một lần tìm, nên trần cải thiện của bước này khoảng 8% điều vàng. Chưa có eval-quick
+cho thay đổi này.
+
 ## Giới hạn đã biết
 
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
