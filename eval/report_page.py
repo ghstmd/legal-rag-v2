@@ -34,7 +34,7 @@ def latest_reports(reports: Path = REPORTS) -> dict[str, dict[str, Any]]:
     """Báo cáo mới nhất theo chế độ (fts, agent, agent-quick…)."""
     out: dict[str, dict[str, Any]] = {}
     for f in sorted(reports.glob("*.json")):
-        if f.name.startswith("build-"):
+        if f.name.startswith(("build-", "baseline-")):  # baseline-* là bản sao để so hồi quy
             continue
         try:
             r = json.loads(f.read_text(encoding="utf-8"))
