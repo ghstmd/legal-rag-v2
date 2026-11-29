@@ -109,6 +109,20 @@ def test_data_endpoints(client: TestClient):
     assert hits[0]["id"] == "dieu:r02"
 
 
+def test_llm_status_sums_keys(monkeypatch, tmp_path: Path):
+    from agent.llm import pacific_day
+    from api.quota import llm_status
+
+    monkeypatch.setenv("GEMINI_API_KEY", "a")
+    monkeypatch.setenv("GEMINI_API_KEY_2", "b")
+    logs = LogStore(tmp_path / "l.db")
+    for name in ("m", "m", "m#k2"):
+        logs.add_usage(pacific_day(), "gemini", name, 0, 0)
+    st = llm_status(CFG, logs)
+    assert st["so_khoa"] == 2 and st["theo_khoa"] == {"k1": 2, "k2": 1}
+    assert st["da_dung_hom_nay"] == 3 and st["con_lai"] == 248 + 249
+
+
 def test_health_and_index(client: TestClient):
     h = client.get("/health").json()
     assert h["trang_thai"] == "ok" and h["du_lieu_tinh_den"] == "21/7/2026"

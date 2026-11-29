@@ -11,9 +11,15 @@ gemini_model = "gemini-3.5-flash-lite"
 claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
 ollama_num_ctx = 16384
-gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
+# Hạn mức gói miễn phí cho mỗi model và mỗi khóa, đếm trong logs.db. Đo ngày 29/11/2026:
+# gemini-3.5-flash-lite 500 lượt/ngày và 15 lượt/phút, tính riêng từng model
+# (GenerateRequestsPerDayPerProjectPerModel-FreeTier). Model nào thấp hơn thì 429 của Google vẫn
+# làm chuỗi dự phòng chuyển đúng; bộ đếm local chỉ để chặn sớm.
+gemini_daily_limit = 500
 # Dự phòng, thử lần lượt ("provider:model"). Mỗi model Gemini có hạn mức ngày riêng: model chính
 # hết lượt thì sang model kế tiếp tới hết ngày; model quá tải (503) chỉ bị bỏ qua cho lượt gọi đó.
+# Có nhiều khóa (GEMINI_API_KEY, GEMINI_API_KEY_2, … trong .env) thì mỗi model đi qua hết các khóa
+# trước khi sang model kế tiếp; eval cũng xoay khóa (cùng model nên số liệu vẫn so được).
 # Ollama chạy local, cuối cùng. Eval không dùng dự phòng (mỗi báo cáo một model).
 fallback = ["gemini:gemini-3.1-flash-lite", "ollama:qwen2.5:7b-instruct"]
 # Model mạnh hơn cho tool chuyen_gia (tối đa 1 lần mỗi câu).

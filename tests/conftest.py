@@ -13,6 +13,18 @@ FIXTURES = Path(__file__).parent / "fixtures"
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test không đọc .env thật và không thấy khóa API thật trong môi trường."""
+    import os
+
+    for name in list(os.environ):
+        if name.startswith(("GEMINI_API_KEY", "TAVILY_API_KEY", "ANTHROPIC_API_KEY")):
+            monkeypatch.delenv(name)
+    monkeypatch.setattr("agent.llm.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr("api.main.load_dotenv", lambda *a, **k: None)
+
+
 def read_jsonl(name: str) -> list[dict]:
     with (FIXTURES / name).open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
