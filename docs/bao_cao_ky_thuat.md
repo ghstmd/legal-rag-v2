@@ -101,6 +101,41 @@ và eval tính `p95_ms` không gồm thời gian chờ: 12,9 s; tính cả thờ
 (`p95_ms_gom_cho`). Báo cáo đầy đủ:
 `eval/reports/BAO_CAO.md`.
 
+### Eval đầy đủ (256/300 câu)
+
+`eval/reports/2026-11-29-595cab5-agent.json`, Gemini 3.5 Flash-Lite, prompt `he_thong_v2`. Chốt
+trước khi chạy đủ (`run_eval --chot`): thiếu 20 câu `hoi_lai` và 24 câu `tu_choi` vì hết hạn mức
+ngày. Cả 240 câu có điều vàng đều đã chạy, nên so được với FTS:
+
+| Nhóm | Số câu | Recall@20 agent | Recall@20 FTS | Precision trích dẫn | Recall trích dẫn | Hành vi đúng | Ý chính |
+|---|---|---|---|---|---|---|---|
+| tổng | 256 | 0,519 | 0,554 | 0,672 | 0,392 | 0,910 | 0,594 |
+| don_gian | 120 | 0,522 | 0,541 | 0,709 | 0,414 | 0,950 | 0,628 |
+| doi_thuong | 50 | 0,585 | 0,622 | 0,737 | 0,440 | 0,980 | 0,540 |
+| nhieu_de_muc | 40 | 0,344 | 0,377 | 0,591 | 0,233 | 0,875 | 0,554 |
+| loi_thoi | 30 | 0,633 | 0,733 | 0,475 | 0,433 | 0,767 | – |
+| hoi_lai | 10/30 | – | – | – | – | 0,600 | – |
+| tu_choi | 6/30 | – | – | – | – | 1,000 | – |
+
+p50 7,2 s, p95 28 s không gồm thời gian chờ giới hạn lượt (134 s nếu gồm; 64 câu phải chờ). Trung
+bình 3,3 bước và 4,3 lượt LLM mỗi câu. Ý chính do Qwen 7B chấm (175 câu), chỉ để tham khảo.
+
+Nhận xét:
+
+- Trên bộ đầy đủ, agent vẫn thấy ít điều vàng hơn top 20 của FTS ở mọi nhóm (0,519 so với 0,554).
+  Trên 60 câu eval-quick agent nhỉnh hơn (0,596 so với 0,585), nên khoảng chênh đó chủ yếu do mẫu
+  nhỏ. Có lẽ vì agent dừng tìm khi đã có vài điều đủ trả lời (trung bình 3,3 bước), thay vì xem
+  hết 20 kết quả như FTS; điều này chưa được kiểm chứng riêng.
+- `loi_thoi` yếu một phần do bộ câu hỏi: câu nhóm này sinh theo mẫu "Pháp luật quy định thế nào về
+  <tên điều>?". Khoảng 12/30 câu có tên điều chung chung, có trong hàng nghìn văn bản ("hiệu lực
+  thi hành", "phạm vi điều chỉnh", "đối tượng áp dụng", "giải thích từ ngữ"…). Với các câu này,
+  hỏi lại hay từ chối là hợp lý, nhưng nhãn lại đòi trả lời đúng một điều. Ở các câu có tên điều cụ
+  thể, agent thường đọc đúng điều vàng và gắn cảnh báo lỗi thời. Cần lọc tên điều chung chung khi
+  sinh nhóm này (`pipeline/make_eval.py`).
+- `nhieu_de_muc` là nhóm khó nhất (Recall@20 0,344, recall trích dẫn 0,233). Trong 40 câu, agent
+  đọc điều thuộc đủ các đề mục vàng ở 14 câu, chỉ một phần ở 19 câu, và không đề mục nào ở 7 câu.
+- Hành vi `hoi_lai` 6/10: 4 câu còn lại agent trả lời luôn dù câu hỏi thiếu dữ kiện.
+
 ## Giới hạn đã biết
 
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên

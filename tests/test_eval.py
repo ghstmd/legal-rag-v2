@@ -143,6 +143,27 @@ def test_run_agent_retries_overload(tmp_path: Path):
     assert done == {} and not finished and len(always) == 6  # 1 lần đầu + 3 lần thử lại
 
 
+def test_chot_writes_partial_report(fixture_db: Path, tmp_path: Path, monkeypatch):
+    ds = tmp_path / "ds.jsonl"
+    ds.write_text("".join(json.dumps({**q, "_bo": None}) + "\n" for q in Q), encoding="utf-8")
+    agent = _agent(fixture_db)
+    monkeypatch.setattr(re_, "CACHE", tmp_path)
+    monkeypatch.setattr("agent.loop.build_agent", lambda *a, **k: agent)
+    name = f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}".replace(":", "_")
+    run_file = tmp_path / f"run-{name}.jsonl"
+    re_.run_agent(Q, agent, run_file, max_new=2, log=lambda *_: None)
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[paths]\nlegal_db = "{fixture_db}"\nlogs_db = "{tmp_path / "logs.db"}"\n')
+    out = tmp_path / "out"
+    args = ["--che-do", "agent", "--chot", "--dataset", str(ds), "--config", str(cfg)]
+    assert re_.main([*args, "--out-dir", str(out)]) == 0
+    rep = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
+    assert rep["so_cau"] == 2 and rep["chua_chay"]["theo_nhom"] == {"loi_thoi": 1}
+    assert len(run_file.read_text(encoding="utf-8").splitlines()) == 2  # không chạy câu mới
+    md = report_page.render(report_page.latest_reports(out))
+    assert "chưa chạy 1 câu (loi_thoi 1)" in md
+
+
 def test_latency_excludes_rate_limit_wait():
     q = {"id": "x", "nhom": "a", "dieu_ids": [], "hanh_vi": "tra_loi"}
     res = {"loai": "tra_loi", "y": [], "thong_ke": {"ms": 95000, "cho_gioi_han_ms": 90000}}
