@@ -136,10 +136,13 @@ Nhận xét:
   đọc điều thuộc đủ các đề mục vàng ở 14 câu, chỉ một phần ở 19 câu, và không đề mục nào ở 7 câu.
 - Hành vi `hoi_lai` 6/10: 4 câu còn lại agent trả lời luôn dù câu hỏi thiếu dữ kiện.
 
-### Cổng G2: có thêm `sqlite-vec` không
+### Cổng G2: truy xuất theo nghĩa
 
-**Quyết định: chưa thêm.** `python -m eval.phan_tich_truot <file lượt chạy>` xếp 594 điều vàng của
-240 câu vào từng loại, và tính trần recall nếu lấy đủ một tập điều:
+**Quyết định: xếp lại top 100 FTS theo nghĩa bằng vector `bge-m3` lưu trong `legal.db`; chưa dùng
+`sqlite-vec`.** Đi qua ba bước.
+
+**1. Điều vàng mất ở đâu.** `python -m eval.phan_tich_truot <file lượt chạy>` xếp 594 điều vàng
+của 240 câu (lượt eval 256 câu) vào từng loại, không gọi LLM:
 
 | Loại điều vàng | Tỷ lệ |
 |---|---|
@@ -150,32 +153,49 @@ Nhận xét:
 | FTS hạng 101–200 | 4,7% |
 | FTS không thấy trong top 200 | 18,2% |
 
-| Tập điều | Trần recall |
-|---|---|
-| Agent đã đọc | 0,415 |
-| Agent đã thấy | 0,630 |
-| FTS top 20 / 50 / 100 / 200 | 0,555 / 0,653 / 0,728 / 0,779 |
-| Agent đã thấy + FTS top 100 | 0,778 |
+Trần recall: agent đọc 0,415, agent thấy 0,630, FTS top 20/100/200 là 0,555/0,728/0,779. Mất nhiều
+nhất ở bước đọc và ở xếp hạng FTS. Lúc đầu, xem 14 mẫu điều ngoài top 200, ước vector chỉ cứu
+được khoảng 10% điều vàng; bước 3 cho thấy ước lượng này quá thấp.
 
-- Mất nhiều nhất ở bước đọc: agent đã thấy 0,630 nhưng chỉ đọc 0,415. Vector không sửa được
-  phần này.
-- Mất thứ hai ở xếp hạng: FTS có 73% điều vàng trong top 100, chỉ 55% trong top 20. Xếp hạng lại
-  ứng viên FTS không cần chỉ mục vector.
-- Chỉ khoảng 22% điều vàng nằm ngoài top 200 FTS. Xem 14 mẫu thì khoảng một nửa là nhãn chỉ liên
-  quan xa (ví dụ "Ai được cấp chứng chỉ quản lý rừng?" có điều vàng "Áp dụng xử phạt vi phạm hành
-  chính"), nửa còn lại khác từ ngữ thật ("tình trạng khẩn cấp về dịch bệnh" và "Trình tự công bố
-  dịch bệnh"). Vector chỉ có thể cứu phần sau, ước khoảng 10% điều vàng; con số này đánh giá trên
-  mẫu nhỏ, chưa đo bằng model embedding.
+**2. Xếp lại bằng từ vựng không có ích.** Bộ dev 300 câu sinh từ hdpl, không trùng bộ eval
+(`eval/dev/hdpl_dev_v1.jsonl`, `make_eval --loai-tru`). Xếp lại top 100–200 FTS theo tỷ lệ cụm từ
+của câu hỏi có trong tên, nội dung, đường dẫn đề mục (dò 3.000 bộ trọng số trên dev): dev R@20
+0,515 → 0,538, nhưng bộ eval chỉ 0,555 → 0,556. FTS đã dùng gần hết tín hiệu từ vựng.
 
-Thứ tự cải thiện: cho agent đọc nhiều hơn những điều đã thấy, rồi xếp hạng lại top 100 FTS. Xét
-lại `sqlite-vec` khi phần còn thiếu chủ yếu là khác từ ngữ.
+**3. Theo nghĩa (bge-m3 qua Ollama, chạy trên RTX 4060):**
 
-Bước đầu đã làm: `tim_kiem` tự đọc 3 kết quả đầu chưa đọc (`doc_kem` trong `config.toml`). Nội
-dung lấy qua `doc_dieu`, nên vẫn là nguồn trích dẫn hợp lệ; phần đưa vào prompt rút còn id, tên,
-tối đa 1.500 ký tự nội dung (75% số điều ngắn hơn) và cờ lỗi thời, bản đủ giữ làm bằng chứng. Chạy
-lại các truy vấn agent đã gọi trên FTS: 47/135 điều vàng "đã thấy mà không đọc" nằm trong 3 kết
-quả đầu của một lần tìm, nên trần cải thiện của bước này khoảng 8% điều vàng. Chưa có eval-quick
-cho thay đổi này.
+| Cách (bộ eval 240 câu) | R@5 | R@20 | MRR | R@100 |
+|---|---|---|---|---|
+| FTS | 0,399 | 0,555 | 0,530 | 0,728 |
+| Vector thuần trên cả kho | 0,452 | 0,616 | 0,612 | 0,765 |
+| Xếp lại top 100 FTS theo nghĩa | 0,460 | 0,621 | 0,611 | 0,728 |
+| Ghép FTS và vector (RRF) | 0,462 | 0,615 | 0,608 | 0,809 |
+
+Bộ dev cùng chiều (R@20 0,515 → 0,566 khi xếp lại top 100). Trong 132 điều vàng của bộ eval nằm
+ngoài top 200 FTS, vector thuần thấy 21 điều trong top 20. Ghép với `sqlite-vec` chỉ tăng R@100,
+không tăng R@20, mà phải thêm thư viện và chỉ mục, nên chọn xếp lại top 100 FTS.
+
+Cách làm (`engine/vectors.py`, `pipeline/embed_nodes.py`):
+
+- `make embed` embedding tên + 1.000 ký tự đầu nội dung của 65.967 điều (14 phút trên GPU lần
+  đầu). Bộ đệm `data/embeddings.db` giữ vector theo mã băm văn bản: `make build` tự nạp lại, chỉ
+  điều đổi nội dung mới phải embedding.
+- Bảng `vec_dieu` trong `legal.db` giữ vector int8 kèm hệ số (1.028 byte): ba vector một trang 4 KB
+  của SQLite, thêm 87 MB. Float16 (2.048 byte) chỉ vừa một vector một trang, thêm 268 MB. Lượng tử
+  int8 làm R@20 giảm 0,004 (0,621 → 0,617).
+- `tim_kiem` lấy 100 kết quả FTS, embedding câu tìm, xếp theo cosine bằng Python thuần, giữ 20.
+  Thêm khoảng 90 ms mỗi lần tìm khi model đã nạp (`keep_alive` 30 phút; nạp lại mất khoảng 1,5 s).
+  Ollama không chạy, sai model hoặc `legal.db` không có vector thì dùng thứ tự FTS như cũ.
+- Đo lại bằng code dự án (`python -m eval.run_eval --che-do fts --xep-lai`): bộ eval R@5 0,460,
+  R@20 0,617, MRR 0,610; bộ dev R@20 0,562.
+
+Không phải câu nào cũng tốt hơn: với "công ty nợ lương, người lao động đơn phương chấm dứt hợp
+đồng", FTS xếp Điều 35 Bộ luật Lao động (quyền của người lao động) hạng 3, còn xếp lại đẩy lên các
+điều "đơn phương chấm dứt" của lĩnh vực khác. Tác động lên agent cần eval-quick, chưa chạy.
+
+Cùng đợt: `tim_kiem` tự đọc 3 kết quả đầu chưa đọc (`doc_kem`). Nội dung lấy qua `doc_dieu`, nên
+vẫn là nguồn trích dẫn hợp lệ; prompt nhận id, tên, tối đa 1.500 ký tự và cờ lỗi thời, bằng chứng
+giữ bản đủ. 47/135 điều vàng "đã thấy mà không đọc" nằm trong 3 kết quả đầu của một lần tìm.
 
 ## Giới hạn đã biết
 

@@ -69,6 +69,7 @@ class Agent:
         cfg: AgentConfig | None = None,
         expert: Any | None = None,
         web: WebSearch | None = None,
+        embed: Any | None = None,
     ):
         self.store = store
         self.graph = graph
@@ -76,6 +77,7 @@ class Agent:
         self.cfg = cfg or AgentConfig()
         self.expert = expert
         self.web = web
+        self.embed = embed
         self.tools = tool_specs()
 
     def answer(
@@ -90,7 +92,14 @@ class Agent:
         question = question.strip()[: self.cfg.max_question_chars]
         state = AgentState(budget=Budget.from_config(self.cfg))
         ctx = ToolContext(
-            self.store, self.graph, self.cfg, state, expert=self.expert, web=self.web, emit=emit
+            self.store,
+            self.graph,
+            self.cfg,
+            state,
+            expert=self.expert,
+            web=self.web,
+            embed=self.embed,
+            emit=emit,
         )
         msgs: list[dict[str, Any]] = [
             {"role": "system", "content": system_prompt(self.graph, self.cfg)}
@@ -291,7 +300,7 @@ def build_agent(
 ) -> Agent:
     """Agent đầy đủ theo config: LLM chính (có dự phòng), chuyên gia, tìm web."""
     from agent.llm import LLMError as _E
-    from agent.llm import get_llm
+    from agent.llm import get_embedder, get_llm
 
     llm = get_llm(cfg, "chinh", logs=logs, cache=cache)
     try:
@@ -302,7 +311,14 @@ def build_agent(
     if llm.provider == "gemini":
         gemini = llm
     web = WebSearch(cfg, gemini=gemini, logs=logs)
-    return Agent(store, graph, llm, AgentConfig.from_config(cfg), expert=expert, web=web)
+    embed = None
+    if store.meta().get("embed_model"):  # legal.db có vector (make embed): xếp lại theo nghĩa
+        try:
+            embed = get_embedder(cfg)
+        except _E:
+            embed = None
+    agent_cfg = AgentConfig.from_config(cfg)
+    return Agent(store, graph, llm, agent_cfg, expert=expert, web=web, embed=embed)
 
 
 def load_config(path: Path | None = None) -> dict[str, Any]:

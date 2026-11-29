@@ -20,7 +20,7 @@ from agent.llm import LLMError, ToolSpec
 from agent.policies import AgentConfig, Budget
 from agent.web import WebSearch, WebSearchError
 from engine.graph import Graph
-from engine.search import search, search_documents
+from engine.search import rerank_hits, search, search_documents
 from engine.store import Store
 from ingest.vbpl import number_key
 
@@ -54,6 +54,7 @@ class ToolContext:
     state: AgentState
     expert: Any | None = None  # LLM chuyên gia, tạo khi cần
     web: WebSearch | None = None
+    embed: Any | None = None  # embedder (agent/llm.py) để xếp lại kết quả tìm theo nghĩa
     emit: Callable[[str, dict[str, Any]], None] = lambda name, data: None
 
 
@@ -113,7 +114,12 @@ def tim_kiem(
     ctx: ToolContext, query: str, so_luong: int | None = None, khong_dau: bool | None = None
 ) -> dict:
     n = max(1, min(int(so_luong or ctx.cfg.search_limit), 30))
-    hits = search(ctx.store, query, limit=n, khong_dau=khong_dau, graph=ctx.graph)
+    semantic = ctx.embed is not None and ctx.cfg.xep_lai_top > 0
+    depth = max(n, ctx.cfg.xep_lai_top) if semantic else n
+    hits = search(ctx.store, query, limit=depth, khong_dau=khong_dau, graph=ctx.graph)
+    if semantic:
+        hits, _ = rerank_hits(ctx.store, query, hits, ctx.embed, getattr(ctx.embed, "model", None))
+    hits = hits[:n]
     before = set(ctx.state.seen)
     kem = _doc_kem(ctx, hits)
     ctx.state.see([h.id for h in hits])
