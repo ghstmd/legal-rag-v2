@@ -13,7 +13,7 @@ import secrets
 import threading
 from typing import Any
 
-from agent.llm import fallback_chain, pacific_day
+from agent.llm import fallback_chain, gemini_keys, pacific_day, usage_name
 from engine.store import LogStore
 
 
@@ -57,17 +57,25 @@ def check_basic_auth(header: str | None, creds: tuple[str, str]) -> bool:
 
 
 def llm_status(cfg: dict[str, Any], logs: LogStore | None) -> dict[str, Any]:
-    """Lượt LLM đã dùng và còn lại hôm nay của model chính."""
+    """Lượt LLM đã dùng và còn lại hôm nay của model chính, cộng qua mọi khóa Gemini.
+
+    `han_muc` là hạn mức của một khóa; `con_lai` là tổng phần còn lại của các khóa.
+    """
     llm = cfg.get("llm", {})
     provider = llm.get("provider", "gemini")
     model = llm.get(f"{provider}_model")
     limit = llm.get(f"{provider}_daily_limit")
-    used = logs.usage(pacific_day(), provider).get(model, 0) if logs else 0
+    labels = [lb for lb, _ in gemini_keys()] if provider == "gemini" else []
+    labels = labels or [""]
+    usage = logs.usage(pacific_day(), provider) if logs else {}
+    per_key = {lb or "k1": usage.get(usage_name(model, lb), 0) for lb in labels}
     return {
         "provider": provider,
         "model": model,
-        "da_dung_hom_nay": used,
+        "so_khoa": len(labels) if provider == "gemini" else None,
+        "da_dung_hom_nay": sum(per_key.values()),
+        "theo_khoa": per_key if provider == "gemini" else None,
         "han_muc": limit,
-        "con_lai": max(0, int(limit) - used) if limit else None,
+        "con_lai": sum(max(0, int(limit) - n) for n in per_key.values()) if limit else None,
         "du_phong": [f"{p}/{m}" for p, m in fallback_chain(llm)],
     }

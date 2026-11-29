@@ -19,6 +19,12 @@ from engine.store import LogStore
 DEFAULT_DOMAINS = ("vbpl.vn", "phapluat.gov.vn", "chinhphu.vn", "moj.gov.vn", "quochoi.vn")
 
 
+def _has_gemini_key() -> bool:
+    from agent.llm import gemini_keys
+
+    return bool(gemini_keys())
+
+
 class WebSearchError(Exception):
     pass
 
@@ -40,11 +46,7 @@ class WebSearch:
     def _which(self) -> str:
         if self.provider == "tat":
             raise WebSearchError("tìm web đang tắt trong config")
-        if (
-            self.provider in ("gemini", "auto")
-            and self.gemini is not None
-            and os.environ.get("GEMINI_API_KEY")
-        ):
+        if self.provider in ("gemini", "auto") and self.gemini is not None and _has_gemini_key():
             return "gemini"
         if self.provider in ("tavily", "auto") and os.environ.get("TAVILY_API_KEY"):
             return "tavily"
