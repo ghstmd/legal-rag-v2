@@ -127,6 +127,7 @@ def test_health_and_index(client: TestClient):
     h = client.get("/health").json()
     assert h["trang_thai"] == "ok" and h["du_lieu_tinh_den"] == "21/7/2026"
     assert h["llm"]["han_muc"] == 250 and h["llm_san_sang"]
+    assert h["xep_lai_theo_nghia"]["trang_thai"] == "tat"  # fixture không có vec_dieu
     assert "Legal RAG v2" in client.get("/").text
     assert isinstance(client.get("/api/eval").json(), dict)
 
