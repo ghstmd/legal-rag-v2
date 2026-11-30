@@ -1,0 +1,107 @@
+export interface Stale {
+  co_the_loi_thoi: boolean;
+  muc: "manh" | "yeu" | null;
+  ly_do: { loai: string; van_ban?: string; so_hieu?: string; tinh_trang?: string }[];
+}
+
+export interface Citation {
+  id: string;
+  loai: "dieu" | "van_ban";
+  ten: string;
+  duong_dan?: string | null;
+  url?: string | null;
+  loi_thoi?: Stale | null;
+}
+
+export interface Step {
+  tool: string;
+  args?: Record<string, unknown>;
+  tom_tat?: string;
+  ms?: number;
+  xong?: boolean;
+}
+
+export interface WebResult {
+  url: string;
+  tieu_de?: string | null;
+  ngay?: string | null;
+}
+
+export interface FinalAnswer {
+  query_id: number;
+  loai: "tra_loi" | "hoi_lai" | "tu_choi";
+  markdown: string;
+  canh_bao: string[];
+  cau_hoi_lai: string | null;
+  lua_chon: string[];
+  trich_dan: Citation[];
+  nguon_web: WebResult[];
+  ui: { loai: string; doc_id: string; dieu?: string | null }[];
+  thong_ke: { buoc: number; llm_calls: number; tokens_in: number; tokens_out: number; ms: number };
+  model: string;
+  loi: string | null;
+}
+
+export interface Message {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  steps?: Step[];
+  final?: FinalAnswer;
+  error?: string;
+  pending?: boolean;
+  feedback?: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  messages: Message[];
+  updated: number;
+}
+
+export interface TreeNode {
+  id: string;
+  loai: "chu_de" | "de_muc" | "chuong" | "dieu";
+  ten: string;
+  tom_tat?: string | null;
+  so_con?: number;
+}
+
+export interface DieuDetail {
+  id: string;
+  ten: string;
+  so_hieu: string;
+  noi_dung: string;
+  ghi_chu_nguon: string | null;
+  url_phap_dien: string | null;
+  breadcrumb: { id: string; ten: string }[];
+  van_ban_nguon: { id: string; so_hieu: string; loai: string; ten: string; url: string; vai_tro: string; dieu?: string }[];
+  lien_quan: { id: string; ten: string; dieu?: string }[];
+  loi_thoi: Stale | null;
+}
+
+export interface VanBanDetail {
+  id: string;
+  so_hieu: string | null;
+  loai: string | null;
+  title: string;
+  ngay_ban_hanh: string | null;
+  tinh_trang: string | null;
+  url: string | null;
+  co_toan_van: boolean;
+  bi_tac_dong_boi: { id: string; so_hieu: string; loai: string; loai_canh: string }[];
+  tac_dong_toi: { id: string; so_hieu: string; loai: string; loai_canh: string }[];
+}
+
+export interface Health {
+  du_lieu_tinh_den: string;
+  nguon: string;
+  llm: { provider: string; model: string; con_lai: number | null; han_muc: number | null };
+  llm_san_sang: boolean;
+}
+
+export type Panel =
+  | { kind: "dieu"; id: string }
+  | { kind: "van_ban"; id: string; dieu?: string | null }
+  | null;

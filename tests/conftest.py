@@ -13,6 +13,18 @@ FIXTURES = Path(__file__).parent / "fixtures"
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test không đọc .env thật và không thấy khóa API thật trong môi trường."""
+    import os
+
+    for name in list(os.environ):
+        if name.startswith(("GEMINI_API_KEY", "TAVILY_API_KEY", "ANTHROPIC_API_KEY")):
+            monkeypatch.delenv(name)
+    monkeypatch.setattr("agent.llm.load_dotenv", lambda *a, **k: None)
+    monkeypatch.setattr("api.main.load_dotenv", lambda *a, **k: None)
+
+
 def read_jsonl(name: str) -> list[dict]:
     with (FIXTURES / name).open(encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -100,3 +112,93 @@ def fake_hf_vbpl(tmp_path: Path) -> Path:
     )
     (qa / "listings.jsonl").write_text("{}\n", encoding="utf-8")
     return root
+
+
+@pytest.fixture
+def fake_phapdien_hf(tmp_path: Path) -> Path:
+    """data/hf giả cho build_db: <gốc>/<revision>/<bảng>/*.parquet kèm _manifest.json."""
+    return write_fake_phapdien(tmp_path / "hf")
+
+
+def write_fake_phapdien(root: Path) -> Path:
+    rev = root / REVISION
+    for table in ("tree_nodes", "subjects", "ontology_topics"):
+        (rev / table).mkdir(parents=True)
+        pq.write_table(
+            pa.Table.from_pylist(read_jsonl(f"build/{table}.jsonl")),
+            rev / table / f"{table}.parquet",
+        )
+    docs = read_jsonl("build/documents.jsonl")
+    (rev / "documents").mkdir()
+    # Hai shard: thứ tự dòng phải giữ đúng qua ranh giới shard (theo tên file).
+    pq.write_table(
+        pa.Table.from_pylist(docs[6:]), rev / "documents" / "documents-00001-of-00002.parquet"
+    )
+    pq.write_table(
+        pa.Table.from_pylist(docs[:6]), rev / "documents" / "documents-00000-of-00002.parquet"
+    )
+    (rev / "_manifest.json").write_text(json.dumps({"revision": REVISION}), encoding="utf-8")
+    return root
+
+
+VBPL_REVISION = "fedcba9876543210fedcba9876543210fedcba98"
+CITATION_TYPE = pa.list_(
+    pa.struct(
+        [(k, pa.string()) for k in ("diem", "dieu", "khoan", "kind", "raw", "source", "target")]
+    )
+)
+
+
+@pytest.fixture
+def fake_vbpl_hf(fake_phapdien_hf: Path) -> Path:
+    """Thêm bộ vbpl giả (hai shard) vào cùng gốc data/hf giả với pháp điển."""
+    return write_fake_vbpl(fake_phapdien_hf)
+
+
+def write_fake_vbpl(root: Path) -> Path:
+    rev = root / VBPL_REVISION
+    (rev / "documents").mkdir(parents=True)
+    rows = read_jsonl("build/vbpl_documents.jsonl")
+    cols = list(rows[0])
+    schema = pa.schema(
+        [
+            (c, CITATION_TYPE if c == "citations" else pa.list_(pa.string()))
+            if c in ("citations", "parent_acts")
+            else (c, pa.bool_() if c == "is_english" else pa.string())
+            for c in cols
+        ]
+    )
+    half = len(rows) // 2
+    for i, part in enumerate((rows[:half], rows[half:])):
+        pq.write_table(
+            pa.Table.from_pylist(part, schema=schema),
+            rev / "documents" / f"documents-0000{i}-of-00002.parquet",
+        )
+    (rev / "_manifest.json").write_text(json.dumps({"revision": VBPL_REVISION}), encoding="utf-8")
+    return root
+
+
+@pytest.fixture(scope="session")
+def fixture_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """legal.db dựng một lần từ fixture pháp điển + vbpl + tóm tắt nút, dùng chung cho các test
+    engine, agent, api. Chỉ đọc."""
+    from datetime import date
+
+    from pipeline.build_db import Expect, build
+
+    base = tmp_path_factory.mktemp("fixture_db")
+    root = write_fake_vbpl(write_fake_phapdien(base / "hf"))
+    out = base / "legal.db"
+    ok, _ = build(
+        root,
+        REVISION,
+        out,
+        base / "reports",
+        Expect(),
+        today=date(2026, 7, 21),
+        log=lambda *_: None,
+        vbpl_revision=VBPL_REVISION,
+        summaries_path=FIXTURES / "build" / "summaries.jsonl",
+    )
+    assert ok
+    return out

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="system-ui, sans-serif" font-size="14">
+  <title>Kiến trúc Legal RAG v2</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5f6670"/>
+    </marker>
+    <style>
+      .box{fill:#ffffff;stroke:#5f6670;stroke-width:1.5;rx:10}
+      .off{fill:#f3efe4;stroke:#a8842a;stroke-width:1.5}
+      .run{fill:#e3edf8;stroke:#1d5fa8;stroke-width:1.5}
+      .t{fill:#1f2328;font-weight:600}
+      .s{fill:#5f6670;font-size:12px}
+      .ln{stroke:#5f6670;stroke-width:1.5;fill:none;marker-end:url(#a)}
+      .lbl{fill:#5f6670;font-size:12px}
+    </style>
+  </defs>
+  <rect width="960" height="560" fill="#fafaf8"/>
+  <text x="24" y="32" class="t" font-size="16">Offline (make ingest, build, summarize, eval-data)</text>
+  <text x="24" y="300" class="t" font-size="16">Lúc chạy (make serve, localhost:8000)</text>
+
+  <rect class="box off" x="24" y="52" width="210" height="78"/>
+  <text x="36" y="76" class="t">Hugging Face</text>
+  <text x="36" y="96" class="s">phapdien, vbpl, hdpl, pbgdpl</text>
+  <text x="36" y="114" class="s">ghim theo revision SHA</text>
+
+  <rect class="box off" x="280" y="52" width="200" height="78"/>
+  <text x="292" y="76" class="t">ingest/</text>
+  <text x="292" y="96" class="s">download, phapdien, vbpl</text>
+  <text x="292" y="114" class="s">khớp số hiệu, rút quan hệ</text>
+
+  <rect class="box off" x="526" y="52" width="200" height="78"/>
+  <text x="538" y="76" class="t">pipeline/build_db</text>
+  <text x="538" y="96" class="s">nodes, edges, FTS5</text>
+  <text x="538" y="114" class="s">báo cáo build</text>
+
+  <rect class="box off" x="526" y="160" width="200" height="70"/>
+  <text x="538" y="184" class="t">summarize_nodes</text>
+  <text x="538" y="204" class="s">Ollama trên RTX 4060</text>
+  <text x="538" y="220" class="s">→ data/summaries.jsonl</text>
+
+  <rect class="box off" x="772" y="52" width="164" height="78"/>
+  <text x="784" y="76" class="t">data/legal.db</text>
+  <text x="784" y="96" class="s">SQLite, chỉ đọc</text>
+  <text x="784" y="114" class="s">~940 MB</text>
+
+  <rect class="box off" x="280" y="160" width="200" height="70"/>
+  <text x="292" y="184" class="t">make_eval</text>
+  <text x="292" y="204" class="s">300 câu, 6 nhóm</text>
+  <text x="292" y="220" class="s">eval/datasets/*.jsonl</text>
+
+  <path class="ln" d="M234 91 H276"/>
+  <path class="ln" d="M480 91 H522"/>
+  <path class="ln" d="M726 91 H768"/>
+  <path class="ln" d="M626 160 V134"/>
+  <path class="ln" d="M380 134 V156"/>
+
+  <rect class="box run" x="24" y="320" width="190" height="88"/>
+  <text x="36" y="344" class="t">web/ (React)</text>
+  <text x="36" y="364" class="s">chat, cây pháp điển,</text>
+  <text x="36" y="380" class="s">chip trích dẫn, toàn văn</text>
+  <text x="36" y="396" class="s">cờ lỗi thời màu vàng</text>
+
+  <rect class="box run" x="258" y="320" width="190" height="88"/>
+  <text x="270" y="344" class="t">api/ (FastAPI)</text>
+  <text x="270" y="364" class="s">/api/chat qua SSE</text>
+  <text x="270" y="380" class="s">/api/dieu, /api/cay, …</text>
+  <text x="270" y="396" class="s">đếm lượt, Basic auth</text>
+
+  <rect class="box run" x="492" y="320" width="210" height="88"/>
+  <text x="504" y="344" class="t">agent/loop</text>
+  <text x="504" y="364" class="s">11 tool, ngân sách 8 bước</text>
+  <text x="504" y="380" class="s">kiểm tra trích dẫn bằng code</text>
+  <text x="504" y="396" class="s">JSON → markdown + chip</text>
+
+  <rect class="box run" x="746" y="300" width="190" height="60"/>
+  <text x="758" y="324" class="t">agent/llm</text>
+  <text x="758" y="344" class="s">Gemini · Claude · Ollama</text>
+
+  <rect class="box run" x="746" y="380" width="190" height="60"/>
+  <text x="758" y="404" class="t">tra_cuu_web</text>
+  <text x="758" y="424" class="s">Grounding hoặc Tavily</text>
+
+  <rect class="box run" x="492" y="452" width="210" height="80"/>
+  <text x="504" y="476" class="t">engine/</text>
+  <text x="504" y="496" class="s">graph.py: cây + cạnh trong RAM</text>
+  <text x="504" y="512" class="s">search.py: FTS5 bm25</text>
+  <text x="504" y="528" class="s">store.py: legal.db, logs.db</text>
+
+  <path class="ln" d="M214 364 H254"/>
+  <path class="ln" d="M448 364 H488"/>
+  <path class="ln" d="M702 348 L742 334"/>
+  <path class="ln" d="M702 380 L742 404"/>
+  <path class="ln" d="M597 408 V448"/>
+  <path class="ln" d="M854 130 V250 Q854 268 836 268 H742 Q724 268 724 286 V472 Q724 490 706 490" stroke-dasharray="5 4"/>
+  <text x="760" y="262" class="lbl">đọc</text>
+</svg>

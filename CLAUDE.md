@@ -16,6 +16,8 @@ Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
     không hiển thị.
 - Chỉ một loại lưu trữ là SQLite: `data/legal.db` (chỉ đọc lúc chạy) và `data/logs.db`.
   Không dùng Neo4j, không dùng vector DB. Chỉ thêm `sqlite-vec` nếu eval ở cổng G2 cho thấy cần.
+  Đã chốt ở G2: vector `bge-m3` (bảng `vec_dieu` trong `legal.db`, int8) chỉ để xếp lại top 100
+  kết quả FTS, không có chỉ mục vector; chưa dùng `sqlite-vec`.
 - Graph engine tự viết trong `engine/graph.py`, nạp cạnh vào RAM.
 - Mọi lời gọi LLM đi qua `agent/llm.py`: Gemini (mặc định, gói miễn phí), Claude, Ollama. Đổi bằng `config.toml`.
 - Chỉ `doc_dieu` và `doc_van_ban` là nguồn được trích dẫn. Kiểm tra trích dẫn bằng code, không dùng LLM.
@@ -25,8 +27,8 @@ Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
 
 ```
 ingest/    download.py, phapdien.py, vbpl.py
-pipeline/  build_db.py, summarize_nodes.py, make_eval.py
-engine/    store.py, graph.py, search.py
+pipeline/  build_db.py, summarize_nodes.py, embed_nodes.py, make_eval.py
+engine/    store.py, graph.py, search.py, vectors.py
 agent/     tools.py, loop.py, llm.py, policies.py, citations.py, prompts/*.md
 api/       main.py, sse.py, quota.py
 web/       Vite + React
@@ -43,9 +45,13 @@ make test         # pytest + ruff, chỉ dùng tests/fixtures
 make ingest       # tải parquet HF vào data/hf/<revision>/
 make build        # dựng data/legal.db và báo cáo build
 make summarize    # tóm tắt đề mục, chương bằng Ollama
+make embed        # vector bge-m3 cho mọi điều vào legal.db (Ollama), có bộ đệm
+make eval-data    # sinh câu eval từ hdpl
+make eval-fts     # eval chỉ truy xuất FTS, không tốn lượt LLM
 make eval-quick   # 60 câu
 make eval         # 300 câu, chạy theo lô, ghi tiếp được
-make serve        # http://localhost:8000
+make serve        # http://localhost:8000 (LLM_PROVIDER=ollama để chạy local)
+make web          # build giao diện vào web/dist
 make tunnel       # Cloudflare quick tunnel, tùy chọn
 ```
 
@@ -61,9 +67,18 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
 
 ## Tiến độ
 
-- [ ] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval
-- [ ] Tuần 2: graph engine, FTS5, tóm tắt nút (cổng G1)
-- [ ] Tuần 3: agent và 11 tool, bộ eval 300 câu
-- [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2)
-- [ ] Tuần 5: API và giao diện (cổng G3)
-- [ ] Tuần 6: Docker, README, video demo (cổng G4)
+- [x] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval (đã duyệt)
+- [x] Tuần 2: graph engine, FTS5, tóm tắt nút (cổng G1: baseline FTS R@5 0,399, R@20 0,554)
+- [x] Tuần 3: agent và 11 tool, bộ eval 300 câu (200 câu ngoài `hdpl_v0` chưa duyệt tay)
+- [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2). Đã có công cụ (run_eval, judge, regress),
+      eval-quick với Ollama và Gemini 3.5 Flash-Lite; baseline prompt v2 (R@20 0,596, precision
+      trích dẫn 0,647, hành vi đúng 0,950);
+      eval đầy đủ chốt ở 256/300 câu (R@20 0,519, FTS 0,554; precision 0,672; hành vi 0,910);
+      phân tích điều vàng bị trượt (`eval/phan_tich_truot.py`), bộ dev 300 câu (`eval/dev/`);
+      đã thêm đọc kèm 3 kết quả đầu (`doc_kem`) và xếp lại top 100
+      FTS theo nghĩa (bge-m3, R@20 FTS 0,555 → 0,617); eval-quick với cả hai là baseline mới
+      trong `eval/reports/baseline-agent-quick.json` (R@20 0,637, precision 0,629, hành vi
+      0,933, ý chính 0,643, p95 9,3 s); còn: 50 câu chấm tay, chốt ngưỡng
+- [ ] Tuần 5: API và giao diện (cổng G3). Đã chạy được trên localhost; p95 eval-quick không gồm
+      thời gian chờ 9,3 s; còn: 10 câu demo, đo p95 qua giao diện
+- [ ] Tuần 6: Docker, README, video demo (cổng G4). Đã có Docker, README, sơ đồ; còn: video demo

@@ -1,0 +1,19 @@
+{
+  "tao_luc": "2026-11-28T11:59:40+00:00",
+  "legal_db": {
+    "build_commit": "efa12505bb53c9b44974456952c88805c3eb42d0",
+    "built_at": "2026-11-28T11:04:16+00:00",
+    "hf_revision_phapdien": "a1b6860c821b7142ffe2385178af4e4bb6f86aff",
+    "hf_revision_vbpl": "705ade585384108ded5fc30f40a06fe110bdff22",
+    "schema_version": "2"
+  },
+  "tham_so": {
+    "n": 30,
+    "seed": 42
+  },
+  "so_dieu_loi_thoi_manh": 12297,
+  "bo_eval": {
+    "tong": 30
+  },
+  "ghi_chu": "Câu hỏi dựng theo mẫu từ tên điều có cờ lỗi thời mạnh; cần duyệt tay."
+}

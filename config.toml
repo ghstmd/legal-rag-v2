@@ -6,11 +6,82 @@ legal_db = "data/legal.db"  # chỉ đọc lúc chạy
 logs_db = "data/logs.db"
 
 [llm]
-provider = "gemini"  # gemini | claude | ollama
-gemini_model = "gemini-2.5-flash"
+provider = "gemini"  # gemini | claude | ollama: model chính của agent
+gemini_model = "gemini-3.5-flash-lite"
 claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
-gemini_daily_limit = 250  # hạn mức gói miễn phí, đếm trong logs.db
+ollama_num_ctx = 16384
+# Hạn mức gói miễn phí cho mỗi model và mỗi khóa, đếm trong logs.db. Đo ngày 29/11/2026:
+# gemini-3.5-flash-lite 500 lượt/ngày và 15 lượt/phút, tính riêng từng model
+# (GenerateRequestsPerDayPerProjectPerModel-FreeTier). Model nào thấp hơn thì 429 của Google vẫn
+# làm chuỗi dự phòng chuyển đúng; bộ đếm local chỉ để chặn sớm.
+gemini_daily_limit = 500
+# Dự phòng, thử lần lượt ("provider:model"). Mỗi model Gemini có hạn mức ngày riêng: model chính
+# hết lượt thì sang model kế tiếp tới hết ngày; model quá tải (503) chỉ bị bỏ qua cho lượt gọi đó.
+# Khóa dự phòng (GEMINI_API_KEY_2, … trong .env) được thử khi khóa trước bị lỗi; khóa bị từ chối
+# (401/403) bị bỏ tới hết phiên. Không dùng nhiều dự án để cộng dồn hạn mức miễn phí.
+# Ollama chạy local, cuối cùng. Eval không dùng dự phòng (mỗi báo cáo một model).
+fallback = ["gemini:gemini-3.1-flash-lite", "ollama:qwen2.5:7b-instruct"]
+# Model mạnh hơn cho tool chuyen_gia (tối đa 1 lần mỗi câu).
+chuyen_gia_provider = "gemini"
+chuyen_gia_model = "gemini-3.6-flash"
+# Model chấm eval: khác model trả lời, chạy local để không tốn lượt gói miễn phí.
+cham_provider = "ollama"
+cham_model = "qwen2.5:7b-instruct"
+
+[embed]
+# Vector điều để xếp lại top kết quả FTS theo nghĩa (make embed; quyết định ở cổng G2). Chạy local
+# qua Ollama (ollama pull bge-m3). Để model = "" thì tắt: tim_kiem chỉ dùng FTS.
+provider = "ollama"
+model = "bge-m3"
+batch = 64
+timeout = 120      # make embed (theo lô)
+timeout_tim = 5    # embedding câu tìm lúc chạy
+bo_qua_sau_loi = 60  # embedding câu tìm lỗi thì dùng FTS bấy nhiêu giây rồi mới thử lại
+keep_alive = "30m"  # Ollama giữ model trên GPU bấy lâu sau lần gọi cuối
+
+[agent]
+max_steps = 8
+max_tokens_in = 60000  # cộng dồn mọi lượt gọi trong một câu
+max_llm_calls = 12
+citation_retries = 1
+max_chars_dieu = 4000
+search_limit = 20
+# Lấy bấy nhiêu kết quả FTS rồi xếp lại theo nghĩa (cần vec_dieu trong legal.db); 0 là tắt.
+xep_lai_top = 100
+# tim_kiem tự đọc (qua doc_dieu) bấy nhiêu kết quả đầu chưa đọc, mỗi điều tối đa max_chars_doc_kem
+# ký tự; 0 là tắt. Lý do: eval/phan_tich_truot.py.
+doc_kem = 3
+max_chars_doc_kem = 1500
+expert_max = 1
+web_max = 2
+max_question_chars = 2000
+prompt = "he_thong_v2"
+prompt_chuyen_gia = "chuyen_gia_v1"
+data_as_of = "21/7/2026"
+
+[web]
+provider = "auto"  # auto (Gemini Grounding nếu có khóa, không thì Tavily) | gemini | tavily | tat
+domains = ["vbpl.vn", "phapluat.gov.vn", "chinhphu.vn", "moj.gov.vn", "quochoi.vn"]
+tavily_monthly_limit = 1000
+
+[api]
+host = "127.0.0.1"
+port = 8000
+session_max_questions = 30  # khi mở link tạm cho người khác
+
+[build.phapdien]
+# Số kiểm tra khi `make build`. tree_nodes có 245 nút = 43 chủ đề + 202 đề mục:
+# ontology_topics chỉ có 42 dòng vì thiếu chủ đề 13 "Giáo dục, đào tạo", nhưng chủ đề này
+# có đề mục và điều trong documents nên vẫn được nạp.
+expect_chu_de = 43
+expect_de_muc = 202
+expect_dieu = 65967
+
+[build.vbpl]
+# Tỷ lệ tối thiểu ghi chú nguồn của điều nối được tới một văn bản trong bộ vbpl.
+# Bản dựng 28/11/2026 đạt khoảng 0,98; dưới ngưỡng thì giữ DB cũ.
+min_ty_le_ghi_chu_nguon = 0.95
 
 # ---------------------------------------------------------------------------
 # Bộ dữ liệu Hugging Face. Mỗi bộ ghim theo SHA commit đầy đủ (40 ký tự).
