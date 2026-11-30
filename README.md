@@ -110,6 +110,7 @@ vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make ev
 
 | | Recall@20 | Precision trích dẫn | Recall trích dẫn | Hành vi đúng | Ý chính (model chấm) | p50 |
 |---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite, prompt v2, đọc kèm 3, xếp lại theo nghĩa | 0,637 | 0,629 | 0,441 | 0,933 | 0,643 | 4,4 s |
 | Gemini 3.5 Flash-Lite, prompt v2 | 0,596 | 0,647 | 0,458 | 0,950 | 0,583 | 5,4 s |
 | Gemini 3.5 Flash-Lite, prompt v1 | 0,535 | 0,712 | 0,340 | 0,867 | 0,545 | 4,9 s |
 | Qwen2.5 7B (local), prompt v1 | 0,412 | 0,502 | 0,102 | 0,733 | 0,330 | 8,6 s |
@@ -122,6 +123,9 @@ Truy xuất theo nghĩa (cổng G2): xếp lại top 100 FTS bằng vector `bge-
 nâng Recall@20 trên 240 câu có điều vàng từ 0,555 lên 0,617 (bộ dev 300 câu: 0,515 → 0,562),
 thêm khoảng 90 ms mỗi lần tìm. Không dùng vector DB hay `sqlite-vec`: ghép tìm vector trên cả kho
 chỉ tăng Recall@100. Phân tích trong báo cáo kỹ thuật (`python -m eval.phan_tich_truot`).
+Trên agent (dòng đầu bảng, cùng với `tim_kiem` tự đọc 3 kết quả đầu): Recall@20 0,596 → 0,637,
+ý chính 0,583 → 0,643, p95 12,9 s → 9,3 s, ít lượt gọi LLM hơn; precision và recall trích dẫn
+giảm khoảng 0,02, hỏng thêm 1 câu hành vi.
 
 Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
 `python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.

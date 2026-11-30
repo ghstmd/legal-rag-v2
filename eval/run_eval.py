@@ -261,6 +261,31 @@ def write_report(
 # --------------------------------------------------------------------------- CLI
 
 
+def xep_lai_info(agent) -> dict[str, Any] | None:
+    """Cấu hình xếp lại theo nghĩa của agent; None nếu tắt (không có vector hoặc xep_lai_top 0).
+    `so_loi`: số lần embedding câu tìm không ra vector trong lần gọi run_eval này (khi đó
+    tim_kiem giữ thứ tự FTS)."""
+    embed = getattr(agent, "embed", None)
+    if embed is None or agent.cfg.xep_lai_top <= 0:
+        return None
+    return {
+        "model": getattr(embed, "model", None),
+        "top": agent.cfg.xep_lai_top,
+        "so_loi": getattr(embed, "so_loi", 0),
+    }
+
+
+def run_name(agent) -> str:
+    """Tên mặc định của file lượt chạy: prompt-provider-model, thêm hậu tố khi bật đọc kèm hoặc
+    xếp lại theo nghĩa, để đổi cấu hình truy xuất không vô tình ghi tiếp vào lượt chạy cũ."""
+    name = f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}"
+    if agent.cfg.doc_kem:
+        name += f"-dockem{agent.cfg.doc_kem}"
+    if xep_lai_info(agent):
+        name += f"-xeplai{agent.cfg.xep_lai_top}"
+    return name.replace("/", "_").replace(":", "_")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--che-do", choices=["fts", "agent"], default="fts")
@@ -329,10 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     # để mọi câu trong một báo cáo do cùng một model trả lời.
     cfg.setdefault("llm", {})["fallback"] = []
     agent = build_agent(cfg, store, Graph.load(store), logs=logs, cache=True)
-    name = args.ten or f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}".replace(
-        "/", "_"
-    ).replace(":", "_")
-    name += "-quick" if args.quick else ""
+    name = (args.ten or run_name(agent)) + ("-quick" if args.quick else "")
     run_file = CACHE / f"run-{name}.jsonl"
     results, finished = run_agent(questions, agent, run_file, 0 if args.chot else args.lo)
     if args.chot and not finished:
@@ -359,6 +381,7 @@ def main(argv: list[str] | None = None) -> int:
         provider=agent.llm.provider,
         prompt=agent.cfg.prompt,
         doc_kem=agent.cfg.doc_kem,
+        xep_lai=xep_lai_info(agent),
         lan_chay=run_file.name,
         canh_bao_loi_thoi_dung=stale_warning_rate(questions, results),
     )

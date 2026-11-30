@@ -3,7 +3,9 @@
     python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json
 
 Mức cho phép đọc từ config.toml [eval.dung_sai]; chốt lại sau khi có baseline (cổng G2).
-Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit 552bd36.
+Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit e133668, đọc kèm 3,
+xếp lại top 100 FTS theo nghĩa (bge-m3). Baseline trước (552bd36, chưa đọc kèm, chưa xếp lại)
+ghi trong docs/bao_cao_ky_thuat.md.
 Mã thoát 1 nếu có chỉ số tụt quá mức.
 """
 
