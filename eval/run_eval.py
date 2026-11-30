@@ -261,6 +261,12 @@ def write_report(
 # --------------------------------------------------------------------------- CLI
 
 
+def report_mode(base: str, args: argparse.Namespace) -> str:
+    """Chế độ ghi trong báo cáo. Tập câu khác (rút gọn, chỉ câu đã duyệt) thì chế độ khác, để
+    BAO_CAO.md (lấy báo cáo mới nhất mỗi chế độ) không thay số của bộ đầy đủ bằng số tập con."""
+    return base + ("-quick" if args.quick else "") + ("-da-duyet" if args.chi_da_duyet else "")
+
+
 def xep_lai_info(agent) -> dict[str, Any] | None:
     """Cấu hình xếp lại theo nghĩa của agent; None nếu tắt (không có vector hoặc xep_lai_top 0).
     `so_loi`: số lần embedding câu tìm không ra vector trong lần gọi run_eval này (khi đó
@@ -340,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
         extra["ghi_chu"] = "Chỉ truy xuất FTS trên câu có dieu_ids; không gọi LLM."
         if embed is not None:
             extra["xep_lai"] = {"model": embed.model, "top": depth}
-        mode = "fts" + ("-xep-lai" if embed else "") + ("-quick" if args.quick else "")
+        mode = report_mode("fts" + ("-xep-lai" if embed else ""), args)
         path = write_report(mode, rows, questions, extra, args.out_dir)
         print(json.dumps(summarize(rows)["tong"], ensure_ascii=False))
         print(f"báo cáo: {path}")
@@ -385,9 +391,7 @@ def main(argv: list[str] | None = None) -> int:
         lan_chay=run_file.name,
         canh_bao_loi_thoi_dung=stale_warning_rate(questions, results),
     )
-    path = write_report(
-        "agent" + ("-quick" if args.quick else ""), rows, questions, extra, args.out_dir
-    )
+    path = write_report(report_mode("agent", args), rows, questions, extra, args.out_dir)
     print(json.dumps(summarize(rows)["tong"], ensure_ascii=False))
     print(f"báo cáo: {path}")
     return 0

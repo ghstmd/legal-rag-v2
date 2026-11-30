@@ -36,7 +36,7 @@ class AgentConfig:
     @classmethod
     def from_config(cls, cfg: dict[str, Any]) -> AgentConfig:
         a = cfg.get("agent", {})
-        known = {f for f in cls.__dataclass_fields__}
+        known = set(cls.__dataclass_fields__)
         return cls(**{k: v for k, v in a.items() if k in known})
 
 

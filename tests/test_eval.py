@@ -270,3 +270,17 @@ def test_run_name_and_report_mark_retrieval_config(fixture_db: Path):
     assert report_page._retrieval(r) == (
         "đọc kèm 3, xếp lại top 100 theo nghĩa (`bge-m3`, 2 lần embedding lỗi)"
     )
+
+
+def test_reviewed_subset_gets_own_report_mode(fixture_db: Path, tmp_path: Path):
+    ds = tmp_path / "ds.jsonl"
+    ds.write_text("".join(json.dumps(q) + "\n" for q in Q), encoding="utf-8")
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[paths]\nlegal_db = "{fixture_db}"\nlogs_db = "{tmp_path / "logs.db"}"\n')
+    out = tmp_path / "out"
+    args = ["--che-do", "fts", "--dataset", str(ds), "--config", str(cfg), "--out-dir", str(out)]
+    assert re_.main(args) == 0
+    assert re_.main([*args, "--chi-da-duyet"]) == 0
+    reports = report_page.latest_reports(out)
+    assert set(reports) == {"fts", "fts-da-duyet"}  # tập đã duyệt không thay bộ đầy đủ
+    assert reports["fts-da-duyet"]["so_cau"] < reports["fts"]["so_cau"]

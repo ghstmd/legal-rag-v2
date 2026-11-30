@@ -275,10 +275,6 @@ class Resolution:
     candidates: tuple[str, ...] = ()
     title_mismatch: bool = False
 
-    @property
-    def resolved(self) -> bool:
-        return self.dst is not None
-
 
 RESOLVED = ("duy_nhat", "tieu_de", "cung_de_muc", "cung_chu_de")
 

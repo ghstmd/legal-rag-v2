@@ -671,9 +671,6 @@ class TrackedLLM:
             return 0
         return self.logs.usage(pacific_day(), self.provider).get(self.usage_name, 0)
 
-    def remaining(self) -> int | None:
-        return None if self.daily_limit is None else max(0, self.daily_limit - self.used_today())
-
     def call(self, messages, tools=None, json_mode=False, temperature=0.0, max_tokens=4096):
         if self.daily_limit is not None and self.used_today() >= self.daily_limit:
             raise QuotaExceeded(
@@ -686,7 +683,7 @@ class TrackedLLM:
             )
         return r
 
-    def __getattr__(self, name: str) -> Any:  # grounded_search…
+    def __getattr__(self, name: str) -> Any:  # chuyển tiếp thuộc tính khác (grounded_search…)
         return getattr(self.inner, name)
 
 
@@ -851,10 +848,6 @@ class OllamaEmbedder:
             raise
         self.last_ok = True
         return out
-
-    @property
-    def available(self) -> bool:
-        return time.monotonic() >= self._down_until
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
         try:

@@ -35,11 +35,6 @@ class SessionLimiter:
             self._counts[key] = n + 1
             return True
 
-    def remaining(self, session: str | None) -> int | None:
-        if self.max is None:
-            return None
-        return max(0, self.max - self._counts.get(session or "-", 0))
-
 
 def basic_auth_credentials() -> tuple[str, str] | None:
     user, pwd = os.environ.get("API_USER"), os.environ.get("API_PASS")

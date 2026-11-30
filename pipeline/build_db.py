@@ -222,7 +222,7 @@ def data_checks(t: PhapdienTables, nodes: list[Node], expect: Expect) -> list[Ch
     return checks
 
 
-def data_notes(t: PhapdienTables, nodes: list[Node]) -> dict[str, Any]:
+def data_notes(t: PhapdienTables) -> dict[str, Any]:
     """Các điểm đáng chú ý của dữ liệu, ghi vào báo cáo để người đọc khỏi phải dò lại."""
     topics = [r for r in t.tree_nodes if r["kind"] == "topic"]
     n_subjects = sum(1 for r in t.tree_nodes if r["kind"] == "subject")
@@ -567,7 +567,7 @@ def build(
         "so_van_ban": len(documents),
         "so_canh": {**dict(sorted(edge_types.items())), "tong": len(edges)},
         "kiem_tra": [{**asdict(c), "dat": c.dat} for c in checks],
-        "du_lieu": data_notes(t, nodes),
+        "du_lieu": data_notes(t),
         "lien_quan": rel.summary,
         "khong_phan_giai_chi_tiet": rel.unresolved,
     }
