@@ -3,8 +3,8 @@
     python -m pipeline.embed_nodes            # chạy sau make build; cần Ollama có model [embed]
 
 Vector chỉ dùng để xếp lại top kết quả FTS theo nghĩa (engine/vectors.py). Đo trên 240 câu eval có
-điều vàng (bge-m3): Recall@20 của FTS 0,555, xếp lại top 100 FTS theo nghĩa 0,621; bộ dev 300 câu
-từ hdpl (eval/dev/) cũng tăng 0,515 → 0,566.
+điều vàng (bge-m3): Recall@20 của FTS 0,555, xếp lại top 100 FTS theo nghĩa 0,617; bộ dev 300 câu
+từ hdpl (eval/dev/) cũng tăng 0,515 → 0,562.
 
 Bộ đệm data/embeddings.db giữ vector theo (model, mã băm văn bản): dừng giữa chừng thì chạy lại để
 làm tiếp, dựng lại legal.db thì chỉ embedding điều đổi nội dung. make build cũng tự nạp vector từ

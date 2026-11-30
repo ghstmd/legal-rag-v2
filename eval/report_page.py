@@ -66,6 +66,18 @@ def table(report: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _retrieval(r: dict[str, Any]) -> str:
+    """Cấu hình truy xuất của lượt chạy: đọc kèm, xếp lại theo nghĩa (báo cáo cũ không có)."""
+    parts = []
+    if r.get("doc_kem"):
+        parts.append(f"đọc kèm {r['doc_kem']}")
+    if x := r.get("xep_lai"):
+        s = f"xếp lại top {x.get('top')} theo nghĩa (`{x.get('model')}`"
+        s += f", {x['so_loi']} lần embedding lỗi)" if x.get("so_loi") else ")"
+        parts.append(s)
+    return ", ".join(parts)
+
+
 def render(reports: dict[str, dict[str, Any]]) -> str:
     lines = ["# Báo cáo eval", "", "Sinh tự động bởi `python -m eval.report_page`.", ""]
     if not reports:
@@ -76,6 +88,8 @@ def render(reports: dict[str, dict[str, Any]]) -> str:
         if r.get("model"):
             meta.append(f"model `{r.get('provider')}/{r['model']}`, prompt `{r.get('prompt')}`")
         meta.append(f"đã duyệt {r.get('so_cau_da_duyet', 0)}/{r['so_cau']}")
+        if truy_xuat := _retrieval(r):
+            meta.append(truy_xuat)
         lines += ["; ".join(meta) + f" (`{r['_file']}`).", ""]
         if r.get("chua_chay"):
             thieu = ", ".join(f"{g} {n}" for g, n in r["chua_chay"]["theo_nhom"].items())

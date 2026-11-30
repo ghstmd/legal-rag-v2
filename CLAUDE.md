@@ -72,12 +72,13 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
 - [x] Tuần 3: agent và 11 tool, bộ eval 300 câu (200 câu ngoài `hdpl_v0` chưa duyệt tay)
 - [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2). Đã có công cụ (run_eval, judge, regress),
       eval-quick với Ollama và Gemini 3.5 Flash-Lite; baseline prompt v2 (R@20 0,596, precision
-      trích dẫn 0,647, hành vi đúng 0,950) trong `eval/reports/baseline-agent-quick.json`;
+      trích dẫn 0,647, hành vi đúng 0,950);
       eval đầy đủ chốt ở 256/300 câu (R@20 0,519, FTS 0,554; precision 0,672; hành vi 0,910);
       phân tích điều vàng bị trượt (`eval/phan_tich_truot.py`), bộ dev 300 câu (`eval/dev/`);
       đã thêm đọc kèm 3 kết quả đầu (`doc_kem`) và xếp lại top 100
-      FTS theo nghĩa (bge-m3, R@20 FTS 0,555 → 0,617), chưa eval-quick; còn: 50 câu chấm tay,
-      chốt ngưỡng
+      FTS theo nghĩa (bge-m3, R@20 FTS 0,555 → 0,617); eval-quick với cả hai là baseline mới
+      trong `eval/reports/baseline-agent-quick.json` (R@20 0,637, precision 0,629, hành vi
+      0,933, ý chính 0,643, p95 9,3 s); còn: 50 câu chấm tay, chốt ngưỡng
 - [ ] Tuần 5: API và giao diện (cổng G3). Đã chạy được trên localhost; p95 eval-quick không gồm
-      thời gian chờ 12,9 s; còn: 10 câu demo, đo p95 qua giao diện
+      thời gian chờ 9,3 s; còn: 10 câu demo, đo p95 qua giao diện
 - [ ] Tuần 6: Docker, README, video demo (cổng G4). Đã có Docker, README, sơ đồ; còn: video demo

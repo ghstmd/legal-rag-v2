@@ -149,8 +149,7 @@ def test_chot_writes_partial_report(fixture_db: Path, tmp_path: Path, monkeypatc
     agent = _agent(fixture_db)
     monkeypatch.setattr(re_, "CACHE", tmp_path)
     monkeypatch.setattr("agent.loop.build_agent", lambda *a, **k: agent)
-    name = f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}".replace(":", "_")
-    run_file = tmp_path / f"run-{name}.jsonl"
+    run_file = tmp_path / f"run-{re_.run_name(agent)}.jsonl"
     re_.run_agent(Q, agent, run_file, max_new=2, log=lambda *_: None)
     cfg = tmp_path / "config.toml"
     cfg.write_text(f'[paths]\nlegal_db = "{fixture_db}"\nlogs_db = "{tmp_path / "logs.db"}"\n')
@@ -248,3 +247,26 @@ def test_phan_tich_truot():
     assert out["loai"]["da_doc"] == 0.25 and out["loai"]["fts21_100"] == 0.25
     assert out["loai"]["fts_khong_thay"] == 0.25
     assert out["tran_recall"]["agent_thay"] == 0.5 and out["tran_recall"]["fts100"] == 0.25
+
+
+def test_run_name_and_report_mark_retrieval_config(fixture_db: Path):
+    from agent.policies import AgentConfig
+
+    agent = _agent(fixture_db)
+    agent.cfg = AgentConfig(doc_kem=0)
+    base = re_.run_name(agent)
+    assert "dockem" not in base and re_.xep_lai_info(agent) is None
+    agent.cfg = AgentConfig(doc_kem=3, xep_lai_top=100)
+    assert re_.run_name(agent) == base + "-dockem3"  # không có embedder: không xếp lại
+
+    class Emb:
+        model, so_loi = "bge-m3", 2
+
+    agent.embed = Emb()
+    assert re_.run_name(agent) == base + "-dockem3-xeplai100"
+    info = re_.xep_lai_info(agent)
+    assert info == {"model": "bge-m3", "top": 100, "so_loi": 2}
+    r = {"doc_kem": 3, "xep_lai": info}
+    assert report_page._retrieval(r) == (
+        "đọc kèm 3, xếp lại top 100 theo nghĩa (`bge-m3`, 2 lần embedding lỗi)"
+    )

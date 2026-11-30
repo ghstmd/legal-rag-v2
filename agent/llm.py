@@ -829,6 +829,7 @@ class OllamaEmbedder:
         self.retry_after = retry_after
         self._down_until = 0.0
         self.last_ok: bool | None = None  # None: chưa gọi lần nào
+        self.so_loi = 0  # số lần gọi không ra vector (lỗi hoặc đang tạm bỏ qua)
         self.client = httpx.Client(
             base_url=host or os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
             timeout=timeout,
@@ -838,11 +839,13 @@ class OllamaEmbedder:
         if not texts:
             return []
         if time.monotonic() < self._down_until:
+            self.so_loi += 1
             raise Unavailable("tạm bỏ qua embedding sau lỗi gần đây")
         try:
             out = self._embed(texts)
         except LLMError:
             self.last_ok = False
+            self.so_loi += 1
             if self.retry_after > 0:
                 self._down_until = time.monotonic() + self.retry_after
             raise

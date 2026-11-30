@@ -64,17 +64,17 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 Agent trên 60 câu rút gọn (`make eval-quick`). Model chấm ý chính là Qwen2.5 7B chạy local,
 nên điểm ý chính chỉ để tham khảo cho tới khi có 50 câu chấm tay:
 
-| Chỉ số | Qwen 7B, trước gợi ý | Qwen 7B, sau gợi ý | Gemini, prompt v1 | Gemini, prompt v2 |
-|---|---|---|---|---|
-| Recall@20 (điều agent đã thấy) | 0,210 | 0,412 | 0,535 | 0,596 |
-| MRR | 0,189 | 0,402 | 0,489 | 0,513 |
-| Precision trích dẫn | 0,473 | 0,502 | 0,712 | 0,647 |
-| Recall trích dẫn | – | 0,102 | 0,340 | 0,458 |
-| Hành vi đúng (trả lời / hỏi lại / từ chối) | 0,717 | 0,733 | 0,867 | 0,950 |
-| Ý chính đúng (model chấm) | 0,213 | 0,330 | 0,545 | 0,583 |
-| Cảnh báo lỗi thời đúng | – | 0,50 | 0,67 | 0,83 |
-| p50 / p95 | 7,2 s / 52 s | 8,6 s / 23 s | 4,9 s / 98 s (*) | 5,4 s / 12,9 s (*) |
-| Số bước trung bình | – | 1,2 | 2,5 | 3,2 |
+| Chỉ số | Qwen 7B, trước gợi ý | Qwen 7B, sau gợi ý | Gemini, prompt v1 | Gemini, prompt v2 | Gemini, v2 + đọc kèm + xếp lại |
+|---|---|---|---|---|---|
+| Recall@20 (điều agent đã thấy) | 0,210 | 0,412 | 0,535 | 0,596 | 0,637 |
+| MRR | 0,189 | 0,402 | 0,489 | 0,513 | 0,628 |
+| Precision trích dẫn | 0,473 | 0,502 | 0,712 | 0,647 | 0,629 |
+| Recall trích dẫn | – | 0,102 | 0,340 | 0,458 | 0,441 |
+| Hành vi đúng (trả lời / hỏi lại / từ chối) | 0,717 | 0,733 | 0,867 | 0,950 | 0,933 |
+| Ý chính đúng (model chấm) | 0,213 | 0,330 | 0,545 | 0,583 | 0,643 |
+| Cảnh báo lỗi thời đúng | – | 0,50 | 0,67 | 0,83 | 0,83 |
+| p50 / p95 | 7,2 s / 52 s | 8,6 s / 23 s | 4,9 s / 98 s (*) | 5,4 s / 12,9 s (*) | 4,4 s / 9,3 s (*) |
+| Số bước trung bình | – | 1,2 | 2,5 | 3,2 | 2,4 |
 
 "Gợi ý" là phản hồi khi trích dẫn sai: nếu model trả lời mà chưa đọc điều nào, phản hồi chỉ rõ các
 id đã tìm thấy cần đọc bằng `doc_dieu` (hoặc nhắc gọi `tim_kiem` khi chưa tra gì). Model 7B
@@ -85,7 +85,7 @@ Gemini Flash-Lite (model mặc định) tốt hơn ở mọi chỉ số chất l
 người dân tự viết, precision trích dẫn 0,571). Ở truy xuất, agent vẫn kém FTS đơn thuần một chút
 (Recall@20 0,535 so với 0,585 trên 48 câu có điều vàng của cùng bộ), vì chỉ tra trung bình 2,5 bước.
 
-Prompt `he_thong_v2` (baseline hiện tại) cộng với kết quả `tim_kiem` gọn hơn (bỏ đoạn trích từ kết
+Prompt `he_thong_v2` (baseline tới khi có đọc kèm và xếp lại) cộng với kết quả `tim_kiem` gọn hơn (bỏ đoạn trích từ kết
 quả thứ 9 trở đi, chỉ ghi id cho điều đã thấy), lời nhắc đọc điều sau ba lần tìm mà chưa đọc, và
 ngân sách 60 nghìn token. Từ chối đúng 6/6, hỏi lại đúng 3/6; agent tra 3,2 bước và vượt FTS trên
 cùng 48 câu (Recall@20 0,596 so với 0,585). Đánh đổi: precision trích dẫn giảm 0,712 → 0,647 (nhóm
@@ -191,11 +191,29 @@ Cách làm (`engine/vectors.py`, `pipeline/embed_nodes.py`):
 
 Không phải câu nào cũng tốt hơn: với "công ty nợ lương, người lao động đơn phương chấm dứt hợp
 đồng", FTS xếp Điều 35 Bộ luật Lao động (quyền của người lao động) hạng 3, còn xếp lại đẩy lên các
-điều "đơn phương chấm dứt" của lĩnh vực khác. Tác động lên agent cần eval-quick, chưa chạy.
+điều "đơn phương chấm dứt" của lĩnh vực khác.
 
 Cùng đợt: `tim_kiem` tự đọc 3 kết quả đầu chưa đọc (`doc_kem`). Nội dung lấy qua `doc_dieu`, nên
 vẫn là nguồn trích dẫn hợp lệ; prompt nhận id, tên, tối đa 1.500 ký tự và cờ lỗi thời, bằng chứng
 giữ bản đủ. 47/135 điều vàng "đã thấy mà không đọc" nằm trong 3 kết quả đầu của một lần tìm.
+
+Eval-quick với cả hai thay đổi (commit e133668, cột cuối bảng agent ở trên; nay là baseline):
+
+| Chỉ số | Prompt v2 | + đọc kèm, xếp lại |
+|---|---|---|
+| Recall@5 / Recall@20 / MRR | 0,389 / 0,596 / 0,513 | 0,483 / 0,637 / 0,628 |
+| Precision / recall trích dẫn | 0,647 / 0,458 | 0,629 / 0,441 |
+| Hành vi đúng | 0,950 | 0,933 |
+| Ý chính đúng (Qwen chấm, 35 câu) | 0,583 | 0,643 |
+| p95 không gồm chờ / gồm chờ | 12,9 s / 96 s | 9,3 s / 66 s |
+| Số bước / lượt gọi LLM mỗi câu | 3,2 / 4,32 | 2,4 / 3,48 |
+
+Tăng rõ nhất ở `nhieu_de_muc`: Recall@20 0,41 → 0,53, precision trích dẫn 0,50 → 0,73, ý chính
+0,39 → 0,54. Giảm ở `doi_thuong`: precision trích dẫn 0,69 → 0,45 (8 câu, dao động lớn). Câu hỏng
+hành vi (q0061, hỏi về Nghị quyết 24) trước được tính trả lời nhưng không có trích dẫn nào, nay từ
+chối sau khi đọc 3 điều không liên quan; cả hai lần đều không tìm ra điều vàng. Lượt chạy đo hai
+thay đổi cùng lúc, chưa tách đóng góp từng phần. Báo cáo và tên file lượt chạy nay ghi `doc_kem`
+và `xep_lai` (model, top, số lần embedding lỗi).
 
 ## Giới hạn đã biết
 
