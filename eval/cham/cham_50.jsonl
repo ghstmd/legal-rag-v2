@@ -1,0 +1,50 @@
+{"id": "q0001", "nhom": "nhieu_de_muc", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không trả lời.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0004", "nhom": "nhieu_de_muc", "dat": [true, false, false, false], "diem": 0.25, "ghi_chu": "Nêu 3 mức độ; không nêu đối tượng hưởng và mức tiền cụ thể.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0005", "nhom": "nhieu_de_muc", "dat": [true, false], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0011", "nhom": "nhieu_de_muc", "dat": [false, true], "diem": 0.5, "ghi_chu": "Không nêu mức phí 10.000 đồng.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0012", "nhom": "nhieu_de_muc", "dat": [false, true, false], "diem": 0.3333, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0013", "nhom": "nhieu_de_muc", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0014", "nhom": "nhieu_de_muc", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Trả lời về chính sách lao động nữ, không phải các giải pháp trong đáp án.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0016", "nhom": "nhieu_de_muc", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "Nêu mức phạt hình sự 10–30 triệu, không phải mức phạt hành chính 10–20 triệu.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0017", "nhom": "nhieu_de_muc", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "Khung tù nêu gộp 3 tháng–5 năm, đáp án là 3 tháng–2 năm (khoản 1).", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0019", "nhom": "nhieu_de_muc", "dat": [true, false], "diem": 0.5, "ghi_chu": "Chỉ nhắc 'tài sản được xác lập quyền sở hữu toàn dân', không liệt kê.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0033", "nhom": "don_gian", "dat": [true, true, false], "diem": 0.6667, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0040", "nhom": "don_gian", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không tìm thấy.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0042", "nhom": "don_gian", "dat": [false, true], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0049", "nhom": "don_gian", "dat": [true, true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0052", "nhom": "don_gian", "dat": [true, false], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0056", "nhom": "don_gian", "dat": [true, true, true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0066", "nhom": "don_gian", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không trả lời.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0077", "nhom": "don_gian", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0089", "nhom": "don_gian", "dat": [false, false], "diem": 0.0, "ghi_chu": "Không trả lời.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0090", "nhom": "don_gian", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không có văn bản trong kho.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0109", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "Nêu cấm uống trước/trong giờ làm việc và xử lý kỷ luật; không nêu mức phạt.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0115", "nhom": "doi_thuong", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0116", "nhom": "doi_thuong", "dat": [true, false, true], "diem": 0.6667, "ghi_chu": "Không nêu các trường hợp khai trừ.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0117", "nhom": "doi_thuong", "dat": [true, false, true], "diem": 0.6667, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0118", "nhom": "doi_thuong", "dat": [false, false], "diem": 0.0, "ghi_chu": "Không nêu khoảng cách dòng.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0119", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0123", "nhom": "doi_thuong", "dat": [true, true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0124", "nhom": "doi_thuong", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Nêu điều cấm và câu bắt buộc, không nêu điều kiện giấy chứng nhận, nội dung bắt buộc, thời hạn.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0125", "nhom": "doi_thuong", "dat": [true, false], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0126", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "Ngành học: báo chí/xuất bản, ngành khác qua bồi dưỡng; coi là đạt (ca khó).", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0132", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0135", "nhom": "doi_thuong", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không trả lời.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0136", "nhom": "doi_thuong", "dat": [true, false], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0139", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0140", "nhom": "doi_thuong", "dat": [true, false, false], "diem": 0.3333, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0141", "nhom": "doi_thuong", "dat": [false, true], "diem": 0.5, "ghi_chu": "Không nêu nguyên nhân; nội dung dữ liệu giám sát theo Luật Khí tượng thủy văn.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0149", "nhom": "doi_thuong", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không nêu mẫu phụ lục.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0159", "nhom": "don_gian", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0166", "nhom": "don_gian", "dat": [true, true, false], "diem": 0.6667, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0174", "nhom": "don_gian", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0178", "nhom": "don_gian", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Liệt kê khoản chi phí, không nêu các yêu cầu bảo đảm.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0183", "nhom": "don_gian", "dat": [false, true], "diem": 0.5, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0184", "nhom": "don_gian", "dat": [true, true, false], "diem": 0.6667, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0185", "nhom": "don_gian", "dat": [false, false], "diem": 0.0, "ghi_chu": "Nói không có mức tối thiểu chung, trái với đáp án 100 tỷ.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0196", "nhom": "nhieu_de_muc", "dat": [true, true], "diem": 1.0, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0198", "nhom": "nhieu_de_muc", "dat": [true, false], "diem": 0.5, "ghi_chu": "Nêu các trường hợp không cần giấy phép (Điều 15 NĐ 69/2018), đáp án ghi Điều 13; coi là đạt (ca khó).", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0199", "nhom": "nhieu_de_muc", "dat": [true, true, false], "diem": 0.6667, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0207", "nhom": "nhieu_de_muc", "dat": [false, true], "diem": 0.5, "ghi_chu": "Nêu nội dung chế độ báo cáo thống kê, không phải định nghĩa.", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0209", "nhom": "nhieu_de_muc", "dat": [true, true, true, false], "diem": 0.75, "ghi_chu": "", "nguoi_cham": "model_tham_chieu", "duyet": null}
+{"id": "q0210", "nhom": "nhieu_de_muc", "dat": [false, false, false], "diem": 0.0, "ghi_chu": "Không nêu bậc 4/6.", "nguoi_cham": "model_tham_chieu", "duyet": null}

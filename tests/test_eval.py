@@ -185,7 +185,20 @@ def test_judge_one_and_agreement():
         "so_cau": 2,
         "dong_y": 0.5,
         "sai_lech_tb": 0.55,
+        "diem_doi_chieu_tb": 0.5,
+        "diem_model_tb": 0.95,
     }
+    marks = judge.agreement(
+        {"a": 0.5}, {"a": 1.0}, ref_marks={"a": [True, False]}, machine_marks={"a": [True, True]}
+    )
+    assert marks["so_y"] == 2 and marks["dong_y_theo_y"] == 0.5
+
+
+def test_judge_sample_is_stratified_and_stable():
+    group = {f"q{i:03d}": ("a" if i < 80 else "b") for i in range(100)}
+    picked = judge.pick_sample(list(group), group, 10)
+    assert len(picked) == 10 and sum(group[i] == "b" for i in picked) == 5  # chia đều theo nhóm
+    assert judge.pick_sample(list(reversed(group)), group, 10) == picked
 
 
 def test_regress_compare():
@@ -210,6 +223,21 @@ def test_regress_compare():
     bad = regress.compare(new, base, {"recall@20": 0.03, "p95_ms": 0.25})
     # Nhóm nhỏ ("nho") và độ trễ theo nhóm không xét.
     assert {(b["pham_vi"], b["chi_so"]) for b in bad} == {("tong", "p95_ms"), ("a", "recall@20")}
+
+
+def test_regress_group_tolerance_scales_with_size():
+    def rep(tong: float, nhom: float) -> dict:
+        return {
+            "chi_so": {
+                "tong": {"so_cau": 60, "hanh_vi_dung": tong},
+                "theo_nhom": {"g": {"so_cau": 24, "hanh_vi_dung": nhom}},
+            }
+        }
+
+    tol = {"hanh_vi_dung": 0.035}  # nhóm 24/60 câu: 0,035 · sqrt(60/24) ≈ 0,055
+    assert regress.compare(rep(0.95, 1 - 1 / 24), rep(0.95, 1.0), tol) == []  # đổi 1 câu
+    bad = regress.compare(rep(0.95, 1 - 2 / 24), rep(0.95, 1.0), tol)
+    assert [(b["pham_vi"], b["dung_sai"]) for b in bad] == [("g", 0.0553)]
 
 
 def test_report_page(tmp_path: Path):
@@ -284,3 +312,34 @@ def test_reviewed_subset_gets_own_report_mode(fixture_db: Path, tmp_path: Path):
     reports = report_page.latest_reports(out)
     assert set(reports) == {"fts", "fts-da-duyet"}  # tập đã duyệt không thay bộ đầy đủ
     assert reports["fts-da-duyet"]["so_cau"] < reports["fts"]["so_cau"]
+
+
+def test_demo_runs_questions_over_sse():
+    import httpx
+
+    from eval import demo
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        q = json.loads(req.content)["cau_hoi"]
+        loai = "tu_choi" if "vàng" in q else "tra_loi"
+        end = {
+            "loai": loai,
+            "markdown": "…",
+            "trich_dan": [{"id": "dieu:x"}] if loai == "tra_loi" else [],
+            "thong_ke": {"cho_gioi_han_ms": 0},
+        }
+        body = 'event: token\ndata: {"text": "…"}\n\n' + (
+            f"event: ket_thuc\ndata: {json.dumps(end)}\n\n"
+        )
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    demos = [
+        {"id": "a", "nhom": "x", "hanh_vi": "tra_loi", "cau_hoi": "Hỏi?", "truoc": ["Trước?"]},
+        {"id": "b", "nhom": "x", "hanh_vi": "tra_loi", "cau_hoi": "Giá vàng?"},
+    ]
+    client = httpx.Client(base_url="http://x", transport=httpx.MockTransport(handler))
+    pauses: list[float] = []
+    rows = demo.run(demos, client, pause=5, sleep=pauses.append, log=lambda *_: None)
+    assert [r["dat"] for r in rows] == [True, False] and pauses == [5]
+    out = demo.summary(rows)
+    assert out["so_cau"] == 2 and out["dat"] == 1 and out["so_cau_cho_gioi_han"] == 0

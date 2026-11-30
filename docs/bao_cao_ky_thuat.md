@@ -62,7 +62,7 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 | loi_thoi | 0,567 | 0,733 | 0,528 |
 
 Agent trên 60 câu rút gọn (`make eval-quick`). Model chấm ý chính là Qwen2.5 7B chạy local,
-nên điểm ý chính chỉ để tham khảo cho tới khi có 50 câu chấm tay:
+nên điểm ý chính chỉ để so giữa các lượt (xem mục "Model chấm ý chính" bên dưới):
 
 | Chỉ số | Qwen 7B, trước gợi ý | Qwen 7B, sau gợi ý | Gemini, prompt v1 | Gemini, prompt v2 | Gemini, v2 + đọc kèm + xếp lại |
 |---|---|---|---|---|---|
@@ -215,13 +215,49 @@ chối sau khi đọc 3 điều không liên quan; cả hai lần đều không 
 thay đổi cùng lúc, chưa tách đóng góp từng phần. Báo cáo và tên file lượt chạy nay ghi `doc_kem`
 và `xep_lai` (model, top, số lần embedding lỗi).
 
+## Model chấm ý chính và dung sai hồi quy
+
+50 câu lấy từ lượt eval đầy đủ (prompt v2), chia đều ba nhóm có ý chính (17 `don_gian`, 17
+`doi_thuong`, 16 `nhieu_de_muc`; `python -m eval.judge mau`, thứ tự theo mã băm id nên cố định).
+Mỗi câu được chấm tham chiếu theo từng ý (đạt nếu nêu đúng nghĩa; sai mức, sai thời hạn, sai chủ
+thể là không đạt) bằng một model lớn hơn Qwen, ghi trong `eval/cham/cham_50.jsonl` kèm ghi chú cho
+các ca khó; cột `duyet` để người kiểm lại đánh dấu (`eval.judge dong-y --chi-da-duyet` chỉ tính
+các câu đã duyệt).
+
+| `python -m eval.judge dong-y` | Kết quả |
+|---|---|
+| Câu so được (Qwen trả đúng dạng) | 45/50 |
+| Ý chấm giống nhau | 81% (119 ý) |
+| Câu lệch không quá 0,25 | 71% |
+| Lệch điểm trung bình | 0,12 |
+| Điểm trung bình: đối chiếu / Qwen | 0,41 / 0,52 |
+
+Qwen thường cho đạt khi câu trả lời nói chung chung đúng hướng mà thiếu con số (mức phạt, thời
+hạn). Điểm ý chính của Qwen vì vậy cao hơn thực tế và chỉ dùng để so tương đối giữa các lượt;
+đổi model chấm (`[llm] cham_provider`) tốn thêm lượt gọi trên gói miễn phí.
+
+Dung sai của `eval.regress` (`config.toml` `[eval.dung_sai]`) chốt theo độ lệch chuẩn bootstrap
+(1.000 lần lấy mẫu lại 60 câu của baseline): recall@5, recall@20, MRR, precision và recall trích
+dẫn 0,05–0,065, ý chính 0,05, hành vi đúng 0,03. Dung sai lấy xấp xỉ một độ lệch chuẩn: 0,05 cho
+các chỉ số trên, 0,035 cho hành vi đúng (cho phép đổi 2/60 câu, chặn từ 3 câu), p95 25%. So theo
+nhóm thì dung sai nhân sqrt(số câu tổng / số câu nhóm), vì nhóm nhỏ dao động mạnh hơn.
+
+## Demo
+
+10 câu trong `eval/demo/cau_demo.json`, mỗi câu một hành vi (đơn giản, đời thường, nhiều đề mục,
+lỗi thời, câu nối tiếp, hỏi lại, từ chối); kịch bản trong [demo.md](demo.md). `make demo` chạy
+cả 10 câu qua `/api/chat` (luồng SSE của giao diện), nghỉ 20 giây giữa các câu: 10/10 đúng hành
+vi, p50 3,2 s, p95 4,1 s, không câu nào chờ giới hạn lượt. Hai lần chạy thử trước đó p95 khoảng
+6,6–6,8 s; một câu (d04) có 1/5 lần bị bỏ ý ở bước kiểm tra trích dẫn.
+
 ## Giới hạn đã biết
 
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
   câu hỏi về các luật đó không có điều vàng và bị loại khỏi bộ eval tự động.
 - Trích yếu văn bản giữ nguyên chữ hoa như bản gốc; đôi khi lẫn tên cơ quan ban hành.
 - Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều; các bộ ngoài `hdpl_v0` chưa duyệt tay.
-- Mức đồng ý của model chấm với chấm tay cần 50 câu chấm tay (`python -m eval.judge mau`).
+- Bộ 50 câu đối chiếu cho model chấm là chấm bằng model, chưa có người kiểm lại; điểm ý chính
+  của Qwen cao hơn bộ đối chiếu khoảng 0,1.
 - Gói miễn phí chỉ 500 lượt/ngày cho model chính, nên eval 300 câu (khoảng 1.300 lượt) chạy trong
   nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả
   ba dự án phụ bị Google vô hiệu (401 `ACCOUNT_STATE_INVALID`, 403 `CONSUMER_SUSPENDED`). Điều

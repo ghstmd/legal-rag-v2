@@ -70,6 +70,20 @@ host = "127.0.0.1"
 port = 8000
 session_max_questions = 30  # khi mở link tạm cho người khác
 
+[eval.dung_sai]
+# Mức tụt tối đa cho phép so với baseline (eval.regress), chốt ở cổng G2. Bằng khoảng một độ
+# lệch chuẩn bootstrap của từng chỉ số trên 60 câu eval-quick (0,03–0,06): tụt ít hơn khó tách
+# khỏi dao động ngẫu nhiên. hanh_vi_dung 0,035: cho phép đổi 2 câu, chặn từ 3 câu.
+# p95_ms tính theo tỷ lệ.
+"recall@5" = 0.05
+"recall@20" = 0.05
+mrr = 0.05
+trich_dan_precision = 0.05
+trich_dan_recall = 0.05
+hanh_vi_dung = 0.035
+y_chinh_dung = 0.05
+p95_ms = 0.25
+
 [build.phapdien]
 # Số kiểm tra khi `make build`. tree_nodes có 245 nút = 43 chủ đề + 202 đề mục:
 # ontology_topics chỉ có 42 dòng vì thiếu chủ đề 13 "Giáo dục, đào tạo", nhưng chủ đề này

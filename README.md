@@ -54,6 +54,7 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make eval-quick` | Eval agent 60 câu (trước mỗi lần merge) |
 | `make eval` | Eval agent 300 câu, theo lô 60 câu, chạy lại để làm tiếp |
 | `make serve` | API và giao diện ở cổng 8000 |
+| `make demo` | 10 câu demo qua API đang chạy: kiểm tra hành vi, đo p50/p95 ([kịch bản](docs/demo.md)) |
 | `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước) |
 
 ## Cách hoạt động
@@ -129,6 +130,17 @@ giảm khoảng 0,02, hỏng thêm 1 câu hành vi.
 
 Baseline để chặn hồi quy là dòng đầu (`eval/reports/baseline-agent-quick.json`):
 `python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json`.
+Dung sai trong `config.toml` `[eval.dung_sai]`: khoảng một độ lệch chuẩn bootstrap của từng chỉ
+số trên 60 câu (0,05 cho recall, MRR, precision; hành vi đúng 0,035, tức tối đa 2 câu), nới theo
+cỡ nhóm khi so từng nhóm.
+
+Điểm ý chính do Qwen2.5 7B chấm. Đối chiếu với 50 câu chấm tham chiếu theo từng ý bằng một model
+lớn hơn (`eval/cham/cham_50.jsonl`, chưa có người kiểm lại): Qwen khớp 81% số ý và 71% số câu
+(lệch không quá 0,25), nhưng chấm dễ hơn khoảng 0,1 điểm (0,52 so với 0,41). Vì vậy điểm ý chính
+chỉ dùng để so giữa các lượt chạy, không phải tỷ lệ đúng tuyệt đối.
+
+Demo 10 câu qua API (`make demo`, [kịch bản](docs/demo.md)): 10/10 câu đúng hành vi, p50 3,2 s,
+p95 4,1 s khi hỏi cách nhau 20 giây.
 
 Chi tiết, độ trễ và giới hạn trong [báo cáo kỹ thuật](docs/bao_cao_ky_thuat.md).
 

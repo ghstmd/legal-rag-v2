@@ -32,7 +32,7 @@ engine/    store.py, graph.py, search.py, vectors.py
 agent/     tools.py, loop.py, llm.py, policies.py, citations.py, prompts/*.md
 api/       main.py, sse.py, quota.py
 web/       Vite + React
-eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, reports/
+eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, demo.py, cham/, demo/, reports/
 tests/     fixtures/, test_*.py
 data/      không commit, trừ data/summaries.jsonl
 ```
@@ -50,6 +50,7 @@ make eval-data    # sinh câu eval từ hdpl
 make eval-fts     # eval chỉ truy xuất FTS, không tốn lượt LLM
 make eval-quick   # 60 câu
 make eval         # 300 câu, chạy theo lô, ghi tiếp được
+make demo         # 10 câu demo qua API đang chạy, đo p50/p95 (docs/demo.md)
 make serve        # http://localhost:8000 (LLM_PROVIDER=ollama để chạy local)
 make web          # build giao diện vào web/dist
 make tunnel       # Cloudflare quick tunnel, tùy chọn
@@ -78,7 +79,9 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
       đã thêm đọc kèm 3 kết quả đầu (`doc_kem`) và xếp lại top 100
       FTS theo nghĩa (bge-m3, R@20 FTS 0,555 → 0,617); eval-quick với cả hai là baseline mới
       trong `eval/reports/baseline-agent-quick.json` (R@20 0,637, precision 0,629, hành vi
-      0,933, ý chính 0,643, p95 9,3 s); còn: 50 câu chấm tay, chốt ngưỡng
-- [ ] Tuần 5: API và giao diện (cổng G3). Đã chạy được trên localhost; p95 eval-quick không gồm
-      thời gian chờ 9,3 s; còn: 10 câu demo, đo p95 qua giao diện
+      0,933, ý chính 0,643, p95 9,3 s); 50 câu đối chiếu cho model chấm (`eval/cham/`, chấm
+      bằng model, chưa có người kiểm lại; Qwen khớp 81% số ý, chấm dễ hơn ~0,1); dung sai hồi quy
+      chốt trong `[eval.dung_sai]`; còn: người kiểm lại 50 câu đối chiếu
+- [x] Tuần 5: API và giao diện (cổng G3). Chạy trên localhost; 10 câu demo (`make demo`,
+      `docs/demo.md`) qua `/api/chat`: 10/10 đúng hành vi, p50 3,2 s, p95 4,1 s
 - [ ] Tuần 6: Docker, README, video demo (cổng G4). Đã có Docker, README, sơ đồ; còn: video demo
