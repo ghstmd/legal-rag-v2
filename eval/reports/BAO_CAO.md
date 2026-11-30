@@ -4,7 +4,7 @@ Sinh tự động bởi `python -m eval.report_page`.
 
 ## agent
 
-commit `595cab5`; ngày 2026-11-29; 256 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 100/256 (`2026-11-29-595cab5-agent.json`).
+commit `c4c94f6`; ngày 2026-11-29; 256 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 100/256 (`2026-11-29-c4c94f6-agent.json`).
 
 Chốt sớm: chưa chạy 44 câu (hoi_lai 20, tu_choi 24).
 
@@ -22,7 +22,7 @@ Tỷ lệ câu lỗi thời có cảnh báo: 0.467.
 
 ## agent-quick
 
-commit `e133668`; ngày 2026-11-30; 60 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 24/60; đọc kèm 3, xếp lại top 100 theo nghĩa (`bge-m3`) (`2026-11-30-e133668-agent-quick.json`).
+commit `14cde89`; ngày 2026-11-30; 60 câu; model `gemini/gemini-3.5-flash-lite`, prompt `he_thong_v2`; đã duyệt 24/60; đọc kèm 3, xếp lại top 100 theo nghĩa (`bge-m3`) (`2026-11-30-14cde89-agent-quick.json`).
 
 Tỷ lệ câu lỗi thời có cảnh báo: 0.833.
 
@@ -38,7 +38,7 @@ Tỷ lệ câu lỗi thời có cảnh báo: 0.833.
 
 ## agent-quick (trước gợi ý sửa trích dẫn)
 
-commit `6da0b54`; ngày 2026-11-28; 60 câu; model `ollama/qwen2.5:7b-instruct`, prompt `he_thong_v1`; đã duyệt 24/60 (`2026-11-28-6da0b54-agent-quick-ollama-khong-goi-y.json`).
+commit `0f8e370`; ngày 2026-11-28; 60 câu; model `ollama/qwen2.5:7b-instruct`, prompt `he_thong_v1`; đã duyệt 24/60 (`2026-11-28-0f8e370-agent-quick-ollama-khong-goi-y.json`).
 
 Tỷ lệ câu lỗi thời có cảnh báo: 0.500.
 
@@ -54,7 +54,7 @@ Tỷ lệ câu lỗi thời có cảnh báo: 0.500.
 
 ## fts
 
-commit `6da0b54`; ngày 2026-11-28; 300 câu; đã duyệt 100/300 (`2026-11-28-6da0b54-fts.json`).
+commit `0f8e370`; ngày 2026-11-28; 300 câu; đã duyệt 100/300 (`2026-11-28-0f8e370-fts.json`).
 
 | Nhóm | so_cau | recall@5 | recall@20 | mrr | p50_ms | p95_ms |
 |---|---|---|---|---|---|---|
@@ -66,17 +66,19 @@ commit `6da0b54`; ngày 2026-11-28; 300 câu; đã duyệt 100/300 (`2026-11-28-
 
 ## fts-da-duyet
 
-commit `66548c1`; ngày 2026-11-30; 100 câu; đã duyệt 100/100 (`2026-11-30-66548c1-fts-da-duyet.json`).
+commit `ecba540`; ngày 2026-11-30; 214 câu; đã duyệt 214/214 (`2026-11-30-ecba540-fts-da-duyet.json`).
 
 | Nhóm | so_cau | recall@5 | recall@20 | mrr | p50_ms | p95_ms |
 |---|---|---|---|---|---|---|
-| **tổng** | 100 | 0.345 | 0.508 | 0.565 | 212 | 365 |
-| don_gian | 75 | 0.359 | 0.539 | 0.559 | 205 | 390 |
-| nhieu_de_muc | 25 | 0.303 | 0.417 | 0.583 | 221 | 304 |
+| **tổng** | 161 | 0.500 | 0.653 | 0.647 | 196 | 344 |
+| doi_thuong | 33 | 0.492 | 0.679 | 0.503 | 179 | 319 |
+| don_gian | 81 | 0.485 | 0.659 | 0.685 | 204 | 347 |
+| loi_thoi | 16 | 0.938 | 1.000 | 0.883 | 204 | 312 |
+| nhieu_de_muc | 31 | 0.325 | 0.427 | 0.580 | 190 | 336 |
 
 ## fts-quick
 
-commit `6da0b54`; ngày 2026-11-28; 60 câu; đã duyệt 24/60 (`2026-11-28-6da0b54-fts-quick.json`).
+commit `0f8e370`; ngày 2026-11-28; 60 câu; đã duyệt 24/60 (`2026-11-28-0f8e370-fts-quick.json`).
 
 | Nhóm | so_cau | recall@5 | recall@20 | mrr | p50_ms | p95_ms |
 |---|---|---|---|---|---|---|
@@ -88,7 +90,7 @@ commit `6da0b54`; ngày 2026-11-28; 60 câu; đã duyệt 24/60 (`2026-11-28-6da
 
 ## fts-xep-lai
 
-commit `f0c190f`; ngày 2026-11-29; 300 câu; đã duyệt 100/300; xếp lại top 100 theo nghĩa (`bge-m3`) (`2026-11-29-f0c190f-fts-xep-lai.json`).
+commit `376992d`; ngày 2026-11-29; 300 câu; đã duyệt 100/300; xếp lại top 100 theo nghĩa (`bge-m3`) (`2026-11-29-376992d-fts-xep-lai.json`).
 
 | Nhóm | so_cau | recall@5 | recall@20 | mrr | p50_ms | p95_ms |
 |---|---|---|---|---|---|---|
@@ -97,3 +99,15 @@ commit `f0c190f`; ngày 2026-11-29; 300 câu; đã duyệt 100/300; xếp lại 
 | don_gian | 120 | 0.456 | 0.609 | 0.627 | 302 | 543 |
 | loi_thoi | 30 | 0.633 | 0.667 | 0.569 | 263 | 369 |
 | nhieu_de_muc | 40 | 0.315 | 0.465 | 0.599 | 285 | 451 |
+
+## fts-xep-lai-da-duyet
+
+commit `ecba540`; ngày 2026-11-30; 214 câu; đã duyệt 214/214; xếp lại top 100 theo nghĩa (`bge-m3`) (`2026-11-30-ecba540-fts-xep-lai-da-duyet.json`).
+
+| Nhóm | so_cau | recall@5 | recall@20 | mrr | p50_ms | p95_ms |
+|---|---|---|---|---|---|---|
+| **tổng** | 161 | 0.557 | 0.712 | 0.744 | 307 | 513 |
+| doi_thuong | 33 | 0.553 | 0.748 | 0.719 | 291 | 454 |
+| don_gian | 81 | 0.564 | 0.709 | 0.738 | 323 | 532 |
+| loi_thoi | 16 | 0.938 | 1.000 | 0.944 | 293 | 423 |
+| nhieu_de_muc | 31 | 0.349 | 0.532 | 0.681 | 321 | 506 |

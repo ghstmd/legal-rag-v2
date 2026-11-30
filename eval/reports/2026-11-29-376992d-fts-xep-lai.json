@@ -1,9 +1,9 @@
 {
   "che_do": "fts-xep-lai",
   "ngay": "2026-11-29T11:24:46+00:00",
-  "commit": "f0c190f",
+  "commit": "376992d",
   "legal_db": {
-    "build_commit": "f0c190faafff107cb7967dc7127f93d07f1a2575",
+    "build_commit": "376992db40f83a6726044831d49859b3a706d613",
     "schema_version": "2"
   },
   "ghi_chu": "Chỉ truy xuất FTS trên câu có dieu_ids; không gọi LLM.",

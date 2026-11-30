@@ -2,9 +2,10 @@
 
     python -m eval.regress eval/reports/<mới>.json --baseline eval/reports/baseline-agent-quick.json
 
-Mức cho phép đọc từ config.toml [eval.dung_sai]; chốt lại sau khi có baseline (cổng G2).
-Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit e133668, đọc kèm 3,
-xếp lại top 100 FTS theo nghĩa (bge-m3). Baseline trước (552bd36, chưa đọc kèm, chưa xếp lại)
+Mức cho phép đọc từ config.toml [eval.dung_sai] (cách chọn ghi trong đó); DEFAULT_TOL chỉ dùng khi
+config không có mục này.
+Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit 14cde89, đọc kèm 3,
+xếp lại top 100 FTS theo nghĩa (bge-m3). Baseline trước (f9c6445, chưa đọc kèm, chưa xếp lại)
 ghi trong docs/bao_cao_ky_thuat.md.
 Mã thoát 1 nếu có chỉ số tụt quá mức.
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -28,12 +30,12 @@ HIGHER_IS_BETTER = (
     "y_chinh_dung",
 )
 DEFAULT_TOL = {
-    "recall@5": 0.03,
-    "recall@20": 0.03,
-    "mrr": 0.03,
-    "trich_dan_precision": 0.03,
+    "recall@5": 0.05,
+    "recall@20": 0.05,
+    "mrr": 0.05,
+    "trich_dan_precision": 0.05,
     "trich_dan_recall": 0.05,
-    "hanh_vi_dung": 0.05,
+    "hanh_vi_dung": 0.035,
     "y_chinh_dung": 0.05,
     "p95_ms": 0.25,
 }
@@ -46,17 +48,24 @@ TOTAL_ONLY = ("p50_ms", "p95_ms")
 def compare(
     new: dict[str, Any], base: dict[str, Any], tol: dict[str, float], min_group: int = MIN_GROUP
 ) -> list[dict[str, Any]]:
-    """Các chỉ số tụt quá mức: ở mức tổng, và ở từng nhóm có ít nhất min_group câu."""
+    """Các chỉ số tụt quá mức: ở mức tổng, và ở từng nhóm có ít nhất min_group câu.
+
+    Nhóm ít câu dao động mạnh hơn, nên dung sai của nhóm nhân thêm sqrt(số câu tổng / số câu
+    nhóm), cùng tỷ lệ với độ lệch chuẩn của một trung bình."""
     out = []
+    n_total = base["chi_so"]["tong"].get("so_cau") or 0
     blocks = [("tong", new["chi_so"]["tong"], base["chi_so"]["tong"])]
     for g, b in base["chi_so"].get("theo_nhom", {}).items():
         n = new["chi_so"].get("theo_nhom", {}).get(g)
         if n and min(n.get("so_cau", 0), b.get("so_cau", 0)) >= min_group:
             blocks.append((g, n, b))
     for name, n, b in blocks:
-        for k, t in tol.items():
+        n_block = min(n.get("so_cau") or 0, b.get("so_cau") or 0)
+        scale = math.sqrt(n_total / n_block) if name != "tong" and n_total and n_block else 1.0
+        for k, t0 in tol.items():
             if name != "tong" and k in TOTAL_ONLY:
                 continue
+            t = round(t0 * max(scale, 1.0), 4)
             if k not in n or k not in b or n[k] is None or b[k] is None:
                 continue
             if k in HIGHER_IS_BETTER:

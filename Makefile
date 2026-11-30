@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report serve tunnel
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel
 
 UV ?= uv
 
@@ -75,6 +75,10 @@ eval:
 
 report:
 	$(UV) run python -m eval.report_page
+
+# 10 câu demo qua API đang chạy (make serve ở terminal khác): kiểm tra hành vi, đo p50/p95.
+demo:
+	$(UV) run python -m eval.demo
 
 # API và giao diện ở http://localhost:8000
 serve:

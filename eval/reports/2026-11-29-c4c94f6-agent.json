@@ -1,9 +1,9 @@
 {
   "che_do": "agent",
   "ngay": "2026-11-29T09:40:57+00:00",
-  "commit": "595cab5",
+  "commit": "c4c94f6",
   "legal_db": {
-    "build_commit": "6da0b542b7db96b43dc825eddf5e088b9c328dae",
+    "build_commit": "0f8e370d99fafb4e357536d7a5eb9bd31103cb5c",
     "schema_version": "2"
   },
   "chua_chay": {

@@ -1,9 +1,9 @@
 {
   "che_do": "fts",
   "ngay": "2026-11-28T12:03:05+00:00",
-  "commit": "6da0b54",
+  "commit": "0f8e370",
   "legal_db": {
-    "build_commit": "efa12505bb53c9b44974456952c88805c3eb42d0",
+    "build_commit": "e774ba80f15e777cbcf65a0234d110d3dfffb8f8",
     "schema_version": "2"
   },
   "ghi_chu": "Chỉ truy xuất FTS trên câu có dieu_ids; không gọi LLM.",

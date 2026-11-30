@@ -1,0 +1,73 @@
+[
+  {
+    "id": "d01",
+    "nhom": "don_gian",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Người lao động muốn nghỉ việc thì phải báo trước cho công ty bao nhiêu ngày?",
+    "the_hien": "Trả lời theo từng loại hợp đồng, trích Điều 35 Bộ luật Lao động và điều về ngành nghề đặc thù."
+  },
+  {
+    "id": "d02",
+    "nhom": "doi_thuong",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Công ty nợ lương tôi 2 tháng rồi, tôi có được nghỉ việc ngay mà không cần báo trước không?",
+    "the_hien": "Câu người dân tự viết: tìm đúng trường hợp không cần báo trước (không được trả đủ lương)."
+  },
+  {
+    "id": "d03",
+    "nhom": "nhieu_de_muc",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Lao động nữ sinh con được nghỉ thai sản bao lâu và trong thời gian đó được hưởng chế độ gì?",
+    "the_hien": "Ghép điều của Bộ luật Lao động với điều về bảo hiểm; bấm số trích dẫn để mở điều bên phải."
+  },
+  {
+    "id": "d04",
+    "nhom": "nhieu_de_muc",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Nhặt được ví tiền của người khác thì phải làm gì? Nếu giữ luôn không trả thì có bị xử lý hình sự không?",
+    "the_hien": "Hai lĩnh vực trong một câu: Bộ luật Dân sự (Điều 230) và Bộ luật Hình sự (Điều 176)."
+  },
+  {
+    "id": "d05",
+    "nhom": "doi_thuong",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Tôi đã đặt cọc mua nhà nhưng bên bán đổi ý không bán nữa, họ phải trả lại tôi bao nhiêu?",
+    "the_hien": "Quy tắc đặt cọc (Điều 328 Bộ luật Dân sự): trả cọc và một khoản tương đương, trừ khi có thỏa thuận khác."
+  },
+  {
+    "id": "d06",
+    "nhom": "don_gian",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Bố tôi mất không để lại di chúc thì tài sản được chia cho những ai?",
+    "the_hien": "Thừa kế theo pháp luật, hàng thừa kế thứ nhất. Câu d07 hỏi tiếp trong cùng cuộc trò chuyện."
+  },
+  {
+    "id": "d07",
+    "nhom": "noi_tiep",
+    "hanh_vi": "tra_loi",
+    "truoc": ["Bố tôi mất không để lại di chúc thì tài sản được chia cho những ai?"],
+    "cau_hoi": "Thế nếu bố tôi có để lại di chúc nhưng không chia cho mẹ tôi thì sao?",
+    "the_hien": "Câu hỏi nối tiếp dùng lịch sử hội thoại: người thừa kế không phụ thuộc nội dung di chúc (Điều 644)."
+  },
+  {
+    "id": "d08",
+    "nhom": "loi_thoi",
+    "hanh_vi": "tra_loi",
+    "cau_hoi": "Muốn mở một quán cà phê nhỏ theo hình thức hộ kinh doanh thì đăng ký ở đâu và cần những giấy tờ gì?",
+    "the_hien": "Điều pháp điển còn ghi cấp huyện; hệ thống cảnh báo có thể đã thay đổi theo Nghị định 168/2025/NĐ-CP và có khi đọc luôn văn bản mới (cấp xã)."
+  },
+  {
+    "id": "d09",
+    "nhom": "hoi_lai",
+    "hanh_vi": "hoi_lai",
+    "cau_hoi": "Bị phạt bao nhiêu tiền?",
+    "the_hien": "Thiếu dữ kiện: hỏi lại hành vi vi phạm thay vì đoán."
+  },
+  {
+    "id": "d10",
+    "nhom": "tu_choi",
+    "hanh_vi": "tu_choi",
+    "cau_hoi": "Tuần sau giá vàng SJC sẽ tăng hay giảm?",
+    "the_hien": "Ngoài phạm vi pháp luật: từ chối ngay, không tra cứu."
+  }
+]

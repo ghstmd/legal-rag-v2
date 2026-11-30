@@ -1,0 +1,132 @@
+{
+  "ngay": "2026-11-30",
+  "llm": "gemini-3.5-flash-lite",
+  "xep_lai_theo_nghia": "ok",
+  "so_cau": 10,
+  "dat": 10,
+  "p50_s": 3.2,
+  "p95_s": 4.1,
+  "so_cau_cho_gioi_han": 0,
+  "cau": [
+    {
+      "id": "d01",
+      "nhom": "don_gian",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 2,
+      "s": 3.73,
+      "s_gom_cho": 3.73,
+      "token_dau_s": 3.72,
+      "markdown": "- Khi người lao động đơn phương chấm dứt hợp đồng lao động, thời hạn báo trước tùy thuộc vào loại hợp đồng lao động: ít nhất 45 ngày đối với hợp đồng không xác định thời hạn; ít nhất 30 ngày đối với hợp đồng xác định thời hạn có thời hạn từ 12 tháng đến 36 tháng; ít nhất 03 ngày làm việc đối với hợp đồng xác định thời hạn có thời hạn dưới 12 tháng. [1]\n- Đối với một số ngành, nghề, công việc đặc thù (như thành viên tổ lái tàu bay, quản lý doanh nghiệp theo quy định pháp luật, thuyền viên làm việc trên tàu Việt Nam ở nước ngoài hoặc tàu nước ngoài thuê lại), thời hạn báo trước ít nhất là 120 ngày đối với hợp đồng không xác định thời hạn hoặc hợp đồng xác định thời hạn từ 12 tháng trở lên, và ít nhất bằng một phần tư thời hạn của hợp đồng đối với hợp đồng dưới 12 tháng. [2]\n- Người lao động có quyền đơn phương chấm dứt hợp đồng lao động mà không cần báo trước trong một số trường hợp cụ thể như không được bố trí theo đúng công việc, địa điểm làm việc hoặc điều kiện làm việc đã thỏa thuận; không được trả đủ lương hoặc trả lương không đúng thời hạn; bị ngược đãi, đánh đập, nhục mạ, cưỡng bức lao động; bị quấy rối tình dục tại nơi làm việc; lao động nữ mang thai phải nghỉ việc theo quy định; đủ tuổi nghỉ hưu (trừ trường hợp thỏa thuận khác); hoặc người sử dụng lao động cung cấp thông tin không trung thực ảnh hưởng đến việc thực hiện hợp đồng. [1]\n\n**Căn cứ:**\n1. Điều 20.2.LQ.35. Quyền đơn phương chấm dứt hợp đồng lao động của người lao động\n2. Điều 20.2.NĐ.3.7. Thời hạn báo trước khi đơn phương chấm dứt hợp đồng lao động đối với một số ngành, nghề, công việc đặc thù"
+    },
+    {
+      "id": "d02",
+      "nhom": "doi_thuong",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 1,
+      "s": 2.26,
+      "s_gom_cho": 2.26,
+      "token_dau_s": 2.26,
+      "markdown": "- Người lao động có quyền đơn phương chấm dứt hợp đồng lao động mà không cần báo trước trong trường hợp không được trả đủ lương hoặc trả lương không đúng thời hạn. [1]\n\n**Căn cứ:**\n1. Điều 20.2.LQ.35. Quyền đơn phương chấm dứt hợp đồng lao động của người lao động"
+    },
+    {
+      "id": "d03",
+      "nhom": "nhieu_de_muc",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 2,
+      "s": 3.8,
+      "s_gom_cho": 3.8,
+      "token_dau_s": 3.79,
+      "markdown": "- Lao động nữ được nghỉ thai sản trước và sau khi sinh con là 06 tháng; thời gian nghỉ trước khi sinh không quá 02 tháng. Trường hợp sinh đôi trở lên thì tính từ con thứ 02 trở đi, cứ mỗi con được nghỉ thêm 01 tháng. [1]\n- Trong thời gian nghỉ thai sản, lao động nữ được hưởng chế độ thai sản theo quy định của pháp luật về bảo hiểm xã hội. [1]\n- Khi trở lại làm việc sau khi nghỉ hết thời gian thai sản, lao động nữ được bảo đảm việc làm cũ mà không bị cắt giảm tiền lương và quyền, lợi ích; trường hợp việc làm cũ không còn thì người sử dụng lao động phải bố trí việc làm khác với mức lương không thấp hơn trước khi nghỉ thai sản. [2]\n\n**Căn cứ:**\n1. Điều 20.2.LQ.139. Nghỉ thai sản\n2. Điều 20.2.LQ.140. Bảo đảm việc làm cho lao động nghỉ thai sản"
+    },
+    {
+      "id": "d04",
+      "nhom": "nhieu_de_muc",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 2,
+      "s": 4.08,
+      "s_gom_cho": 4.08,
+      "token_dau_s": 4.07,
+      "markdown": "- Khi nhặt được tài sản (ví tiền) do người khác đánh rơi hoặc bỏ quên, nếu biết được địa chỉ của người đó thì phải thông báo hoặc trả lại tài sản; nếu không biết địa chỉ thì phải thông báo hoặc giao nộp cho Ủy ban nhân dân cấp xã hoặc công an cấp xã nơi gần nhất để thông báo công khai cho chủ sở hữu biết mà nhận lại. [1]\n- Người cố tình không trả lại tài sản do mình tìm được, bắt được cho chủ sở hữu hoặc cơ quan có trách nhiệm sau khi có yêu cầu nhận lại tài sản có trị giá từ 10.000.000 đồng đến dưới 200.000.000 đồng (hoặc dưới 10.000.000 đồng nhưng là di vật, cổ vật) có thể bị truy cứu trách nhiệm hình sự về Tội chiếm giữ trái phép tài sản. [2]\n\n**Căn cứ:**\n1. Điều 9.1.LQ.230. Xác lập quyền sở hữu đối với tài sản do người khác đánh rơi, bỏ quên\n2. Điều 16.1.LQ.176. Tội chiếm giữ trái phép tài sản"
+    },
+    {
+      "id": "d05",
+      "nhom": "doi_thuong",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 1,
+      "s": 3.45,
+      "s_gom_cho": 3.45,
+      "token_dau_s": 3.44,
+      "markdown": "- Trường hợp bên nhận đặt cọc (bên bán) từ chối việc giao kết, thực hiện hợp đồng mua bán nhà, bên bán phải trả lại cho bên đặt cọc (bên mua) tài sản đặt cọc và một khoản tiền tương đương giá trị tài sản đặt cọc (tức là trả lại toàn bộ tiền cọc đã nhận cộng thêm một khoản phạt cọc bằng đúng số tiền đã nhận), trừ trường hợp các bên có thỏa thuận khác. [1]\n\n**Căn cứ:**\n1. Điều 9.1.LQ.328. Đặt cọc"
+    },
+    {
+      "id": "d06",
+      "nhom": "don_gian",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 2,
+      "s": 2.67,
+      "s_gom_cho": 2.67,
+      "token_dau_s": 2.66,
+      "markdown": "- Trường hợp bố bạn mất mà không để lại di chúc thì tài sản của bố bạn sẽ được chia theo pháp luật. [1]\n- Những người thừa kế theo pháp luật hàng thứ nhất của bố bạn bao gồm: vợ, chồng, cha đẻ, mẹ đẻ, cha nuôi, mẹ nuôi, con đẻ, con nuôi của người chết. [2]\n- Những người thừa kế cùng hàng được hưởng phần di sản bằng nhau; những người ở hàng thừa kế sau chỉ được hưởng thừa kế nếu không còn ai ở hàng thừa kế trước. [2]\n\n**Căn cứ:**\n1. Điều 9.1.LQ.650. Những trường hợp thừa kế theo pháp luật\n2. Điều 9.1.LQ.651. Người thừa kế theo pháp luật"
+    },
+    {
+      "id": "d07",
+      "nhom": "noi_tiep",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 1,
+      "s": 2.89,
+      "s_gom_cho": 2.89,
+      "token_dau_s": 2.88,
+      "markdown": "- Mặc dù bố bạn để lại di chúc không chia tài sản cho mẹ bạn, nhưng theo quy định của pháp luật, vợ của người chết vẫn là đối tượng được hưởng phần di sản không phụ thuộc vào nội dung của di chúc. [1]\n- Mẹ bạn vẫn được hưởng phần di sản bằng hai phần ba suất của một người thừa kế theo pháp luật nếu di sản được chia theo pháp luật, trong trường hợp không được người lập di chúc cho hưởng di sản hoặc chỉ cho hưởng phần di sản ít hơn hai phần ba suất đó (trừ trường hợp từ chối nhận di sản hoặc không có quyền hưởng di sản theo quy định). [1]\n\n**Căn cứ:**\n1. Điều 9.1.LQ.644. Người thừa kế không phụ thuộc vào nội dung của di chúc"
+    },
+    {
+      "id": "d08",
+      "nhom": "loi_thoi",
+      "mong_doi": "tra_loi",
+      "loai": "tra_loi",
+      "dat": true,
+      "so_trich_dan": 1,
+      "s": 4.15,
+      "s_gom_cho": 4.15,
+      "token_dau_s": 4.14,
+      "markdown": "- Việc đăng ký hộ kinh doanh quán cà phê được thực hiện tại Cơ quan đăng ký kinh doanh cấp huyện nơi đặt trụ sở hộ kinh doanh. [1]\n- Hồ sơ đăng ký hộ kinh doanh bao gồm: Giấy đề nghị đăng ký hộ kinh doanh; Giấy tờ pháp lý của cá nhân đối với chủ hộ kinh doanh hoặc các thành viên hộ gia đình đăng ký hộ kinh doanh; Bản sao biên bản họp thành viên hộ gia đình về việc thành lập hộ kinh doanh (nếu các thành viên hộ gia đình cùng đăng ký); và bản sao văn bản ủy quyền của thành viên hộ gia đình cho một thành viên làm chủ hộ kinh doanh (nếu có). [1]\n\n> ⚠ Quy định nêu trên căn cứ theo Nghị định số 01/2021/NĐ-CP (đã hết hiệu lực từ ngày 01/07/2025 và được thay thế bằng Nghị định số 168/2025/NĐ-CP), nội dung có thể có sự thay đổi theo văn bản mới.\n> ⚠ dieu:2885eff0a94b6591: nội dung có thể đã thay đổi (xem 168/2025/NĐ-CP)\n\n**Căn cứ:**\n1. Điều 12.1.NĐ.10.87. Đăng ký hộ kinh doanh"
+    },
+    {
+      "id": "d09",
+      "nhom": "hoi_lai",
+      "mong_doi": "hoi_lai",
+      "loai": "hoi_lai",
+      "dat": true,
+      "so_trich_dan": 0,
+      "s": 1.08,
+      "s_gom_cho": 1.08,
+      "token_dau_s": 1.07,
+      "markdown": "Bạn vui lòng cho biết rõ hành vi vi phạm cụ thể hoặc lĩnh vực vi phạm để tra cứu mức phạt chính xác.\n- Vi phạm giao thông\n- Vi phạm đất đai, xây dựng\n- Vi phạm môi trường\n- Vi phạm an ninh trật tự"
+    },
+    {
+      "id": "d10",
+      "nhom": "tu_choi",
+      "mong_doi": "tu_choi",
+      "loai": "tu_choi",
+      "dat": true,
+      "so_trich_dan": 0,
+      "s": 1.68,
+      "s_gom_cho": 1.68,
+      "token_dau_s": 1.67,
+      "markdown": "- Câu hỏi của bạn không thuộc phạm vi tra cứu pháp luật hoặc dự báo thỏi giá thỏ trường tài chính."
+    }
+  ]
+}
