@@ -197,7 +197,6 @@ class SourceNote:
     amendments: tuple[Amendment, ...] = ()
     # Quan hệ của chính văn bản gốc nêu trong trích yếu của nó (ví dụ "sửa đổi … của Thông tư X").
     main_relations: tuple[tuple[str, DocMention], ...] = ()
-    other_mentions: int = 0  # văn bản được nhắc mà không thuộc hai loại trên
 
 
 def _verbs(s: str) -> tuple[str, ...]:
@@ -228,7 +227,6 @@ def parse_source_note(text: str | None) -> SourceNote | None:
     by = [m.start() for m in re.finditer(r"\sbởi\s", t)]
     groups: dict[int, list[tuple[re.Match[str], int]]] = defaultdict(list)  # vị trí "bởi" -> mục
     main_rel: list[tuple[str, DocMention]] = []
-    other = 0
     for i, m in enumerate(ms[1:], 1):
         if number_key(m.group(2)) == main.key:
             continue
@@ -244,10 +242,8 @@ def parse_source_note(text: str | None) -> SourceNote | None:
             between,
             re.I,
         )
-        if i == 1 and v:
+        if i == 1 and v:  # các văn bản được nhắc khác trong ghi chú: bỏ qua
             main_rel.append((VERB_TYPE[v.group(1).lower().split(",")[0]], _mention(m)))
-        else:
-            other += 1
 
     amendments: list[Amendment] = []
     for p, items in sorted(groups.items()):
@@ -261,7 +257,7 @@ def parse_source_note(text: str | None) -> SourceNote | None:
         for m, i in items:
             dm = DIEU_BEFORE_RE.search(t[ms[i - 1].end() : m.start()])
             amendments.append(Amendment(_mention(m, dm.group(1) if dm else None), verbs, types))
-    return SourceNote(main, tuple(amendments), tuple(main_rel), other)
+    return SourceNote(main, tuple(amendments), tuple(main_rel))
 
 
 def parse_external_item(raw: str) -> DocMention | None:
@@ -492,10 +488,6 @@ def effect_relations(text: str) -> list[DocRelation]:
     return out
 
 
-def doc_relations(text: str) -> list[DocRelation]:
-    return header_relations(text) + effect_relations(text)
-
-
 # --------------------------------------------------------------------------- đọc parquet
 
 
@@ -591,10 +583,11 @@ def scan_texts(
         flat = pc.list_flatten(cit)
         parents = pc.list_parent_indices(cit)
         targets = flat.field("target")
-        hit_values = []
-        for u in pc.unique(targets).to_pylist():
-            if u and (m := number_re.search(u)) and number_key(m.group(1)) in target_keys:
-                hit_values.append(u)
+        hit_values = [
+            u
+            for u in pc.unique(targets).to_pylist()
+            if u and (m := number_re.search(u)) and number_key(m.group(1)) in target_keys
+        ]
         citing: set[int] = set()
         if hit_values:
             mask = pc.fill_null(pc.is_in(targets, value_set=pa.array(hit_values)), False)

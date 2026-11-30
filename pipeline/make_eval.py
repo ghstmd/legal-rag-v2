@@ -160,7 +160,6 @@ def _norm(s: str) -> str:
 class Ref:
     label: str  # "Điều 36 Bộ luật Lao động 2019"
     dieu_ids: tuple[str, ...]
-    doc_found: bool
 
 
 def extract_refs(answer: str, idx: LegalIndex) -> tuple[list[Ref], int]:
@@ -181,7 +180,7 @@ def extract_refs(answer: str, idx: LegalIndex) -> tuple[list[Ref], int]:
         ids: set[str] = set()
         for d in docs:
             ids |= idx.by_article.get((d, dieu), set())
-        refs.append(Ref(label, tuple(sorted(ids)), bool(docs)))
+        refs.append(Ref(label, tuple(sorted(ids))))
     return refs, skipped
 
 
@@ -350,7 +349,7 @@ def to_record(i: int, c: Candidate, idx: LegalIndex) -> dict[str, Any]:
     }
 
 
-def _excerpt(answer: str, labels: list[str], width: int = 350) -> str:
+def _excerpt(answer: str, width: int = 350) -> str:
     """Đoạn câu trả lời quanh các trích dẫn, để người duyệt đối chiếu."""
     parts = []
     for m in REF_RE.finditer(answer):
@@ -386,7 +385,7 @@ def review_markdown(records: list[dict[str, Any]], chosen: list[Candidate], idx:
                 f"- `{d}` {info.get('path', '?')}",
                 f"  {content[:400]}{'…' if len(content) > 400 else ''}",
             ]
-        lines += ["", "**Trích câu trả lời hdpl:**", "", _excerpt(c.answer, c.labels), ""]
+        lines += ["", "**Trích câu trả lời hdpl:**", "", _excerpt(c.answer), ""]
         if c.url:
             lines += [f"Nguồn: {c.url}", ""]
     return "\n".join(lines)

@@ -146,7 +146,7 @@ def test_query_embedder_backs_off_after_error(monkeypatch):
     assert e.last_ok is None
     with pytest.raises(LLMError):
         e(["a"])
-    assert not e.available and e.last_ok is False
+    assert e.last_ok is False
     with pytest.raises(Unavailable, match="tạm bỏ qua"):
         e(["a"])
     assert len(calls) == 1 and e.so_loi == 2  # trong 60 s không gọi lại Ollama

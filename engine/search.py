@@ -193,7 +193,7 @@ def build_query(question: str, khong_dau: bool | None = None) -> Query | None:
     """Biểu thức FTS5 cho câu hỏi. None nếu không còn từ nào có nghĩa."""
     if khong_dau is None:
         khong_dau = not has_diacritics(question)
-    norm = (lambda s: bo_dau(s)) if khong_dau else (lambda s: s.lower())
+    norm = bo_dau if khong_dau else str.lower
     text = " " + " ".join(_tokens(norm(question))) + " "
     extra: list[str] = []
     for k, terms in load_synonyms():

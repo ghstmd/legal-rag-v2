@@ -292,7 +292,7 @@ class LogStore:
             q += " AND provider = ?"
             params.append(provider)
         with self._lock:
-            return {m: c for m, c in self._con.execute(q, params)}
+            return dict(self._con.execute(q, params))
 
     # ----------------------------------------------------------------- cache
 
