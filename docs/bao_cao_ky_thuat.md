@@ -51,7 +51,7 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 
 ## Eval
 
-300 câu, 6 nhóm (xem README). 100 câu đầu đã duyệt tay. Baseline chỉ FTS (240 câu có điều vàng):
+300 câu, 6 nhóm (xem README). Cả 300 câu do Claude duyệt, giữ 214 (xem `eval/datasets/DUYET.md`). Baseline chỉ FTS (240 câu có điều vàng):
 
 | Nhóm | Recall@5 | Recall@20 | MRR |
 |---|---|---|---|
@@ -220,7 +220,7 @@ và `xep_lai` (model, top, số lần embedding lỗi).
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
   câu hỏi về các luật đó không có điều vàng và bị loại khỏi bộ eval tự động.
 - Trích yếu văn bản giữ nguyên chữ hoa như bản gốc; đôi khi lẫn tên cơ quan ban hành.
-- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều; các bộ ngoài `hdpl_v0` chưa duyệt tay.
+- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều; bộ eval do Claude duyệt, chưa có người kiểm lại.
 - Mức đồng ý của model chấm với chấm tay cần 50 câu chấm tay (`python -m eval.judge mau`).
 - Gói miễn phí chỉ 500 lượt/ngày cho model chính, nên eval 300 câu (khoảng 1.300 lượt) chạy trong
   nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả

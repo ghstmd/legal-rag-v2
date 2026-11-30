@@ -30,3 +30,6 @@ eval/cache/
 .vscode/
 .idea/
 .DS_Store
+
+# File tạm xuất nội dung điều để duyệt eval
+dieu_eval.jsonl

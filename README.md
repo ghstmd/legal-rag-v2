@@ -104,7 +104,9 @@ Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
 | `hoi_lai` | 30 | Tự viết, thiếu dữ kiện quan trọng |
 | `tu_choi` | 30 | Tự viết: văn bản địa phương, vụ việc cụ thể, ngoài pháp luật |
 
-100 câu `hdpl_v0` đã duyệt tay; các bộ còn lại có `"duyet": null`. Báo cáo mới nhất:
+Cả 300 câu do Claude duyệt (ngày 30/11/2026), giữ 214, bỏ 86; lý do từng câu nằm trong trường
+`ghi_chu_duyet`, cách duyệt ở [`eval/datasets/DUYET.md`](eval/datasets/DUYET.md). Chưa có người
+kiểm lại. Các số liệu dưới đây đo trên cả 300 câu, trước khi lọc. Báo cáo mới nhất:
 [`eval/reports/BAO_CAO.md`](eval/reports/BAO_CAO.md). Baseline chỉ FTS trên 240 câu có điều
 vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make eval-quick`):
 
