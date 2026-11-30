@@ -105,7 +105,10 @@ Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
 | `hoi_lai` | 30 | Tự viết, thiếu dữ kiện quan trọng |
 | `tu_choi` | 30 | Tự viết: văn bản địa phương, vụ việc cụ thể, ngoài pháp luật |
 
-100 câu `hdpl_v0` đã duyệt tay; các bộ còn lại có `"duyet": null`. Báo cáo mới nhất:
+Cả 300 câu đã duyệt bằng mô hình ngôn ngữ (chưa có người kiểm lại): giữ 214, bỏ 86; lý do từng
+câu trong trường `ghi_chu_duyet`, cách duyệt ở [`eval/datasets/DUYET.md`](eval/datasets/DUYET.md).
+Các số liệu dưới đây đo trên cả 300 câu, trước khi lọc; `--chi-da-duyet` chỉ chạy câu đã giữ.
+Báo cáo mới nhất:
 [`eval/reports/BAO_CAO.md`](eval/reports/BAO_CAO.md). Baseline chỉ FTS trên 240 câu có điều
 vàng: Recall@5 0,399, Recall@20 0,554, MRR 0,530. Agent trên 60 câu (`make eval-quick`):
 
@@ -124,6 +127,7 @@ Truy xuất theo nghĩa (cổng G2): xếp lại top 100 FTS bằng vector `bge-
 nâng Recall@20 trên 240 câu có điều vàng từ 0,555 lên 0,617 (bộ dev 300 câu: 0,515 → 0,562),
 thêm khoảng 90 ms mỗi lần tìm. Không dùng vector DB hay `sqlite-vec`: ghép tìm vector trên cả kho
 chỉ tăng Recall@100. Phân tích trong báo cáo kỹ thuật (`python -m eval.phan_tich_truot`).
+Chỉ tính 161 câu đã giữ sau duyệt và có điều vàng: FTS Recall@20 0,653, xếp lại theo nghĩa 0,712.
 Trên agent (dòng đầu bảng, cùng với `tim_kiem` tự đọc 3 kết quả đầu): Recall@20 0,596 → 0,637,
 ý chính 0,583 → 0,643, p95 12,9 s → 9,3 s, ít lượt gọi LLM hơn; precision và recall trích dẫn
 giảm khoảng 0,02, hỏng thêm 1 câu hành vi.

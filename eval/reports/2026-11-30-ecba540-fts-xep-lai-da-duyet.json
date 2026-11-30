@@ -1,0 +1,66 @@
+{
+  "che_do": "fts-xep-lai-da-duyet",
+  "ngay": "2026-11-30T13:11:28+00:00",
+  "commit": "ecba540",
+  "legal_db": {
+    "build_commit": "376992db40f83a6726044831d49859b3a706d613",
+    "schema_version": "2"
+  },
+  "ghi_chu": "Chỉ truy xuất FTS trên câu có dieu_ids; không gọi LLM.",
+  "xep_lai": {
+    "model": "bge-m3",
+    "top": 100
+  },
+  "bo_eval": {
+    "hdpl_v0": 69,
+    "hdpl_v1": 76,
+    "loi_thoi_v1": 16,
+    "tu_viet_v1": 53
+  },
+  "so_cau": 214,
+  "so_cau_da_duyet": 214,
+  "chi_so": {
+    "tong": {
+      "so_cau": 161,
+      "recall@5": 0.5575,
+      "recall@20": 0.7117,
+      "mrr": 0.7435,
+      "p50_ms": 307,
+      "p95_ms": 513
+    },
+    "theo_nhom": {
+      "doi_thuong": {
+        "so_cau": 33,
+        "recall@5": 0.553,
+        "recall@20": 0.7475,
+        "mrr": 0.7187,
+        "p50_ms": 291,
+        "p95_ms": 454.0
+      },
+      "don_gian": {
+        "so_cau": 81,
+        "recall@5": 0.5638,
+        "recall@20": 0.7088,
+        "mrr": 0.7377,
+        "p50_ms": 323,
+        "p95_ms": 532
+      },
+      "loi_thoi": {
+        "so_cau": 16,
+        "recall@5": 0.9375,
+        "recall@20": 1.0,
+        "mrr": 0.9444,
+        "p50_ms": 293.0,
+        "p95_ms": 423.0
+      },
+      "nhieu_de_muc": {
+        "so_cau": 31,
+        "recall@5": 0.3495,
+        "recall@20": 0.5323,
+        "mrr": 0.6811,
+        "p50_ms": 321,
+        "p95_ms": 506.0
+      }
+    }
+  }
+}

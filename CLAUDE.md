@@ -68,9 +68,10 @@ make tunnel       # Cloudflare quick tunnel, tùy chọn
 
 ## Tiến độ
 
-- [x] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval (đã duyệt)
+- [x] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval
 - [x] Tuần 2: graph engine, FTS5, tóm tắt nút (cổng G1: baseline FTS R@5 0,399, R@20 0,554)
-- [x] Tuần 3: agent và 11 tool, bộ eval 300 câu (200 câu ngoài `hdpl_v0` chưa duyệt tay)
+- [x] Tuần 3: agent và 11 tool, bộ eval 300 câu (duyệt bằng model: giữ 214, bỏ 86; chưa có
+      người kiểm lại; `eval/datasets/DUYET.md`)
 - [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2). Đã có công cụ (run_eval, judge, regress),
       eval-quick với Ollama và Gemini 3.5 Flash-Lite; baseline prompt v2 (R@20 0,596, precision
       trích dẫn 0,647, hành vi đúng 0,950);

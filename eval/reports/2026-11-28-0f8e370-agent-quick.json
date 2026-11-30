@@ -1,9 +1,9 @@
 {
   "che_do": "agent-quick",
   "ngay": "2026-11-28T14:17:29+00:00",
-  "commit": "6da0b54",
+  "commit": "0f8e370",
   "legal_db": {
-    "build_commit": "6da0b542b7db96b43dc825eddf5e088b9c328dae",
+    "build_commit": "0f8e370d99fafb4e357536d7a5eb9bd31103cb5c",
     "schema_version": "2"
   },
   "model": "qwen2.5:7b-instruct",

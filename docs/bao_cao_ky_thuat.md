@@ -51,7 +51,9 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 
 ## Eval
 
-300 câu, 6 nhóm (xem README). 100 câu đầu đã duyệt tay. Baseline chỉ FTS (240 câu có điều vàng):
+300 câu, 6 nhóm (xem README). Cả 300 câu đã duyệt bằng mô hình ngôn ngữ, giữ 214 (xem
+`eval/datasets/DUYET.md`); số liệu dưới đây đo trên cả 300 câu. Baseline chỉ FTS (240 câu có
+điều vàng):
 
 | Nhóm | Recall@5 | Recall@20 | MRR |
 |---|---|---|---|
@@ -103,7 +105,7 @@ và eval tính `p95_ms` không gồm thời gian chờ: 12,9 s; tính cả thờ
 
 ### Eval đầy đủ (256/300 câu)
 
-`eval/reports/2026-11-29-595cab5-agent.json`, Gemini 3.5 Flash-Lite, prompt `he_thong_v2`. Chốt
+`eval/reports/2026-11-29-c4c94f6-agent.json`, Gemini 3.5 Flash-Lite, prompt `he_thong_v2`. Chốt
 trước khi chạy đủ (`run_eval --chot`): thiếu 20 câu `hoi_lai` và 24 câu `tu_choi` vì hết hạn mức
 ngày. Cả 240 câu có điều vàng đều đã chạy, nên so được với FTS:
 
@@ -187,7 +189,8 @@ Cách làm (`engine/vectors.py`, `pipeline/embed_nodes.py`):
   Thêm khoảng 90 ms mỗi lần tìm khi model đã nạp (`keep_alive` 30 phút; nạp lại mất khoảng 1,5 s).
   Ollama không chạy, sai model hoặc `legal.db` không có vector thì dùng thứ tự FTS như cũ.
 - Đo lại bằng code dự án (`python -m eval.run_eval --che-do fts --xep-lai`): bộ eval R@5 0,460,
-  R@20 0,617, MRR 0,610; bộ dev R@20 0,562.
+  R@20 0,617, MRR 0,610; bộ dev R@20 0,562. Chỉ 161 câu đã giữ sau duyệt (`--chi-da-duyet`): FTS
+  R@20 0,653, MRR 0,647; xếp lại R@20 0,712, MRR 0,744.
 
 Không phải câu nào cũng tốt hơn: với "công ty nợ lương, người lao động đơn phương chấm dứt hợp
 đồng", FTS xếp Điều 35 Bộ luật Lao động (quyền của người lao động) hạng 3, còn xếp lại đẩy lên các
@@ -197,7 +200,7 @@ Cùng đợt: `tim_kiem` tự đọc 3 kết quả đầu chưa đọc (`doc_kem
 vẫn là nguồn trích dẫn hợp lệ; prompt nhận id, tên, tối đa 1.500 ký tự và cờ lỗi thời, bằng chứng
 giữ bản đủ. 47/135 điều vàng "đã thấy mà không đọc" nằm trong 3 kết quả đầu của một lần tìm.
 
-Eval-quick với cả hai thay đổi (commit e133668, cột cuối bảng agent ở trên; nay là baseline):
+Eval-quick với cả hai thay đổi (commit 14cde89, cột cuối bảng agent ở trên; nay là baseline):
 
 | Chỉ số | Prompt v2 | + đọc kèm, xếp lại |
 |---|---|---|
@@ -255,7 +258,8 @@ vi, p50 3,2 s, p95 4,1 s, không câu nào chờ giới hạn lượt. Hai lần
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
   câu hỏi về các luật đó không có điều vàng và bị loại khỏi bộ eval tự động.
 - Trích yếu văn bản giữ nguyên chữ hoa như bản gốc; đôi khi lẫn tên cơ quan ban hành.
-- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều; các bộ ngoài `hdpl_v0` chưa duyệt tay.
+- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều. Bộ eval duyệt bằng mô hình ngôn ngữ, chưa có
+  người kiểm lại.
 - Bộ 50 câu đối chiếu cho model chấm là chấm bằng model, chưa có người kiểm lại; điểm ý chính
   của Qwen cao hơn bộ đối chiếu khoảng 0,1.
 - Gói miễn phí chỉ 500 lượt/ngày cho model chính, nên eval 300 câu (khoảng 1.300 lượt) chạy trong

@@ -4,8 +4,8 @@
 
 Mức cho phép đọc từ config.toml [eval.dung_sai] (cách chọn ghi trong đó); DEFAULT_TOL chỉ dùng khi
 config không có mục này.
-Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit e133668, đọc kèm 3,
-xếp lại top 100 FTS theo nghĩa (bge-m3). Baseline trước (552bd36, chưa đọc kèm, chưa xếp lại)
+Baseline hiện tại: prompt he_thong_v2, gemini-3.5-flash-lite, commit 14cde89, đọc kèm 3,
+xếp lại top 100 FTS theo nghĩa (bge-m3). Baseline trước (f9c6445, chưa đọc kèm, chưa xếp lại)
 ghi trong docs/bao_cao_ky_thuat.md.
 Mã thoát 1 nếu có chỉ số tụt quá mức.
 """
