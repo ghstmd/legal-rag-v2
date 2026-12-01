@@ -18,6 +18,8 @@ bat = true
 # lúc 15:00 giờ Việt Nam.
 ip_moi_phut = 3
 ip_moi_ngay = 20
+# Số phản hồi (👍/👎, báo trích dẫn sai) mỗi IP mỗi phút.
+phan_hoi_moi_phut = 10
 # Còn ít hơn bấy nhiêu lượt Gemini trong ngày (model chính và dự phòng cộng lại) thì ngừng nhận câu
 # mới, để còn lượt cho các câu đang hỏi dở.
 du_tru = 40

@@ -258,5 +258,9 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
     - Postgres chạy ở cổng 5433 trên máy (`PG_PORT`), vì 5432 có thể đã bị dự án khác dùng.
     - Trong Docker, request tới app từ gateway của bridge (ví dụ `172.19.0.1`): A2 phải thêm dải
       này vào `proxy_tin_cay`.
-  - [ ] B2: tính năng phản hồi và trang quản trị
+  - [x] B2: tính năng phản hồi và trang quản trị
+    - 👍/👎 với lý do và ghi chú, nút "Trích dẫn này không đúng", `/quan-tri` (HTML render ở server,
+      404 khi đi qua Funnel, có tìm và xóa câu hỏi theo yêu cầu), `make phan-hoi-eval`.
+    - Migration `0002`: mỗi phiên một phản hồi cho mỗi câu hỏi và mỗi điều; SQLite nâng cấp bằng
+      `PRAGMA user_version`.
   - [ ] A2: mở ra Internet bằng Tailscale Funnel

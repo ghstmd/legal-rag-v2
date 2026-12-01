@@ -57,6 +57,7 @@ FEEDBACK_FIELDS = (
     "dieu_id",
     "ghi_chu",
     "trang_thai",
+    "cap_nhat_luc",
 )
 
 
@@ -102,7 +103,39 @@ class UserStore(Protocol):
         tao_luc: datetime | None = None,
     ) -> int: ...
 
+    def save_feedback(
+        self,
+        query_id: int,
+        session: str,
+        dung: bool,
+        ly_do: Sequence[str] = (),
+        ghi_chu: str | None = None,
+        dieu_id: str | None = None,
+    ) -> tuple[int, bool]: ...
+
     def set_trang_thai(self, phan_hoi_id: int, trang_thai: str) -> None: ...
+
+    def list_feedback(
+        self,
+        ly_do: str | None = None,
+        trang_thai: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]: ...
+
+    def search_queries(
+        self,
+        tu: datetime | None = None,
+        den: datetime | None = None,
+        chu: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]: ...
+
+    def delete_query(self, query_id: int) -> bool: ...
+
+    def recent_activity(self, since: datetime) -> dict[str, list[Any]]: ...
+
+    def export_candidates(self) -> list[dict[str, Any]]: ...
 
     def get_query(self, query_id: int) -> dict[str, Any] | None: ...
 
@@ -152,6 +185,14 @@ class _SqlUserStore:
     def _load_ts(self, v: Any) -> str:
         dt = datetime.fromisoformat(v) if isinstance(v, str) else v
         return dt.astimezone(UTC).isoformat(timespec="seconds")
+
+    def _ly_do_has(self, col: str) -> str:
+        """Điều kiện SQL: mảng lý do `col` có chứa tham số."""
+        raise NotImplementedError
+
+    def _ilike(self, col: str) -> str:
+        """Điều kiện SQL: `col` khớp mẫu LIKE (tham số), không phân biệt hoa thường."""
+        raise NotImplementedError
 
     # ------------------------------------------------------------- ghi
 
@@ -228,11 +269,7 @@ class _SqlUserStore:
         dieu_id: str | None = None,
         tao_luc: datetime | None = None,
     ) -> int:
-        bad = set(ly_do) - LY_DO
-        if bad:
-            raise ValueError(f"ly_do không hợp lệ: {', '.join(sorted(bad))}")
-        if ghi_chu is not None and len(ghi_chu) > GHI_CHU_MAX:
-            raise ValueError(f"ghi_chu tối đa {GHI_CHU_MAX} ký tự")
+        self._check_feedback(ly_do, ghi_chu)
         ts = tao_luc or _now()
         pid = phien_uuid(session)
         with self._tx() as cur:
@@ -256,6 +293,61 @@ class _SqlUserStore:
                 ),
             )
             return int(cur.fetchone()[0])
+
+    @staticmethod
+    def _check_feedback(ly_do: Sequence[str], ghi_chu: str | None) -> None:
+        bad = set(ly_do) - LY_DO
+        if bad:
+            raise ValueError(f"ly_do không hợp lệ: {', '.join(sorted(bad))}")
+        if ghi_chu is not None and len(ghi_chu) > GHI_CHU_MAX:
+            raise ValueError(f"ghi_chu tối đa {GHI_CHU_MAX} ký tự")
+
+    def save_feedback(
+        self,
+        query_id: int,
+        session: str,
+        dung: bool,
+        ly_do: Sequence[str] = (),
+        ghi_chu: str | None = None,
+        dieu_id: str | None = None,
+    ) -> tuple[int, bool]:
+        """Phản hồi từ giao diện: mỗi phiên một bản cho mỗi câu hỏi (và mỗi điều).
+
+        Chỉ phiên đã hỏi câu đó mới được gửi. Gửi lại thì cập nhật bản cũ và đưa về `moi` để
+        được xem lại, trừ khi đã đưa vào eval. Trả về (id, có phải cập nhật không).
+        KeyError: không có câu hỏi. PermissionError: câu hỏi của phiên khác.
+        """
+        self._check_feedback(ly_do, ghi_chu)
+        pid = phien_uuid(session)
+        ts = _now()
+        with self._tx() as cur:
+            cur.execute("SELECT phien_id FROM cau_hoi WHERE id = %s", (query_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise KeyError(query_id)
+            if pid is None or row[0] is None or str(row[0]) != pid:
+                raise PermissionError(query_id)
+            cur.execute(
+                "SELECT id FROM phan_hoi WHERE cau_hoi_id = %s AND phien_id = %s "
+                "AND coalesce(dieu_id, '') = %s",
+                (query_id, self._uuid(pid), dieu_id or ""),
+            )
+            old = cur.fetchone()
+            reasons = self._arr(sorted(set(ly_do)))
+            if old is not None:
+                cur.execute(
+                    "UPDATE phan_hoi SET dung = %s, ly_do = %s, ghi_chu = %s, cap_nhat_luc = %s, "
+                    "trang_thai = CASE WHEN trang_thai = 'dua_vao_eval' THEN trang_thai "
+                    "ELSE 'moi' END WHERE id = %s",
+                    (bool(dung), reasons, ghi_chu, self._ts(ts), old[0]),
+                )
+                return int(old[0]), True
+            cur.execute(
+                "INSERT INTO phan_hoi (cau_hoi_id, phien_id, tao_luc, dung, ly_do, dieu_id, "
+                "ghi_chu) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (query_id, self._uuid(pid), self._ts(ts), bool(dung), reasons, dieu_id, ghi_chu),
+            )
+            return int(cur.fetchone()[0]), False
 
     def set_trang_thai(self, phan_hoi_id: int, trang_thai: str) -> None:
         if trang_thai not in TRANG_THAI:
@@ -311,7 +403,126 @@ class _SqlUserStore:
         f["tao_luc"] = self._load_ts(f["tao_luc"])
         f["dung"] = bool(f["dung"])
         f["ly_do"] = self._load_arr(f["ly_do"])
+        if f["cap_nhat_luc"] is not None:
+            f["cap_nhat_luc"] = self._load_ts(f["cap_nhat_luc"])
         return f
+
+    # ------------------------------------------------------------- quản trị
+
+    def list_feedback(
+        self,
+        ly_do: str | None = None,
+        trang_thai: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Phản hồi mới nhất trước, kèm đầu câu hỏi. Trả về (một trang, tổng số khớp lọc)."""
+        where, params = ["1 = 1"], []
+        if ly_do:
+            where.append(self._ly_do_has("p.ly_do"))
+            params.append(ly_do)
+        if trang_thai:
+            where.append("p.trang_thai = %s")
+            params.append(trang_thai)
+        cond = " AND ".join(where)
+        cols = ", ".join(f"p.{c}" for c in FEEDBACK_FIELDS)
+        with self._tx() as cur:
+            cur.execute(f"SELECT count(*) FROM phan_hoi p WHERE {cond}", params)
+            total = int(cur.fetchone()[0])
+            cur.execute(
+                f"SELECT {cols}, c.noi_dung FROM phan_hoi p LEFT JOIN cau_hoi c "
+                f"ON c.id = p.cau_hoi_id WHERE {cond} ORDER BY p.id DESC LIMIT %s OFFSET %s",
+                [*params, limit, offset],
+            )
+            rows = cur.fetchall()
+        out = []
+        for r in rows:
+            f = self._feedback_row(r[: len(FEEDBACK_FIELDS)])
+            f["cau_hoi"] = r[len(FEEDBACK_FIELDS)]
+            out.append(f)
+        return out, total
+
+    def search_queries(
+        self,
+        tu: datetime | None = None,
+        den: datetime | None = None,
+        chu: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """Tìm câu hỏi theo khoảng thời gian [tu, den) và đoạn chữ trong câu (để xử lý xin xóa)."""
+        where, params = ["1 = 1"], []
+        if tu is not None:
+            where.append("tao_luc >= %s")
+            params.append(self._ts(tu))
+        if den is not None:
+            where.append("tao_luc < %s")
+            params.append(self._ts(den))
+        if chu:
+            esc = chu.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            where.append(self._ilike("noi_dung"))
+            params.append(f"%{esc}%")
+        with self._tx() as cur:
+            cur.execute(
+                "SELECT id, phien_id, tao_luc, noi_dung, model, loi FROM cau_hoi "
+                f"WHERE {' AND '.join(where)} ORDER BY tao_luc DESC, id DESC LIMIT %s",
+                [*params, limit],
+            )
+            rows = cur.fetchall()
+        return [
+            {
+                "id": i,
+                "phien_id": None if p is None else str(p),
+                "tao_luc": self._load_ts(t),
+                "noi_dung": n,
+                "model": m,
+                "loi": e,
+            }
+            for i, p, t, n, m, e in rows
+        ]
+
+    def delete_query(self, query_id: int) -> bool:
+        """Xóa hẳn một câu hỏi cùng các bước và phản hồi của nó (khi người dùng xin xóa)."""
+        with self._tx() as cur:
+            cur.execute("DELETE FROM buoc WHERE cau_hoi_id = %s", (query_id,))
+            cur.execute("DELETE FROM phan_hoi WHERE cau_hoi_id = %s", (query_id,))
+            cur.execute("DELETE FROM cau_hoi WHERE id = %s", (query_id,))
+            return cur.rowcount > 0
+
+    def recent_activity(self, since: datetime) -> dict[str, list[Any]]:
+        """Dữ liệu thô cho thống kê: thời điểm các câu hỏi, và (đúng, lý do, điều) của phản hồi."""
+        with self._tx() as cur:
+            cur.execute("SELECT tao_luc FROM cau_hoi WHERE tao_luc >= %s", (self._ts(since),))
+            asked = [r[0] for r in cur.fetchall()]
+            cur.execute(
+                "SELECT dung, ly_do, dieu_id FROM phan_hoi WHERE tao_luc >= %s",
+                (self._ts(since),),
+            )
+            fbs = cur.fetchall()
+        return {
+            "cau_hoi": [datetime.fromisoformat(self._load_ts(t)) for t in asked],
+            "phan_hoi": [(bool(d), self._load_arr(ly), dieu) for d, ly, dieu in fbs],
+        }
+
+    def export_candidates(self) -> list[dict[str, Any]]:
+        """Phản hồi đã xem và báo sai, kèm câu hỏi và câu trả lời, để người duyệt làm câu eval."""
+        cols = ", ".join(f"p.{c}" for c in FEEDBACK_FIELDS)
+        with self._tx() as cur:
+            cur.execute(
+                f"SELECT {cols}, c.noi_dung, c.tra_loi, c.model, c.prompt FROM phan_hoi p "
+                "JOIN cau_hoi c ON c.id = p.cau_hoi_id "
+                "WHERE p.trang_thai = 'da_xem' AND p.dung = %s AND c.noi_dung IS NOT NULL "
+                "ORDER BY p.id",
+                (False,),
+            )
+            rows = cur.fetchall()
+        out = []
+        n = len(FEEDBACK_FIELDS)
+        for r in rows:
+            f = self._feedback_row(r[:n])
+            f["cau_hoi"], f["tra_loi"] = r[n], self._load_json(r[n + 1])
+            f["model"], f["prompt"] = r[n + 2], r[n + 3]
+            out.append(f)
+        return out
 
     def find_query(self, tao_luc: datetime, phien_id: str | None, noi_dung: str) -> int | None:
         with self._tx() as cur:
@@ -471,6 +682,17 @@ class _SqliteCursor:
         return self._cur.rowcount
 
 
+# Cùng nội dung với db/migrations/0002_*.sql. Phiên bản lưu trong PRAGMA user_version.
+SQLITE_UPGRADES = [
+    SQLITE_SCHEMA,
+    """
+ALTER TABLE phan_hoi ADD COLUMN cap_nhat_luc TEXT;
+CREATE UNIQUE INDEX phan_hoi_moi_phien ON phan_hoi (cau_hoi_id, phien_id, coalesce(dieu_id, ''))
+  WHERE cau_hoi_id IS NOT NULL AND phien_id IS NOT NULL;
+""",
+]
+
+
 class SqliteUserStore(_SqlUserStore):
     """`data/user.db`: một kết nối có khóa, giống logs.db."""
 
@@ -483,7 +705,9 @@ class SqliteUserStore(_SqlUserStore):
         self._con = sqlite3.connect(self.path, check_same_thread=False)
         self._con.execute("PRAGMA journal_mode = WAL")
         self._con.execute("PRAGMA foreign_keys = ON")
-        self._con.executescript(SQLITE_SCHEMA)
+        version = self._con.execute("PRAGMA user_version").fetchone()[0]
+        for i, script in enumerate(SQLITE_UPGRADES[version:], version + 1):
+            self._con.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {i};\nCOMMIT;")
 
     @contextmanager
     def _tx(self) -> Iterator[_SqliteCursor]:
@@ -494,6 +718,12 @@ class SqliteUserStore(_SqlUserStore):
             except BaseException:
                 self._con.rollback()
                 raise
+
+    def _ly_do_has(self, col: str) -> str:
+        return f"EXISTS (SELECT 1 FROM json_each({col}) WHERE value = %s)"
+
+    def _ilike(self, col: str) -> str:
+        return f"{col} LIKE %s ESCAPE '\\'"  # chỉ không phân biệt hoa thường với chữ ASCII
 
     def close(self) -> None:
         self._con.close()
@@ -552,6 +782,12 @@ class PgUserStore(_SqlUserStore):
 
     def _ts(self, v: datetime) -> Any:
         return v.astimezone(UTC)
+
+    def _ly_do_has(self, col: str) -> str:
+        return f"%s = ANY({col})"
+
+    def _ilike(self, col: str) -> str:
+        return f"{col} ILIKE %s ESCAPE '\\'"
 
     def close(self) -> None:
         self._pool.close()

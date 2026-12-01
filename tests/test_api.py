@@ -85,10 +85,9 @@ def test_chat_stream(client: TestClient):
     q = client.users.get_query(end["query_id"])
     assert q["noi_dung"] == "Hợp đồng là gì?" and q["tra_loi"]["loai"] == "tra_loi"
     assert [b["tool"] for b in q["buoc"]] == ["doc_dieu"] and q["phien_id"]
-    fb = client.post("/api/phan-hoi", json={"query_id": end["query_id"], "dung": True})
-    assert fb.json() == {"id": 1}
+    body = {"query_id": end["query_id"], "session_id": "s", "dung": True}
+    assert client.post("/api/phan-hoi", json=body).json() == {"id": 1, "cap_nhat": False}
     assert client.users.get_query(end["query_id"])["phan_hoi"][0]["dung"] is True
-    assert client.post("/api/phan-hoi", json={"query_id": 999, "dung": False}).status_code == 404
 
 
 def test_chat_limits(client: TestClient):

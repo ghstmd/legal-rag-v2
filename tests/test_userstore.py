@@ -167,6 +167,89 @@ def test_purge_retention(users: UserStore):
     assert not any(users.purge(90, now=NOW).values())
 
 
+def test_save_feedback_one_per_session(users: UserStore):
+    qid = _ask(users, NOW)
+    fid, updated = users.save_feedback(qid, SESSION, False, ["sai_noi_dung"], "sai mức phạt")
+    assert not updated
+    users.set_trang_thai(fid, "da_xem")
+    again, updated = users.save_feedback(qid, SESSION, True)  # đổi ý: cập nhật bản cũ
+    assert again == fid and updated
+    fb = users.get_query(qid)["phan_hoi"]
+    assert len(fb) == 1 and fb[0]["dung"] is True and fb[0]["ly_do"] == []
+    assert fb[0]["ghi_chu"] is None and fb[0]["cap_nhat_luc"] is not None
+    assert fb[0]["trang_thai"] == "moi"  # sửa rồi thì cần xem lại
+    # Báo một điều trích sai là phản hồi riêng, mỗi điều một bản.
+    d1, _ = users.save_feedback(qid, SESSION, False, ["trich_dan_sai"], dieu_id="dieu:r02")
+    d2, up = users.save_feedback(qid, SESSION, False, ["trich_dan_sai"], dieu_id="dieu:r02")
+    assert d1 == d2 and up and len(users.get_query(qid)["phan_hoi"]) == 2
+    # Đã đưa vào eval thì sửa không làm mất trạng thái.
+    users.set_trang_thai(d1, "dua_vao_eval")
+    users.save_feedback(qid, SESSION, False, ["trich_dan_sai", "khac"], dieu_id="dieu:r02")
+    kept = next(f for f in users.get_query(qid)["phan_hoi"] if f["id"] == d1)
+    assert kept["trang_thai"] == "dua_vao_eval" and kept["ly_do"] == ["khac", "trich_dan_sai"]
+    with pytest.raises(PermissionError):  # phiên khác không ghi đè được
+        users.save_feedback(qid, str(uuid.uuid4()), True)
+    with pytest.raises(PermissionError):  # câu không có phiên (CLI)
+        users.save_feedback(_ask(users, NOW, session=None), SESSION, True)
+    with pytest.raises(KeyError):
+        users.save_feedback(qid + 100, SESSION, True)
+    with pytest.raises(ValueError):
+        users.save_feedback(qid, SESSION, False, ["vo_ly"])
+
+
+def test_list_feedback_filters(users: UserStore):
+    a = _ask(users, NOW, q="Câu A?")
+    b = _ask(users, NOW + timedelta(minutes=1), q="Câu B?")
+    f1, _ = users.save_feedback(a, SESSION, False, ["trich_dan_sai", "khac"])
+    f2, _ = users.save_feedback(b, SESSION, False, ["loi_thoi"])
+    f3, _ = users.save_feedback(b, SESSION, True, dieu_id="dieu:r02")
+    users.set_trang_thai(f2, "da_xem")
+    rows, total = users.list_feedback()
+    assert total == 3 and [r["id"] for r in rows] == [f3, f2, f1]
+    assert rows[1]["cau_hoi"] == "Câu B?"
+    assert [r["id"] for r in users.list_feedback(ly_do="trich_dan_sai")[0]] == [f1]
+    assert [r["id"] for r in users.list_feedback(trang_thai="da_xem")[0]] == [f2]
+    assert users.list_feedback(ly_do="loi_thoi", trang_thai="moi") == ([], 0)
+    page, total = users.list_feedback(limit=1, offset=1)
+    assert total == 3 and [r["id"] for r in page] == [f2]
+
+
+def test_search_and_delete(users: UserStore):
+    a = _ask(users, NOW, q="Tôi bị công ty Hòa Bình sa thải 100% lương?")
+    b = _ask(users, NOW - timedelta(days=1), q="Thừa kế đất")
+    users.save_feedback(a, SESSION, False, ["khac"], "ghi chú")
+    assert [q["id"] for q in users.search_queries()] == [a, b]
+    assert [q["id"] for q in users.search_queries(chu="công ty hòa")] in ([a], [])  # SQLite: ASCII
+    assert [q["id"] for q in users.search_queries(chu="SA THAI")] == []
+    assert [q["id"] for q in users.search_queries(chu="sa thải")] == [a]
+    assert [q["id"] for q in users.search_queries(chu="100%")] == [a]
+    assert users.search_queries(chu="_") == []  # ký tự đại diện của LIKE được thoát
+    day = NOW - timedelta(hours=1)
+    assert [q["id"] for q in users.search_queries(tu=day, den=NOW + timedelta(hours=1))] == [a]
+    assert users.delete_query(a) and not users.delete_query(a)
+    assert users.get_query(a) is None
+    assert users.counts() == {"phien": 1, "cau_hoi": 1, "buoc": 2, "phan_hoi": 0}
+
+
+def test_activity_and_export(users: UserStore):
+    a = _ask(users, NOW)
+    b = _ask(users, NOW - timedelta(days=30))
+    users.save_feedback(a, SESSION, True)
+    f, _ = users.save_feedback(a, SESSION, False, ["trich_dan_sai"], "sai", dieu_id="dieu:r02")
+    users.save_feedback(b, SESSION, False, ["loi_thoi"])
+    act = users.recent_activity(NOW - timedelta(days=1))
+    assert act["cau_hoi"] == [NOW]
+    assert sorted(act["phan_hoi"], key=str) == sorted(
+        [(True, [], None), (False, ["trich_dan_sai"], "dieu:r02"), (False, ["loi_thoi"], None)],
+        key=str,
+    )
+    assert users.export_candidates() == []  # chưa ai xem
+    users.set_trang_thai(f, "da_xem")
+    (c,) = users.export_candidates()
+    assert c["id"] == f and c["cau_hoi"] == "Hỏi?" and c["dieu_id"] == "dieu:r02"
+    assert c["tra_loi"]["markdown"] == "Đáp [1]." and c["model"] == "gemini/m"
+
+
 # ----------------------------------------------------------------- chuyển từ logs.db
 
 OLD_LOG_SCHEMA = """
@@ -265,3 +348,22 @@ def test_migrate_once_and_checksum(pg_schema: str, tmp_path: Path):
 def test_pg_store_refuses_without_migration(pg_schema: str):
     with pytest.raises(RuntimeError, match="make migrate"):
         PgUserStore(pg_schema, timeout=5)
+
+
+def test_sqlite_upgrades_b1_database(tmp_path: Path):
+    """data/user.db tạo bởi bản B1 (chưa có cap_nhat_luc) được nâng cấp khi mở."""
+    from engine.userstore import SQLITE_SCHEMA
+
+    path = tmp_path / "user.db"
+    con = sqlite3.connect(path)
+    con.executescript(SQLITE_SCHEMA)
+    con.close()
+    users = SqliteUserStore(path)
+    qid = _ask(users, NOW)
+    fid, _ = users.save_feedback(qid, SESSION, True)
+    assert users.save_feedback(qid, SESSION, False) == (fid, True)
+    users.close()
+    con = sqlite3.connect(path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == 2
+    con.close()
+    SqliteUserStore(path).close()  # mở lại không nâng cấp lần nữa
