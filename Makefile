@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu phan-hoi-eval
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu phan-hoi-eval public funnel funnel-tat
 
 UV ?= uv
 
@@ -106,3 +106,23 @@ don-du-lieu:
 # Không tự thêm vào eval/datasets: người duyệt ẩn danh và điền điều vàng trước.
 phan-hoi-eval:
 	$(UV) run python -m eval.phan_hoi_eval
+
+# Bản công khai: app (CONFIG=config.public.toml), Postgres và Ollama. Máy chủ chỉ có CPU thì dùng
+# Ollama CPU (mặc định); có GPU NVIDIA thì: make public OLLAMA_PROFILE=ollama. Cần data/legal.db
+# chép từ laptop và .env (docs/trien_khai.md). App tự áp dụng migration khi khởi động.
+OLLAMA_PROFILE ?= ollama-cpu
+public:
+	@test -f data/legal.db || { echo "chưa có data/legal.db: chép từ laptop (docs/trien_khai.md)"; exit 1; }
+	CONFIG=config.public.toml docker compose --profile $(OLLAMA_PROFILE) up -d --build --wait
+	docker compose exec $(OLLAMA_PROFILE) ollama pull bge-m3
+	@curl -s localhost:8000/health | python3 -c "import json,sys; h=json.load(sys.stdin); print('cong_khai', h['cong_khai'], '| luu', h['luu_nguoi_dung'], '| llm', h['llm_san_sang'])"
+
+# Mở cổng 443 của Tailscale Funnel (https://<máy>.<tailnet>.ts.net) tới app ở cổng 8000.
+funnel:
+	@command -v tailscale >/dev/null || { echo "chưa cài tailscale (docs/trien_khai.md)"; exit 1; }
+	tailscale funnel --bg 8000
+	tailscale funnel status
+
+# Tắt Funnel (app vẫn chạy trên máy).
+funnel-tat:
+	tailscale funnel --https=443 off

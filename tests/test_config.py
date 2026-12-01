@@ -44,3 +44,13 @@ def test_public_config_file():
     assert cfg["llm"]["fallback"] == ["gemini:gemini-3.1-flash-lite"]  # không dùng Qwen trên CPU
     assert cfg["agent"]["tat_tool"] == ["mo_van_ban_goc"]
     assert cfg["agent"]["prompt"] == load_config()["agent"]["prompt"]
+
+
+def test_public_proxy_matches_compose_gateway():
+    """Gateway cố định của mạng compose phải nằm trong proxy_tin_cay của bản công khai."""
+    import re
+
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    gateway = re.search(r"gateway:\s*([\d.]+)", compose).group(1)
+    nets = load_config(ROOT / "config.public.toml")["public"]["proxy_tin_cay"]
+    assert f"{gateway}/32" in nets and "127.0.0.1/32" in nets

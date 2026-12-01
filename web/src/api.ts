@@ -1,4 +1,4 @@
-import { sessionId } from "./storage";
+import { markStreamOff, sessionId, streamOff } from "./storage";
 import type { DieuDetail, FinalAnswer, Health, TreeNode, VanBanDetail } from "./types";
 
 /** Lỗi có mã từ API (giới hạn lượt, Turnstile, chế độ công khai): `detail = {ma, thong_bao}`. */
@@ -82,7 +82,14 @@ export interface ChatHandlers {
   onError: (msg: string, ma?: string) => void;
 }
 
-/** POST /api/chat và đọc luồng SSE (EventSource không hỗ trợ POST nên tự đọc). */
+/** Sau chừng này mili giây chưa có sự kiện SSE nào thì coi đường truyền đang đệm cả luồng. */
+const FIRST_EVENT_MS = 10_000;
+
+/** POST /api/chat và đọc luồng SSE (EventSource không hỗ trợ POST nên tự đọc).
+ *
+ *  Nếu đường truyền đệm SSE (câu trước không nhận được sự kiện đầu trong 10 giây), hỏi bằng
+ *  `?stream=0`: chờ xong rồi nhận một JSON, gọi các handler theo đúng thứ tự như SSE. Câu đang hỏi
+ *  thì vẫn chờ tiếp trên SSE (gửi lại sẽ tốn thêm lượt). */
 export async function chat(
   question: string,
   history: { hoi: string; dap?: string }[],
@@ -91,7 +98,8 @@ export async function chat(
   turnstile?: string | null,
   signal?: AbortSignal,
 ): Promise<void> {
-  const r = await fetch("/api/chat", {
+  const json = streamOff();
+  const r = await fetch(json ? "/api/chat?stream=0" : "/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cau_hoi: question, session_id: sessionId, lich_su: history, turnstile }),
@@ -102,7 +110,33 @@ export async function chat(
     h.onError(e.text, e.ma);
     return;
   }
-  const reader = r.body.getReader();
+  if (json) {
+    const d = (await r.json()) as FinalAnswer & { buoc?: { tool: string; args?: Record<string, unknown>; tom_tat: string; ms: number }[] };
+    for (const s of d.buoc ?? []) {
+      h.onStep(s.tool, s.args ?? {});
+      h.onStepDone(s.tool, s.tom_tat, s.ms);
+    }
+    for (const u of d.ui ?? []) h.onUi(u);
+    h.onToken(d.markdown ?? "");
+    h.onDone(d);
+    return;
+  }
+  let gotEvent = false;
+  const timer = setTimeout(() => {
+    if (!gotEvent) markStreamOff();
+  }, FIRST_EVENT_MS);
+  try {
+    await readSse(r.body, h, () => {
+      gotEvent = true;
+      clearTimeout(timer);
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readSse(body: ReadableStream<Uint8Array>, h: ChatHandlers, onEvent: () => void): Promise<void> {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
   for (;;) {
@@ -120,6 +154,7 @@ export async function chat(
         else if (line.startsWith("data: ")) data += line.slice(6);
       }
       if (!data) continue;
+      onEvent();
       const d = JSON.parse(data);
       if (event === "buoc") h.onStep(d.tool, d.args ?? {});
       else if (event === "buoc_xong") h.onStepDone(d.tool, d.tom_tat, d.ms);

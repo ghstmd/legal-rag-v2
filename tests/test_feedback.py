@@ -123,6 +123,7 @@ def test_admin_auth_and_funnel(make, admin_env):
     assert c.get("/quan-tri", headers=bad).status_code == 401
     r = c.get("/quan-tri", headers=ADMIN)
     assert r.status_code == 200 and "Phản hồi" in r.text
+    assert "Kết nối này tới từ testclient" in r.text and "không nằm trong proxy_tin_cay" in r.text
     assert r.headers["cache-control"] == "no-store"
     # Qua Funnel thì như không có trang này, kể cả khi đúng mật khẩu.
     funnel = {**ADMIN, "Tailscale-Funnel-Request": "?1"}

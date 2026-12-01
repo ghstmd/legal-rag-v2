@@ -23,7 +23,8 @@ phan_hoi_moi_phut = 10
 # Còn ít hơn bấy nhiêu lượt Gemini trong ngày (model chính và dự phòng cộng lại) thì ngừng nhận câu
 # mới, để còn lượt cho các câu đang hỏi dở.
 du_tru = 40
-# Chỉ tin X-Forwarded-For và Tailscale-Funnel-Request khi kết nối tới từ các địa chỉ này (Tailscale
-# Funnel proxy tới 127.0.0.1). Chạy trong Docker thì kết nối tới từ gateway của bridge: thêm dải đó
-# (kiểm ở bước triển khai A2).
-proxy_tin_cay = ["127.0.0.1/32", "::1/128"]
+# Chỉ tin X-Forwarded-For và Tailscale-Funnel-Request khi kết nối tới từ các địa chỉ này. Funnel
+# proxy tới 127.0.0.1:8000; chạy trong Docker (make public) thì kết nối vào container đi từ gateway
+# của mạng compose, cố định là 172.30.77.1 (docker-compose.yml). /quan-tri hiện địa chỉ kết nối để
+# kiểm tra khi triển khai.
+proxy_tin_cay = ["127.0.0.1/32", "::1/128", "172.30.77.1/32"]
