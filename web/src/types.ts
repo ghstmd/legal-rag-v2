@@ -52,7 +52,14 @@ export interface Message {
   /** Câu bị từ chối vì giới hạn (hỏi quá nhanh, hết lượt hôm nay…): không phải lỗi hệ thống. */
   notice?: string;
   pending?: boolean;
-  feedback?: boolean;
+  feedback?: FeedbackState;
+}
+
+/** Phản hồi đã gửi cho một câu trả lời (lưu cùng lịch sử để hiện lại và sửa). */
+export interface FeedbackState {
+  dung: boolean;
+  ly_do: string[];
+  ghi_chu?: string;
 }
 
 export interface Conversation {
@@ -106,7 +113,8 @@ export interface Health {
   turnstile_site_key?: string | null;
 }
 
+/** `cauHoi`: mở từ trích dẫn của câu trả lời này (để báo trích dẫn sai). */
 export type Panel =
-  | { kind: "dieu"; id: string }
+  | { kind: "dieu"; id: string; cauHoi?: number }
   | { kind: "van_ban"; id: string; dieu?: string | null }
   | null;

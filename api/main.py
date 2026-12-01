@@ -21,7 +21,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import (
@@ -37,6 +37,7 @@ from pydantic import BaseModel, Field
 from agent.llm import LLMError, load_dotenv, pacific_day
 from agent.loop import build_agent, load_config
 from agent.tools import _article_section
+from api.admin import build_admin_router
 from api.client_ip import IpHasher, client_ip, parse_networks
 from api.quota import (
     HET_LUOT_NGAY,
@@ -73,10 +74,20 @@ class ChatRequest(BaseModel):
     turnstile: str | None = None  # token Turnstile, chỉ cần ở câu đầu của phiên
 
 
+LyDo = Literal[
+    "trich_dan_sai", "thieu_can_cu", "sai_noi_dung", "loi_thoi", "khong_hieu_cau_hoi", "khac"
+]
+
+
 class Feedback(BaseModel):
-    query_id: int | None = None
+    """👍/👎 cho một câu trả lời, hoặc báo một điều được trích là sai (`dieu_id`)."""
+
+    query_id: int
+    session_id: str = Field(min_length=1, max_length=100)
     dung: bool
+    ly_do: list[LyDo] = Field(default_factory=list, max_length=6)
     ghi_chu: str | None = Field(default=None, max_length=2000)
+    dieu_id: str | None = Field(default=None, max_length=64, pattern=r"^dieu:[0-9a-z]+$")
 
 
 FALLBACK_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8">
@@ -143,6 +154,7 @@ def create_app(
     limiter = SessionLimiter(int(session_max) if session_max and (creds or public) else None)
     trusted = parse_networks(pub.get("proxy_tin_cay", ["127.0.0.1/32", "::1/128"]))
     ip_limiter = IpLimiter(pub.get("ip_moi_phut"), pub.get("ip_moi_ngay"), clock=clock, day=day)
+    fb_limiter = IpLimiter(pub.get("phan_hoi_moi_phut", 10), None, clock=clock, day=day)
     ip_hash = IpHasher(day=day)
     du_tru = int(pub.get("du_tru", 40))
     ts_keys = turnstile_keys()
@@ -186,8 +198,12 @@ def create_app(
 
         @app.middleware("http")
         async def basic_auth(request: Request, call_next):
-            if request.url.path != "/health" and not check_basic_auth(
-                request.headers.get("authorization"), creds
+            # /quan-tri có mật khẩu riêng (ADMIN_USER, ADMIN_PASS).
+            path = request.url.path
+            if (
+                path != "/health"
+                and not path.startswith("/quan-tri")
+                and not check_basic_auth(request.headers.get("authorization"), creds)
             ):
                 return Response(
                     status_code=401, headers={"WWW-Authenticate": 'Basic realm="legal-rag"'}
@@ -287,11 +303,34 @@ def create_app(
         )
 
     @app.post("/api/phan-hoi")
-    def feedback(fb: Feedback) -> dict[str, Any]:
+    def feedback(fb: Feedback, request: Request) -> dict[str, Any]:
+        """Mỗi phiên một phản hồi cho mỗi câu hỏi (và mỗi điều): gửi lại thì cập nhật."""
+        if public:
+            key = ip_hash(client_ip(request, trusted))
+            with admit_lock:
+                blocked = fb_limiter.check(key)
+                if blocked:
+                    raise refuse(
+                        429,
+                        "qua_nhanh",
+                        f"Bạn gửi phản hồi hơi nhanh, thử lại sau {blocked[1]} giây.",
+                        retry=blocked[1],
+                    )
+                fb_limiter.record(key)
+        note = (fb.ghi_chu or "").strip() or None
         try:
-            return {"id": users.add_feedback(fb.query_id, fb.dung, fb.ghi_chu)}
+            fid, updated = users.save_feedback(
+                fb.query_id, fb.session_id, fb.dung, fb.ly_do, note, fb.dieu_id
+            )
         except KeyError:
-            raise HTTPException(404, "không có câu hỏi này") from None
+            raise refuse(404, "khong_co_cau_hoi", "Không tìm thấy câu hỏi này.") from None
+        except PermissionError:
+            raise refuse(
+                403,
+                "khac_phien",
+                "Chỉ gửi được phản hồi trong tab trình duyệt đã hỏi câu này.",
+            ) from None
+        return {"id": fid, "cap_nhat": updated}
 
     # ----------------------------------------------------------------- dữ liệu
 
@@ -431,6 +470,8 @@ def create_app(
     @app.get("/quyen-rieng-tu", include_in_schema=False)
     def privacy() -> RedirectResponse:
         return RedirectResponse("/#quyen-rieng-tu", status_code=307)
+
+    app.include_router(build_admin_router(users, logs))
 
     # ----------------------------------------------------------------- frontend
 

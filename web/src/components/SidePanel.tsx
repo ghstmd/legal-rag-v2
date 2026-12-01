@@ -43,7 +43,39 @@ function reflow(text: string): string[] {
   return out;
 }
 
-function DieuView({ id, onOpen }: { id: string; onOpen: (p: Panel) => void }) {
+/** Nút "Trích dẫn này không đúng" khi điều được mở từ trích dẫn của một câu trả lời. */
+function ReportCitation({ queryId, dieuId }: { queryId: number; dieuId: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "done">("idle");
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setState("idle");
+    setErr(null);
+  }, [queryId, dieuId]);
+  if (state === "done") return <p className="muted small">Đã ghi nhận trích dẫn này không đúng. Cảm ơn bạn.</p>;
+  return (
+    <p className="report">
+      <button
+        disabled={state === "sending"}
+        onClick={async () => {
+          setState("sending");
+          setErr(null);
+          try {
+            await api.feedback({ query_id: queryId, dung: false, ly_do: ["trich_dan_sai"], dieu_id: dieuId });
+            setState("done");
+          } catch (e) {
+            setErr((e as Error).message);
+            setState("idle");
+          }
+        }}
+      >
+        Trích dẫn này không đúng
+      </button>
+      {err && <span className="error small"> {err}</span>}
+    </p>
+  );
+}
+
+function DieuView({ id, cauHoi, onOpen }: { id: string; cauHoi?: number; onOpen: (p: Panel) => void }) {
   const [d, setD] = useState<DieuDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -64,6 +96,7 @@ function DieuView({ id, onOpen }: { id: string; onOpen: (p: Panel) => void }) {
         ))}
       </div>
       {d.ghi_chu_nguon && <p className="source-note">{d.ghi_chu_nguon}</p>}
+      {cauHoi !== undefined && <ReportCitation queryId={cauHoi} dieuId={d.id} />}
       <div className="panel-actions">
         {goc && (
           <button onClick={() => onOpen({ kind: "van_ban", id: goc.id, dieu: goc.dieu })}>
@@ -226,7 +259,7 @@ export default function SidePanel({
         ✕
       </button>
       {panel.kind === "dieu" ? (
-        <DieuView id={panel.id} onOpen={onOpen} />
+        <DieuView id={panel.id} cauHoi={panel.cauHoi} onOpen={onOpen} />
       ) : (
         <VanBanView id={panel.id} dieu={panel.dieu} publicMode={publicMode} onOpen={onOpen} />
       )}

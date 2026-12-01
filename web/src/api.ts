@@ -1,3 +1,4 @@
+import { sessionId } from "./storage";
 import type { DieuDetail, FinalAnswer, Health, TreeNode, VanBanDetail } from "./types";
 
 /** Lỗi có mã từ API (giới hạn lượt, Turnstile, chế độ công khai): `detail = {ma, thong_bao}`. */
@@ -15,7 +16,9 @@ function coded(detail: unknown): CodedDetail | null {
 async function errorText(r: Response): Promise<{ text: string; ma?: string }> {
   const detail = (await r.json().catch(() => ({}))).detail;
   const c = coded(detail);
-  return c ? { text: c.thong_bao, ma: c.ma } : { text: `${r.status}: ${detail ?? r.statusText}` };
+  if (c) return { text: c.thong_bao, ma: c.ma };
+  if (r.status === 422) return { text: "Dữ liệu gửi lên không hợp lệ." };
+  return { text: `${r.status}: ${typeof detail === "string" ? detail : r.statusText}` };
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -37,13 +40,24 @@ export const api = {
       `/api/van-ban/${encodeURIComponent(id)}/toan-van`,
     ),
   evalReports: () => getJson<Record<string, EvalReport>>("/api/eval"),
-  feedback: (query_id: number, dung: boolean, ghi_chu?: string) =>
-    fetch("/api/phan-hoi", {
+  /** Gửi hoặc cập nhật phản hồi của phiên này (mỗi câu hỏi một bản, mỗi điều một bản). */
+  feedback: async (b: FeedbackBody): Promise<void> => {
+    const r = await fetch("/api/phan-hoi", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query_id, dung, ghi_chu }),
-    }),
+      body: JSON.stringify({ ...b, session_id: sessionId() }),
+    });
+    if (!r.ok) throw new Error((await errorText(r)).text);
+  },
 };
+
+export interface FeedbackBody {
+  query_id: number;
+  dung: boolean;
+  ly_do?: string[];
+  ghi_chu?: string | null;
+  dieu_id?: string | null;
+}
 
 export interface EvalReport {
   che_do: string;

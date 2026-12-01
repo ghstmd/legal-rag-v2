@@ -61,6 +61,7 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make pg` | Bật Postgres cho dữ liệu người dùng bằng Docker (cần `PG_PASSWORD` trong `.env`) |
 | `make migrate` | Áp dụng `db/migrations` vào Postgres ở `USER_DB_URL` |
 | `make don-du-lieu` | Xóa câu hỏi quá hạn lưu (`[user_db] han_luu_ngay`, 90 ngày) |
+| `make phan-hoi-eval` | Xuất phản hồi báo sai đã xem thành ứng viên eval (`eval/cache/`, chưa duyệt) |
 | `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước); chỉ để thử, không có SSE |
 
 ## Chế độ công khai
@@ -106,6 +107,25 @@ uv run python -m db.import_logs --xoa-cu   # chạy lại được, không tạo
   câu hỏi và tham số các bước. Phiên chỉ lưu IP đã băm với muối đổi mỗi ngày.
 - **Test:** bộ test hợp đồng `tests/test_userstore.py` chạy cho cả hai bản cài đặt; phần Postgres
   chỉ chạy khi có `TEST_PG_URL` (CI có service Postgres).
+
+### Phản hồi và trang quản trị
+
+- **Dưới mỗi câu trả lời:** 👍 / 👎. Bấm 👎 mở form chọn lý do (trích dẫn sai, thiếu căn cứ, sai
+  nội dung, luật đã thay đổi, không hiểu câu hỏi, khác) và ghi chú tối đa 2000 ký tự.
+  - Mỗi phiên một phản hồi cho mỗi câu hỏi; gửi lại thì cập nhật bản cũ.
+  - Chỉ tab đã hỏi câu đó mới gửi được.
+  - Khi công khai, giới hạn 10 phản hồi mỗi phút cho mỗi IP.
+- **Khung bên:** mở một điều từ trích dẫn thì có nút "Trích dẫn này không đúng".
+- **`/quan-tri`:** cần `ADMIN_USER`, `ADMIN_PASS` trong `.env`.
+  - Mọi request đi qua Tailscale Funnel nhận 404, nên chỉ mở được trên máy chủ hoặc trong tailnet.
+  - Lọc phản hồi theo lý do và trạng thái; xem câu hỏi, câu trả lời, các bước; đổi trạng thái.
+  - Thống kê 14 ngày: số câu mỗi ngày, tỷ lệ 👍, lý do hay gặp, lượt Gemini.
+  - Tìm câu hỏi theo ngày và vài chữ, rồi xóa hẳn khi người hỏi xin xóa.
+- **Từ phản hồi tới eval:** `make phan-hoi-eval` xuất phản hồi `da_xem` báo sai vào
+  `eval/cache/ung_vien_tu_phan_hoi.jsonl` với `"duyet": null`.
+  - Không bao giờ tự thêm vào `eval/datasets/`.
+  - Người duyệt ẩn danh câu hỏi và điền điều vàng trước khi chép sang, rồi đổi phản hồi sang
+    `dua_vao_eval`.
 
 ## Cách hoạt động
 

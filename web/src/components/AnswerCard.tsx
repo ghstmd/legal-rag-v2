@@ -1,7 +1,6 @@
-import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { api } from "../api";
-import type { Citation, Message, Panel } from "../types";
+import type { Citation, FeedbackState, Message, Panel } from "../types";
+import FeedbackBar from "./FeedbackBar";
 
 const TOOL_LABEL: Record<string, string> = {
   tim_kiem: "tìm điều",
@@ -22,12 +21,14 @@ function body(md: string): string {
   return md.split("\n\n**Căn cứ:**")[0].split("\n\n**Nguồn web, chưa kiểm chứng:**")[0];
 }
 
-function Chip({ c, n, onOpen }: { c: Citation; n: number; onOpen: (p: Panel) => void }) {
+function Chip({ c, n, queryId, onOpen }: { c: Citation; n: number; queryId: number; onOpen: (p: Panel) => void }) {
   const stale = c.loi_thoi?.co_the_loi_thoi;
   return (
     <button
       className={`chip ${stale ? "chip-stale" : ""} ${c.loai === "van_ban" ? "chip-doc" : ""}`}
-      onClick={() => onOpen(c.loai === "dieu" ? { kind: "dieu", id: c.id } : { kind: "van_ban", id: c.id })}
+      onClick={() =>
+        onOpen(c.loai === "dieu" ? { kind: "dieu", id: c.id, cauHoi: queryId } : { kind: "van_ban", id: c.id })
+      }
       title={c.duong_dan ?? c.ten}
     >
       <span className="chip-n">{n}</span>
@@ -42,12 +43,15 @@ export default function AnswerCard({
   msg,
   onOpen,
   onChoose,
+  onFeedback,
 }: {
   msg: Message;
   onOpen: (p: Panel) => void;
   onChoose: (text: string) => void;
+  onFeedback: (v: FeedbackState) => void;
 }) {
-  const [fb, setFb] = useState<boolean | undefined>(msg.feedback);
+  // Lịch sử cũ có thể lưu `feedback: true/false`: coi như chưa có phản hồi chi tiết.
+  const fb = typeof msg.feedback === "object" ? msg.feedback : undefined;
   const f = msg.final;
   const steps = msg.steps ?? [];
   const running = steps.length && !steps[steps.length - 1].xong ? steps[steps.length - 1] : null;
@@ -92,7 +96,7 @@ export default function AnswerCard({
       {f && f.trich_dan.length > 0 && (
         <div className="chips" aria-label="Căn cứ">
           {f.trich_dan.map((c, i) => (
-            <Chip key={c.id} c={c} n={i + 1} onOpen={onOpen} />
+            <Chip key={c.id} c={c} n={i + 1} queryId={f.query_id} onOpen={onOpen} />
           ))}
         </div>
       )}
@@ -117,27 +121,7 @@ export default function AnswerCard({
           <span className="muted small">
             {f.thong_ke.buoc} bước · {f.thong_ke.llm_calls} lượt LLM · {(f.thong_ke.ms / 1000).toFixed(1)} s
           </span>
-          <span className="fb">
-            <button
-              aria-pressed={fb === true}
-              onClick={() => {
-                setFb(true);
-                api.feedback(f.query_id, true);
-              }}
-            >
-              Đúng
-            </button>
-            <button
-              aria-pressed={fb === false}
-              onClick={() => {
-                const note = window.prompt("Sai ở đâu? (không bắt buộc)") ?? undefined;
-                setFb(false);
-                api.feedback(f.query_id, false, note);
-              }}
-            >
-              Sai
-            </button>
-          </span>
+          <FeedbackBar queryId={f.query_id} value={fb} onSaved={onFeedback} />
         </footer>
       )}
     </article>

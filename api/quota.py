@@ -94,8 +94,11 @@ class IpLimiter:
             self._daily[key] = self._daily.get(key, 0) + 1
 
 
-def basic_auth_credentials() -> tuple[str, str] | None:
-    user, pwd = os.environ.get("API_USER"), os.environ.get("API_PASS")
+def basic_auth_credentials(
+    user_var: str = "API_USER", pass_var: str = "API_PASS"
+) -> tuple[str, str] | None:
+    """Tên và mật khẩu HTTP Basic từ biến môi trường; thiếu một trong hai thì không bật."""
+    user, pwd = os.environ.get(user_var), os.environ.get(pass_var)
     return (user, pwd) if user and pwd else None
 
 

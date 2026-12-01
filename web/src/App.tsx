@@ -265,7 +265,15 @@ export default function App() {
                     {m.text}
                   </p>
                 ) : (
-                  <AnswerCard key={m.id} msg={m} onOpen={openPanel} onChoose={(t) => setInput((v) => (v ? `${v} ${t}` : t))} />
+                  <AnswerCard
+                    key={m.id}
+                    msg={m}
+                    onOpen={openPanel}
+                    onChoose={(t) => setInput((v) => (v ? `${v} ${t}` : t))}
+                    onFeedback={(feedback) =>
+                      update(active.id, (ms) => ms.map((x) => (x.id === m.id ? { ...x, feedback } : x)))
+                    }
+                  />
                 ),
               )}
               <div ref={endRef} />

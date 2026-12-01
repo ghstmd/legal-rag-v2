@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu phan-hoi-eval
 
 UV ?= uv
 
@@ -101,3 +101,8 @@ migrate:
 # Xóa câu hỏi quá hạn lưu ([user_db] han_luu_ngay). Server cũng tự làm lúc khởi động và mỗi 6 giờ.
 don-du-lieu:
 	$(UV) run python -m db.don_du_lieu
+
+# Phản hồi báo sai đã xem ở /quan-tri → eval/cache/ung_vien_tu_phan_hoi.jsonl ("duyet": null).
+# Không tự thêm vào eval/datasets: người duyệt ẩn danh và điền điều vàng trước.
+phan-hoi-eval:
+	$(UV) run python -m eval.phan_hoi_eval
