@@ -2,8 +2,12 @@
 
 ## Bài toán
 
-Trả lời câu hỏi pháp luật tiếng Việt với trích dẫn tới từng Điều, chạy trên một laptop (RTX 4060
-8 GB), không crawl, không vector DB ở bản đầu, chi phí LLM gần bằng 0 (gói miễn phí của Gemini).
+Trả lời câu hỏi pháp luật tiếng Việt với trích dẫn tới từng Điều. Không crawl, không vector DB, chi
+phí 0 đ: LLM dùng gói miễn phí của Gemini với một khóa.
+
+- **Giai đoạn 1:** chạy trên một laptop (RTX 4060 8 GB).
+- **Giai đoạn 2:** mở công khai từ một máy ở nhà, chỉ bật khi demo, qua Tailscale Funnel, kèm
+  Postgres cho dữ liệu người dùng và vòng phản hồi về bộ eval.
 
 ## Dữ liệu: những gì khảo sát thấy
 
@@ -255,6 +259,57 @@ cả 10 câu qua `/api/chat` (luồng SSE của giao diện), nghỉ 20 giây gi
 vi, p50 3,2 s, p95 4,1 s, không câu nào chờ giới hạn lượt. Hai lần chạy thử trước đó p95 khoảng
 6,6–6,8 s; một câu (d04) có 1/5 lần bị bỏ ý ở bước kiểm tra trích dẫn.
 
+## Bản công khai và dữ liệu người dùng (giai đoạn 2)
+
+**Đưa ra Internet.** Dùng Tailscale Funnel (URL cố định `*.ts.net`), không cần VPS, tên miền hay mở
+cổng router. Không dùng Cloudflare quick tunnel vì không hỗ trợ SSE.
+- **IP người gọi:** tài liệu Tailscale không ghi Funnel gắn header gì, nên đọc mã nguồn tailscaled
+  (`ipn/ipnlocal/serve.go`). Funnel proxy tới `127.0.0.1`, ghi đè `X-Forwarded-For` bằng IP người
+  gọi, và đặt `Tailscale-Funnel-Request: ?1` sau khi xóa mọi bản do client tự gửi.
+- **Chỉ tin header khi kết nối đến từ proxy tin cậy.** Trong Docker, kết nối vào container đi từ
+  gateway của mạng compose, và địa chỉ này khác nhau giữa các máy. Mạng compose vì vậy được ghim
+  subnet `172.30.77.0/24`, gateway nằm trong `proxy_tin_cay`; `/quan-tri` hiện địa chỉ kết nối để
+  kiểm khi triển khai.
+- **Thử trong Docker** với `X-Forwarded-For` giả lập: hai IP được đếm riêng. SSE vẫn hiện dần, sự
+  kiện đầu tới sau 1,2 s.
+- **Phòng khi SSE bị đệm:** giao diện chuyển sang `?stream=0` (một JSON khi xong) cho các câu sau.
+  Câu đang hỏi không gửi lại, vì gửi lại tốn thêm lượt.
+
+**Chống lạm dụng** (`config.public.toml`, gộp lên `config.toml`):
+- Giới hạn lượt: 3 câu mỗi phút và 20 câu mỗi ngày cho mỗi IP, giới hạn theo phiên, 10 phản hồi
+  mỗi phút.
+- Ngừng nhận câu mới khi lượt Gemini còn lại trong ngày (model chính cộng dự phòng) dưới 40.
+- Turnstile tùy chọn ở câu đầu mỗi phiên.
+- Mọi kiểm tra chạy trước khi trừ lượt, nên câu bị từ chối không tốn lượt nào.
+- Eval-quick với cấu hình công khai (thiếu tool `mo_van_ban_goc`, không có dự phòng Ollama) đạt
+  so với baseline: Recall@20 0,602 (baseline 0,637, dung sai 0,05), precision trích dẫn 0,650,
+  hành vi đúng 0,950, ý chính 0,672, p95 9,7 s.
+
+**Quyền riêng tư và bản quyền:**
+- Không lưu IP thô: chỉ lưu HMAC với muối ngẫu nhiên trong RAM, muối đổi mỗi ngày, nên không nối
+  được giữa các ngày.
+- Câu hỏi, các bước và phản hồi bị xóa sau 90 ngày, lúc server khởi động và mỗi 6 giờ.
+- Hộp thông báo ở lần đầu mở trang nói rõ câu hỏi được gửi tới Gemini gói miễn phí.
+- Người dùng xin xóa qua issue GitHub; quản trị viên tìm câu hỏi theo ngày và vài chữ rồi xóa.
+- Toàn văn thuvienphapluat.vn không hiển thị khi công khai: API trả 403, tool `mo_van_ban_goc` bị
+  tắt, bước `doc_van_ban` gửi xuống giao diện không kèm đoạn văn.
+
+**Postgres chỉ cho dữ liệu người dùng.**
+- `engine/userstore.py` có hai bản cài đặt cùng hành vi, chạy chung một bộ test hợp đồng:
+  - Postgres: psycopg 3, connection pool, SQL viết tay.
+  - SQLite (`data/user.db`), để chạy local và test không cần Docker.
+- Schema đổi bằng file migration có SHA-256. Server không mở Postgres còn migration chưa áp dụng.
+- Dữ liệu cũ trong `logs.db` chép sang bằng một script chạy lại không tạo bản trùng.
+- CI có service Postgres, nên phần test Postgres chạy thật.
+
+**Vòng phản hồi:**
+- 👍/👎 kèm lý do, nút "trích dẫn này không đúng". Mỗi phiên một phản hồi cho mỗi câu hỏi, gửi lại
+  thì cập nhật.
+- `/quan-tri` trả 404 cho mọi request mang header Funnel. Cách chặn theo header vẫn đúng ngay cả
+  khi `proxy_tin_cay` cấu hình sai. Form POST phải đến từ chính trang quản trị.
+- `make phan-hoi-eval` xuất phản hồi báo sai đã xem thành ứng viên với `"duyet": null`. Ứng viên
+  không bao giờ tự vào `eval/datasets/`: người duyệt phải ẩn danh câu hỏi và điền điều vàng trước.
+
 ## Giới hạn đã biết
 
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
@@ -268,5 +323,11 @@ vi, p50 3,2 s, p95 4,1 s, không câu nào chờ giới hạn lượt. Hai lần
   nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả
   ba dự án phụ bị Google vô hiệu (401 `ACCOUNT_STATE_INVALID`, 403 `CONSUMER_SUSPENDED`). Điều
   khoản Gemini API không cho lách giới hạn sử dụng, nên dự án chỉ dùng một khóa; muốn nhanh hơn
-  thì bật trả phí. Code đã gỡ phần đọc khóa phụ; khóa bị từ chối thì chuyển sang model dự phòng
-  (Ollama), để một khóa hỏng không làm dừng cả câu.
+  thì bật trả phí. Code đã gỡ phần đọc khóa phụ; khóa bị từ chối thì chuyển sang model dự phòng,
+  để một khóa hỏng không làm dừng cả câu.
+- Bộ đếm lượt theo IP và theo phiên nằm trong RAM (một tiến trình): khởi động lại server thì đếm
+  lại từ đầu. Ngân sách Gemini cả ngày thì không bị ảnh hưởng, vì đếm trong `logs.db`.
+- Phản hồi chỉ gửi được từ tab đã hỏi câu đó (mã phiên nằm trong `sessionStorage`), để người khác
+  không ghi đè phản hồi bằng cách đoán số câu hỏi. Mở lại lịch sử ở tab mới thì không gửi được.
+- Bản công khai chỉ chạy khi máy ở nhà bật. Tìm câu hỏi ở `/quan-tri` trên SQLite chỉ không phân
+  biệt hoa thường với chữ ASCII; Postgres dùng `ILIKE` nên không bị.
