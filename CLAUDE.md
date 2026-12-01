@@ -263,11 +263,10 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
       404 khi đi qua Funnel, có tìm và xóa câu hỏi theo yêu cầu), `make phan-hoi-eval`.
     - Migration `0002`: mỗi phiên một phản hồi cho mỗi câu hỏi và mỗi điều; SQLite nâng cấp bằng
       `PRAGMA user_version`.
-  - [ ] A2: mở ra Internet bằng Tailscale Funnel
-    - Đã có: `docs/trien_khai.md`, `make public` (app, Postgres, Ollama CPU), `make funnel`, mạng compose
-      cố định 172.30.77.0/24 với gateway trong `proxy_tin_cay`, chế độ JSON `?stream=0` và giao diện
-      tự chuyển khi không có sự kiện SSE đầu trong 10 giây.
-    - Đã thử trong Docker (không qua Funnel thật): đếm lượt theo IP đúng, SSE hiện dần, `/quan-tri`
-      404 với header Funnel.
-    - Còn lại: thử qua Funnel thật từ mạng ngoài (cần Tailscale trên máy chủ). Trang giới thiệu tĩnh
-      để sau khi có video demo.
+  - [x] A2: mở ra Internet bằng Tailscale Funnel
+    - `docs/trien_khai.md`, `make public` (app, Postgres, Ollama CPU), `make funnel`, mạng compose cố
+      định 172.30.77.0/24 với gateway trong `proxy_tin_cay`, chế độ JSON `?stream=0` và giao diện tự
+      chuyển khi không có sự kiện SSE đầu trong 10 giây.
+    - Thử trong Docker: đếm lượt theo IP đúng, SSE hiện dần, `/quan-tri` 404 với header Funnel. Thử
+      qua Funnel thật từ mạng ngoài do chủ dự án làm trước khi merge PR #9.
+    - Còn lại (tùy chọn): trang giới thiệu tĩnh trên GitHub Pages, làm sau khi có video demo.
