@@ -50,16 +50,6 @@ def test_meta(store: Store):
 
 def test_logstore(tmp_path: Path):
     logs = LogStore(tmp_path / "logs.db")
-    qid = logs.log_query(
-        "câu hỏi",
-        {"markdown": "trả lời"},
-        [{"tool": "tim_kiem", "args": {"query": "x"}, "tom_tat": "3 kết quả", "ms": 5}],
-        session="s1",
-        model="fake/fake-1",
-        stats={"llm_calls": 2, "tokens_in": 10, "tokens_out": 3, "ms": 40},
-    )
-    assert qid == 1
-    assert logs.add_feedback(qid, True, "tốt") == 1
     logs.add_usage("2026-07-21", "gemini", "m", 10, 2)
     logs.add_usage("2026-07-21", "gemini", "m", 5, 1)
     assert logs.usage("2026-07-21") == {"m": 2}

@@ -12,9 +12,11 @@ import json
 import sys
 from pathlib import Path
 
+from agent.llm import load_dotenv
 from agent.loop import build_agent, load_config
 from engine.graph import Graph
 from engine.store import LogStore, Store
+from engine.userstore import open_user_store
 from ingest.download import ROOT
 
 
@@ -46,7 +48,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  → {data['tom_tat']} ({data['ms']} ms)", file=sys.stderr)
 
     res = agent.answer(args.question, emit=emit)
-    logs.log_query(
+    load_dotenv()
+    users = open_user_store(cfg)
+    users.log_query(
         args.question,
         res,
         res["buoc"],
@@ -55,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         stats=res["thong_ke"],
         error=res["loi"],
     )
+    users.close()
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:

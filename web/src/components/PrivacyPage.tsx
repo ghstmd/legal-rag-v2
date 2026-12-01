@@ -24,7 +24,11 @@ export default function PrivacyPage() {
         <li>Lịch sử hỏi đáp hiện ở cột trái chỉ nằm trong trình duyệt của bạn; xóa dữ liệu trang web là mất.</li>
       </ul>
       <h2>Lưu bao lâu</h2>
-      <p>Câu hỏi được giữ tối đa 90 ngày rồi xóa.</p>
+      <p>
+        Câu hỏi, câu trả lời, các bước tra cứu và phản hồi được giữ tối đa 90 ngày rồi tự động xóa. Nếu một phản hồi được
+        dùng để bổ sung bộ câu kiểm thử, câu hỏi gốc vẫn bị xóa sau 90 ngày; chỉ giữ bản đã được người duyệt bỏ thông tin
+        cá nhân.
+      </p>
       <h2>Xin xóa</h2>
       <p>
         Tạo một issue tại{" "}

@@ -1,5 +1,6 @@
-# docker compose up               → API và giao diện ở http://localhost:8000
+# docker compose up               → API, giao diện (http://localhost:8000) và Postgres
 # docker compose --profile ollama up   → thêm Ollama (khi muốn viết lại tóm tắt hoặc chạy model local)
+# Cần PG_PASSWORD trong .env (xem .env.example).
 services:
   app:
     build: .
@@ -10,9 +11,32 @@ services:
         required: false
     environment:
       OLLAMA_HOST: http://ollama:11434
+      # Trong mạng compose app nối tới service postgres, không qua cổng mở ra máy chủ.
+      USER_DB_URL: postgresql://legal:${PG_PASSWORD:?đặt PG_PASSWORD trong .env}@postgres:5432/legal_rag
     volumes:
       - ./data:/app/data
       - ./eval/reports:/app/eval/reports
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Chỉ dữ liệu người dùng (phiên, câu hỏi, các bước, phản hồi). Dữ liệu pháp luật nằm ở data/legal.db.
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: legal
+      POSTGRES_DB: legal_rag
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?đặt PG_PASSWORD trong .env}
+    ports:
+      - "127.0.0.1:${PG_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legal -d legal_rag"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     restart: unless-stopped
 
   ollama:
@@ -29,4 +53,5 @@ services:
               capabilities: [gpu]
 
 volumes:
+  pgdata:
   ollama:

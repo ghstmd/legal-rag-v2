@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu
 
 UV ?= uv
 
@@ -88,3 +88,16 @@ serve:
 tunnel:
 	@command -v cloudflared >/dev/null || { echo "chưa cài cloudflared"; exit 1; }
 	cloudflared tunnel --url http://localhost:8000
+
+# Postgres cho dữ liệu người dùng (cần PG_PASSWORD trong .env), cổng PG_PORT (mặc định 5433) trên
+# 127.0.0.1. Không bật thì server dùng data/user.db.
+pg:
+	docker compose up -d --wait postgres
+
+# Áp dụng db/migrations vào Postgres ở USER_DB_URL.
+migrate:
+	$(UV) run python -m db.migrate
+
+# Xóa câu hỏi quá hạn lưu ([user_db] han_luu_ngay). Server cũng tự làm lúc khởi động và mỗi 6 giờ.
+don-du-lieu:
+	$(UV) run python -m db.don_du_lieu

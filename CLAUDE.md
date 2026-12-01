@@ -251,7 +251,12 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
   - [x] A1: chế độ công khai, gỡ xoay khóa Gemini
     - `config.public.toml`; eval-quick với cấu hình này đạt so với baseline (R@20 0,602, precision
       0,650, hành vi 0,950, ý chính 0,672, p95 9,7 s; `eval/reports/2026-12-01-204206d-agent-quick.json`).
-    - Hạn lưu 90 ngày ghi ở trang quyền riêng tư làm ở B1; phải xong trước khi mở công khai.
-  - [ ] B1: Postgres cho dữ liệu người dùng
+  - [x] B1: Postgres cho dữ liệu người dùng
+    - `engine/userstore.py` (Postgres và SQLite, chung bộ test hợp đồng), `db/migrate.py`,
+      `db/import_logs.py`, `make pg`, `make migrate`, `make don-du-lieu`; CI có service Postgres.
+    - Hạn lưu 90 ngày: server tự dọn lúc khởi động và mỗi 6 giờ.
+    - Postgres chạy ở cổng 5433 trên máy (`PG_PORT`), vì 5432 có thể đã bị dự án khác dùng.
+    - Trong Docker, request tới app từ gateway của bridge (ví dụ `172.19.0.1`): A2 phải thêm dải
+      này vào `proxy_tin_cay`.
   - [ ] B2: tính năng phản hồi và trang quản trị
   - [ ] A2: mở ra Internet bằng Tailscale Funnel

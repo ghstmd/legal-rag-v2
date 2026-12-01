@@ -22,8 +22,10 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 
 ## Thiết kế
 
-- **Một loại lưu trữ:** SQLite. `legal.db` mở chỉ đọc (`immutable=1`), `logs.db` cho log, đếm lượt
-  và cache LLM.
+- **Lưu trữ theo việc:** SQLite cho dữ liệu pháp luật (`legal.db`, mở chỉ đọc với `immutable=1`)
+  và dữ liệu vận hành (`logs.db`: đếm lượt và cache LLM). Postgres chỉ cho dữ liệu người dùng tạo
+  ra (phiên, câu hỏi, các bước, phản hồi), có hạn lưu 90 ngày; không có Postgres thì cùng schema
+  nằm trong `data/user.db`. Không vector DB: vector `bge-m3` nằm trong `legal.db`.
 - **Graph tự viết** (`engine/graph.py`): cây và cạnh trong dict, BFS có chống vòng lặp; test đối
   chiếu với recursive CTE.
 - **Tìm kiếm** (`engine/search.py`): FTS5 với `bm25(5, 1, 2)` trên tên, nội dung, đường dẫn; truy
