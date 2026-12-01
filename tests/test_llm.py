@@ -16,6 +16,7 @@ from agent.llm import (
     FallbackLLM,
     GeminiLLM,
     KeyInvalid,
+    LLMError,
     LLMResponse,
     OllamaLLM,
     QuotaExceeded,
@@ -23,8 +24,8 @@ from agent.llm import (
     ToolSpec,
     TrackedLLM,
     Unavailable,
+    _cache_key,
     fallback_chain,
-    gemini_keys,
     get_llm,
     pacific_day,
     rate_wait_seconds,
@@ -305,14 +306,14 @@ def test_gemini_rejected_key_is_key_invalid(status, body):
 def test_fallback_skips_rejected_key_for_session(monkeypatch):
     day = ["2026-11-29"]
     monkeypatch.setattr("agent.llm.pacific_day", lambda *a: day[0])
-    bad = _Flaky("k1", [KeyInvalid("401")])
-    good = _Flaky("k2", [])
+    bad = _Flaky("gemini", [KeyInvalid("401")])
+    good = _Flaky("ollama", [])
     fb = FallbackLLM(bad, [good])
     q = [{"role": "user", "content": "q"}]
-    assert fb.call(q).text == "k2" and fb.switches[0]["loai"] == "khoa_loi"
-    day[0] = "2026-11-30"  # sang ngày mới vẫn không thử lại khóa bị từ chối
-    assert fb.call(q).text == "k2" and bad.calls == 1
-    # khóa này hết lượt, khóa kia bị từ chối → báo hết lượt
+    assert fb.call(q).text == "ollama" and fb.switches[0]["loai"] == "khoa_loi"
+    day[0] = "2026-11-30"  # sang ngày mới vẫn không thử lại model có khóa bị từ chối
+    assert fb.call(q).text == "ollama" and bad.calls == 1
+    # model này hết lượt, model kia bị từ chối khóa → báo hết lượt
     mixed = FallbackLLM(_Flaky("a", [QuotaExceeded("429")]), [_Flaky("b", [KeyInvalid("401")])])
     with pytest.raises(QuotaExceeded):
         mixed.call(q)
@@ -337,18 +338,9 @@ def test_gemini_raw_only_for_same_model():
     assert from_ollama[0]["parts"][0]["thoughtSignature"] == FOREIGN_SIGNATURE
 
 
-def test_gemini_keys_order_labels_dedupe(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY_10", "c")
-    monkeypatch.setenv("GEMINI_API_KEY_2", "b")
+def test_get_llm_one_key_then_fallback_models(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("GEMINI_API_KEY", "a")
-    monkeypatch.setenv("GEMINI_API_KEY_3", "a")  # trùng khóa đầu: bỏ
-    monkeypatch.setenv("GEMINI_API_KEY_4", " ")  # rỗng: bỏ
-    assert gemini_keys() == [("", "a"), ("k2", "b"), ("k10", "c")]
-
-
-def test_get_llm_rotates_keys_then_models(monkeypatch, tmp_path: Path):
-    monkeypatch.setenv("GEMINI_API_KEY", "a")
-    monkeypatch.setenv("GEMINI_API_KEY_2", "b")
+    monkeypatch.setenv("GEMINI_API_KEY_2", "b")  # không còn đọc khóa phụ
     cfg = {
         "llm": {
             "provider": "gemini",
@@ -360,42 +352,26 @@ def test_get_llm_rotates_keys_then_models(monkeypatch, tmp_path: Path):
     }
     logs = LogStore(tmp_path / "l.db")
     llm = get_llm(cfg, "chinh", logs=logs)
-    assert [(x.model, x.key_label, x.usage_name) for x in llm.chain] == [
-        ("lite-35", "", "lite-35"),
-        ("lite-35", "k2", "lite-35#k2"),
-        ("lite-31", "", "lite-31"),
-        ("lite-31", "k2", "lite-31#k2"),
-        ("qwen2.5:7b-instruct", "", "qwen2.5:7b-instruct"),
-    ]
-    assert [x.inner.api_key for x in llm.chain[:2]] == ["a", "b"]
-    # chuyên gia: cùng model qua các khóa, không sang model khác
+    assert [x.usage_name for x in llm.chain] == ["lite-35", "lite-31", "qwen2.5:7b-instruct"]
+    assert [x.inner.api_key for x in llm.chain[:2]] == ["a", "a"]
     expert = get_llm(cfg, "chuyen_gia", logs=logs)
-    assert [(x.model, x.key_label) for x in expert.chain] == [("flash-36", ""), ("flash-36", "k2")]
+    assert [x.model for x in expert.chain] == ["flash-36"]  # chuyên gia không có dự phòng
 
-    # khóa 1 hết lượt (đếm local) → khóa 2 cùng model, đếm riêng
-    for x in llm.chain[:2]:
-        x.inner = FakeLLM([LLMResponse(text=x.key_label or "k1")], model="lite-35")
+    # model chính hết lượt (đếm local) → model dự phòng, đếm riêng
+    for x, name in zip(llm.chain[:2], ("lite-35", "lite-31"), strict=True):
+        x.inner = FakeLLM([LLMResponse(text=name)], model=name)
     q = [{"role": "user", "content": "q"}]
     logs.add_usage(pacific_day(), "gemini", "lite-35", 0, 0)
-    assert llm.call(q).text == "k2"
-    assert logs.usage(pacific_day(), "gemini") == {"lite-35": 1, "lite-35#k2": 1}
+    assert llm.call(q).text == "lite-31"
+    assert logs.usage(pacific_day(), "gemini") == {"lite-35": 1, "lite-31": 1}
     assert llm.switches[0]["model"] == "gemini/lite-35"
 
 
-def test_gemini_raw_only_for_same_key():
-    msg = {
-        "role": "assistant",
-        "content": "",
-        "tool_calls": [{"id": "c", "name": "t", "args": {}}],
-        "_raw": [{"functionCall": {"name": "t", "args": {}}, "thoughtSignature": "s"}],
-        "_provider": "gemini",
-        "_model": "m",
-        "_key": "",
-    }
-    _, same = GeminiLLM.convert([msg], "m", "")
-    assert same[0]["parts"][0]["thoughtSignature"] == "s"
-    _, other_key = GeminiLLM.convert([msg], "m", "k2")
-    assert other_key[0]["parts"][0]["thoughtSignature"] == FOREIGN_SIGNATURE
+def test_get_llm_needs_gemini_key(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr("agent.llm.load_dotenv", lambda *a, **k: None)
+    with pytest.raises(LLMError, match="GEMINI_API_KEY"):
+        get_llm({"llm": {"provider": "gemini", "gemini_model": "m"}}, "chinh")
 
 
 def test_tracked_cached_fallback(tmp_path: Path):
@@ -418,3 +394,8 @@ def test_tracked_cached_fallback(tmp_path: Path):
     b = cached.call([{"role": "user", "content": "q"}], tools=[TOOL])
     assert not a.cached and b.cached and b.tool_calls == a.tool_calls
     assert len(cache_inner.calls) == 1
+    # Mục cache ghi bởi bản cũ có trường "key" (thời xoay khóa): vẫn đọc được.
+    old = json.dumps({"text": "cu", "tool_calls": [], "provider": "f", "model": "m", "key": "k2"})
+    q2 = [{"role": "user", "content": "q2"}]
+    logs.cache_put(_cache_key("fake/m", q2, None, False), old)
+    assert CachedLLM(FakeLLM([], model="m"), logs).call(q2).text == "cu"

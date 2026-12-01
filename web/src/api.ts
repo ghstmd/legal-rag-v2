@@ -1,8 +1,26 @@
 import type { DieuDetail, FinalAnswer, Health, TreeNode, VanBanDetail } from "./types";
 
+/** Lỗi có mã từ API (giới hạn lượt, Turnstile, chế độ công khai): `detail = {ma, thong_bao}`. */
+interface CodedDetail {
+  ma: string;
+  thong_bao: string;
+}
+
+function coded(detail: unknown): CodedDetail | null {
+  if (detail && typeof detail === "object" && "ma" in detail && "thong_bao" in detail)
+    return detail as CodedDetail;
+  return null;
+}
+
+async function errorText(r: Response): Promise<{ text: string; ma?: string }> {
+  const detail = (await r.json().catch(() => ({}))).detail;
+  const c = coded(detail);
+  return c ? { text: c.thong_bao, ma: c.ma } : { text: `${r.status}: ${detail ?? r.statusText}` };
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`${r.status}: ${(await r.json().catch(() => ({}))).detail ?? r.statusText}`);
+  if (!r.ok) throw new Error((await errorText(r)).text);
   return r.json() as Promise<T>;
 }
 
@@ -46,7 +64,8 @@ export interface ChatHandlers {
   onToken: (text: string) => void;
   onUi: (ev: { loai: string; doc_id: string; dieu?: string | null }) => void;
   onDone: (final: FinalAnswer) => void;
-  onError: (msg: string) => void;
+  /** `ma` có khi API từ chối câu hỏi có lý do (qua_nhanh, het_luot_ngay, turnstile…). */
+  onError: (msg: string, ma?: string) => void;
 }
 
 /** POST /api/chat và đọc luồng SSE (EventSource không hỗ trợ POST nên tự đọc). */
@@ -55,17 +74,18 @@ export async function chat(
   history: { hoi: string; dap?: string }[],
   sessionId: string,
   h: ChatHandlers,
+  turnstile?: string | null,
   signal?: AbortSignal,
 ): Promise<void> {
   const r = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cau_hoi: question, session_id: sessionId, lich_su: history }),
+    body: JSON.stringify({ cau_hoi: question, session_id: sessionId, lich_su: history, turnstile }),
     signal,
   });
   if (!r.ok || !r.body) {
-    const detail = (await r.json().catch(() => ({}))).detail ?? r.statusText;
-    h.onError(`${r.status}: ${detail}`);
+    const e = await errorText(r);
+    h.onError(e.text, e.ma);
     return;
   }
   const reader = r.body.getReader();

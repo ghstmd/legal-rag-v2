@@ -21,7 +21,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -75,7 +75,6 @@ class LLMResponse:
     model: str = ""
     raw: Any = None
     cached: bool = False
-    key: str = ""  # nhãn khóa API đã dùng (Gemini có nhiều khóa), không phải khóa
 
     def as_message(self) -> dict[str, Any]:
         """Tin nhắn assistant để nối vào hội thoại."""
@@ -86,7 +85,6 @@ class LLMResponse:
             "_raw": self.raw,
             "_provider": self.provider,
             "_model": self.model,
-            "_key": self.key,
         }
 
 
@@ -249,39 +247,12 @@ def _gemini_schema(schema: dict[str, Any]) -> dict[str, Any]:
 FOREIGN_SIGNATURE = "skip_thought_signature_validator"
 
 
-_KEY_VAR_RE = re.compile(r"^GEMINI_API_KEY(?:_(\d+))?$")
-
-
-def gemini_keys() -> list[tuple[str, str]]:
-    """Các khóa Gemini trong môi trường, theo thứ tự: (nhãn, khóa).
-
-    GEMINI_API_KEY có nhãn "" (giữ tên đếm lượt cũ), GEMINI_API_KEY_2 có nhãn "k2", … Nhãn theo
-    tên biến nên đổi thứ tự trong .env không làm lệch bộ đếm. Khóa trùng nhau chỉ lấy một lần.
-    """
-    found: list[tuple[int, str, str]] = []
-    for name, value in os.environ.items():
-        m = _KEY_VAR_RE.match(name)
-        if m and value.strip():
-            n = int(m.group(1) or 1)
-            found.append((n, "" if m.group(1) is None else f"k{n}", value.strip()))
-    out: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for _, label, key in sorted(found):
-        if key not in seen:
-            seen.add(key)
-            out.append((label, key))
-    return out
-
-
 class GeminiLLM:
     provider = "gemini"
     BASE = "https://generativelanguage.googleapis.com/v1beta"
 
-    def __init__(
-        self, model: str, api_key: str | None = None, timeout: float = 120.0, key_label: str = ""
-    ):
+    def __init__(self, model: str, api_key: str | None = None, timeout: float = 120.0):
         self.model = model
-        self.key_label = key_label
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         if not self.api_key:
             raise LLMError("thiếu GEMINI_API_KEY trong .env")
@@ -289,14 +260,13 @@ class GeminiLLM:
 
     @staticmethod
     def convert(
-        messages: list[dict[str, Any]], model: str | None = None, key: str | None = None
+        messages: list[dict[str, Any]], model: str | None = None
     ) -> tuple[str | None, list[dict[str, Any]]]:
         """Đổi hội thoại sang contents của Gemini.
 
-        Phần gốc (_raw, có thoughtSignature) chỉ gửi lại cho đúng model và đúng khóa API đã sinh
-        ra nó: chữ ký gắn với model (và có thể với dự án của khóa). Lượt do model hoặc khóa khác
-        sinh (khi chuyển sang dự phòng) thì dựng lại, với chữ ký giả mà Gemini chấp nhận cho lời
-        gọi hàm không do nó sinh ra.
+        Phần gốc (_raw, có thoughtSignature) chỉ gửi lại cho đúng model đã sinh ra nó: chữ ký gắn
+        với model. Lượt do model khác sinh (khi chuyển sang dự phòng) thì dựng lại, với chữ ký giả
+        mà Gemini chấp nhận cho lời gọi hàm không do nó sinh ra.
         """
         system = None
         contents: list[dict[str, Any]] = []
@@ -307,9 +277,7 @@ class GeminiLLM:
             elif role == "user":
                 contents.append({"role": "user", "parts": [{"text": m["content"]}]})
             elif role == "assistant":
-                same = (model is None or m.get("_model") in (None, model)) and (
-                    key is None or m.get("_key", "") == key
-                )
+                same = model is None or m.get("_model") in (None, model)
                 if m.get("_provider") == "gemini" and m.get("_raw") and same:
                     parts = m["_raw"]
                 else:
@@ -346,7 +314,7 @@ class GeminiLLM:
         temperature: float = 0.0,
         max_tokens: int = 4096,
     ) -> LLMResponse:
-        system, contents = self.convert(messages, self.model, self.key_label)
+        system, contents = self.convert(messages, self.model)
         body: dict[str, Any] = {
             "contents": contents,
             "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens},
@@ -389,7 +357,6 @@ class GeminiLLM:
             provider=self.provider,
             model=self.model,
             raw=parts,
-            key=self.key_label,
         )
 
     def grounded_search(self, query: str) -> dict[str, Any]:
@@ -649,10 +616,6 @@ class FakeLLM:
 # --------------------------------------------------------------------------- đếm lượt, cache, dự p
 
 
-def usage_name(model: str, key_label: str = "") -> str:
-    return f"{model}#{key_label}" if key_label else model
-
-
 class TrackedLLM:
     """Đếm lượt gọi theo ngày (giờ Thái Bình Dương) và chặn khi chạm hạn mức."""
 
@@ -662,9 +625,7 @@ class TrackedLLM:
         self.daily_limit = daily_limit
         self.provider = inner.provider
         self.model = inner.model
-        self.key_label = getattr(inner, "key_label", "")
-        # Tên đếm lượt: model, kèm nhãn khóa nếu không phải khóa đầu ("gemini-…#k2").
-        self.usage_name = usage_name(self.model, self.key_label)
+        self.usage_name = self.model
 
     def used_today(self) -> int:
         if self.logs is None:
@@ -717,7 +678,9 @@ class CachedLLM:
         if hit:
             d = json.loads(hit)
             d["tool_calls"] = [ToolCall(**c) for c in d["tool_calls"]]
-            return LLMResponse(**d, cached=True)
+            # Bỏ trường bản cũ từng ghi ("key" thời xoay khóa), để cache cũ vẫn dùng được.
+            known = {f.name for f in fields(LLMResponse)} - {"cached"}
+            return LLMResponse(**{k: v for k, v in d.items() if k in known}, cached=True)
         r = self.inner.call(messages, tools, json_mode, temperature, max_tokens)
         d = asdict(r)
         d.pop("cached", None)
@@ -783,12 +746,12 @@ class FallbackLLM:
             self.active = llm
             return r
         if quota is not None and isinstance(last, KeyInvalid):
-            raise quota  # khóa còn lại hết lượt: báo hết lượt, khóa lỗi đã ghi trong switches
+            raise quota  # có model đã hết lượt: báo hết lượt, khóa lỗi đã ghi trong switches
         raise last or QuotaExceeded("mọi model đều đã hết lượt hôm nay")
 
     def _note(self, llm: Any, kind: str, e: Exception) -> None:
         if len(self.chain) > 1:
-            name = usage_name(llm.model, getattr(llm, "key_label", ""))
+            name = llm.model
             self.switches.append(
                 {
                     "model": f"{llm.provider}/{name}",
@@ -890,11 +853,10 @@ def make_provider(
     model: str,
     llm_cfg: dict[str, Any] | None = None,
     api_key: str | None = None,
-    key_label: str = "",
 ) -> Any:
     llm_cfg = llm_cfg or {}
     if provider == "gemini":
-        return GeminiLLM(model, api_key=api_key, key_label=key_label)
+        return GeminiLLM(model, api_key=api_key)
     if provider == "claude":
         return ClaudeLLM(model)
     if provider == "ollama":
@@ -918,9 +880,8 @@ def get_llm(
 ) -> Any:
     """LLM cho một vai trò (chinh | chuyen_gia | cham), đã bọc đếm lượt, cache, dự phòng.
 
-    Chuỗi gọi: model của vai trò với từng khóa Gemini (GEMINI_API_KEY, GEMINI_API_KEY_2…), rồi
-    (chỉ vai trò chính) từng model trong `fallback`, mỗi model Gemini cũng qua đủ các khóa. Mỗi
-    cặp model–khóa đếm lượt riêng.
+    Chuỗi gọi: model của vai trò, rồi (chỉ vai trò chính) từng model trong `fallback`. Gemini chỉ
+    dùng một khóa (GEMINI_API_KEY); mỗi model đếm lượt riêng.
     """
     load_dotenv()
     llm_cfg = cfg.get("llm", {})
@@ -930,29 +891,21 @@ def get_llm(
     if not model:
         raise LLMError(f"config thiếu model cho {role} ({provider})")
 
-    def wrap(p: str, m: str, api_key: str | None = None, label: str = "") -> Any:
-        inner: Any = make_provider(p, m, llm_cfg, api_key=api_key, key_label=label)
+    def wrap(p: str, m: str) -> Any:
+        inner: Any = make_provider(p, m, llm_cfg)
         limit = llm_cfg.get(f"{p}_daily_limit")
         inner = TrackedLLM(inner, logs, int(limit) if limit else None)
         if cache and logs is not None:
             inner = CachedLLM(inner, logs)
         return inner
 
-    def wrap_all(p: str, m: str) -> list[Any]:
-        if p != "gemini":
-            return [wrap(p, m)]
-        keys = gemini_keys()
-        if not keys:
-            raise LLMError("thiếu GEMINI_API_KEY trong .env")
-        return [wrap(p, m, key, label) for label, key in keys]
-
-    chain = wrap_all(provider, model)
+    chain = [wrap(provider, model)]
     if role == "chinh":
         for p, m in fallback_chain(llm_cfg):
             if (p, m) == (provider, model):
                 continue
             try:
-                chain += wrap_all(p, m)
+                chain.append(wrap(p, m))
             except LLMError:  # thiếu khóa hoặc provider lạ: bỏ qua mục này
                 continue
     return FallbackLLM(chain[0], chain[1:])

@@ -74,6 +74,7 @@ export default function AnswerCard({
         </details>
       )}
       {msg.error && <p className="error">Lỗi: {msg.error}</p>}
+      {msg.notice && <p className="notice">{msg.notice}</p>}
       {(f?.markdown || msg.text) && (
         <div className="md">
           <ReactMarkdown>{body(f?.markdown ?? msg.text)}</ReactMarkdown>

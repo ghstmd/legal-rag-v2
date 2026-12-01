@@ -78,7 +78,7 @@ class Agent:
         self.expert = expert
         self.web = web
         self.embed = embed
-        self.tools = tool_specs()
+        self.tools = [t for t in tool_specs() if t.name not in self.cfg.tat_tool]
 
     def answer(
         self,
@@ -321,10 +321,35 @@ def build_agent(
     return Agent(store, graph, llm, agent_cfg, expert=expert, web=web, embed=embed)
 
 
+def deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    """Gộp `over` vào bản sao của `base`: bảng gộp đệ quy, list và giá trị khác thay hẳn."""
+    out = dict(base)
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
 def load_config(path: Path | None = None) -> dict[str, Any]:
+    """config.toml, ghi đè bằng `path` hoặc file trong biến CONFIG (ví dụ config.public.toml).
+
+    File ghi đè chỉ cần chứa phần khác; đường dẫn tương đối tính từ thư mục gốc của repo.
+    """
+    import os
     import tomllib
 
     from ingest.download import DEFAULT_CONFIG
 
-    with (path or DEFAULT_CONFIG).open("rb") as f:
-        return tomllib.load(f)
+    with DEFAULT_CONFIG.open("rb") as f:
+        cfg = tomllib.load(f)
+    over = path or (Path(os.environ["CONFIG"]) if os.environ.get("CONFIG") else None)
+    if over is None:
+        return cfg
+    if not over.is_absolute() and not over.exists():
+        over = DEFAULT_CONFIG.parent / over
+    if over.resolve() == DEFAULT_CONFIG.resolve():
+        return cfg
+    with over.open("rb") as f:
+        return deep_merge(cfg, tomllib.load(f))

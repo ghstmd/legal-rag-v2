@@ -41,8 +41,8 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
   lời gọi để chạy lại eval không tốn lượt. Chuỗi dự phòng `gemini-3.5-flash-lite` →
   `gemini-3.1-flash-lite` → Ollama: mỗi model Gemini có hạn mức ngày riêng, hết lượt thì bỏ model đó
   tới hết ngày, quá tải (503) thì chỉ bỏ qua lượt gọi đó, khóa bị từ chối (401/403) thì bỏ khóa đó
-  tới hết phiên. Khóa dự phòng (`GEMINI_API_KEY_2`, …) được thử khi khóa trước lỗi, đếm lượt riêng
-  từng cặp model–khóa. Chuyển model hoặc khóa giữa một câu thì không gửi lại `thoughtSignature` cũ
+  tới hết phiên. Chỉ dùng một khóa (`GEMINI_API_KEY`), mỗi model đếm lượt riêng. Chuyển model
+  giữa một câu thì không gửi lại `thoughtSignature` cũ
   (chữ ký gắn với từng model) mà dùng chữ ký giả Gemini chấp nhận. Eval không dùng dự phòng, để mỗi
   báo cáo chỉ có một model. Không dùng bí danh (`gemini-flash-latest`) vì model đằng sau có thể đổi,
   làm số liệu eval không lặp lại được.
@@ -266,5 +266,5 @@ vi, p50 3,2 s, p95 4,1 s, không câu nào chờ giới hạn lượt. Hai lần
   nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả
   ba dự án phụ bị Google vô hiệu (401 `ACCOUNT_STATE_INVALID`, 403 `CONSUMER_SUSPENDED`). Điều
   khoản Gemini API không cho lách giới hạn sử dụng, nên dự án chỉ dùng một khóa; muốn nhanh hơn
-  thì bật trả phí. Code vẫn giữ khóa dự phòng và bỏ qua khóa bị từ chối, để một khóa hỏng không
-  làm dừng cả câu.
+  thì bật trả phí. Code đã gỡ phần đọc khóa phụ; khóa bị từ chối thì chuyển sang model dự phòng
+  (Ollama), để một khóa hỏng không làm dừng cả câu.

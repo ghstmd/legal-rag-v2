@@ -12,6 +12,13 @@ function StaleNote({ muc, ly_do }: { muc: string | null; ly_do: { so_hieu?: stri
   );
 }
 
+const EDGE_LABEL: Record<string, string> = {
+  SUA_DOI: "sửa đổi",
+  THAY_THE: "thay thế",
+  BAI_BO: "bãi bỏ",
+  HUONG_DAN: "hướng dẫn",
+};
+
 const HEADING = /^(Điều\s+\d+[a-zđ]?\s*[.:]|Chương\s|CHƯƠNG\s|Mục\s|MỤC\s)/;
 const BLOCK_START = /^(Điều\s+\d|Chương\s|CHƯƠNG\s|Mục\s|MỤC\s|Phần\s|PHẦN\s|\d+\.\s|[a-zđ]\)\s|[-–+•]\s)/;
 
@@ -107,7 +114,17 @@ function DieuView({ id, onOpen }: { id: string; onOpen: (p: Panel) => void }) {
   );
 }
 
-function VanBanView({ id, dieu, onOpen }: { id: string; dieu?: string | null; onOpen: (p: Panel) => void }) {
+function VanBanView({
+  id,
+  dieu,
+  publicMode,
+  onOpen,
+}: {
+  id: string;
+  dieu?: string | null;
+  publicMode: boolean;
+  onOpen: (p: Panel) => void;
+}) {
   const [d, setD] = useState<VanBanDetail | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -116,8 +133,9 @@ function VanBanView({ id, dieu, onOpen }: { id: string; dieu?: string | null; on
     setD(null);
     setText(null);
     api.vanBan(id).then(setD).catch((e: Error) => setErr(e.message));
-    api.toanVan(id).then((r) => setText(r.noi_dung_md)).catch(() => setText(""));
-  }, [id]);
+    // Bản công khai không hiển thị toàn văn (bản quyền thuvienphapluat.vn): chỉ metadata và liên kết.
+    if (!publicMode) api.toanVan(id).then((r) => setText(r.noi_dung_md)).catch(() => setText(""));
+  }, [id, publicMode]);
   const lines = useMemo(() => reflow(text ?? ""), [text]);
   useEffect(() => {
     if (!dieu || !box.current) return;
@@ -151,7 +169,7 @@ function VanBanView({ id, dieu, onOpen }: { id: string; dieu?: string | null; on
               <button className="link" onClick={() => onOpen({ kind: "van_ban", id: x.id })}>
                 {x.loai} {x.so_hieu}
               </button>{" "}
-              ({x.loai_canh.toLowerCase().replace("_", " ")})
+              ({EDGE_LABEL[x.loai_canh] ?? x.loai_canh.toLowerCase()})
             </span>
           ))}
         </p>
@@ -163,24 +181,38 @@ function VanBanView({ id, dieu, onOpen }: { id: string; dieu?: string | null; on
           </a>
         )}
       </div>
-      <div className="fulltext" ref={box}>
-        {text === null && <p className="muted">Đang tải toàn văn…</p>}
-        {text === "" && <p className="muted">Không có toàn văn.</p>}
-        {lines.map((line, i) => {
-          const m = line.match(/^\s*Điều\s+(\d+[a-zđ]?)\s*[.:]/);
-          const hit = m && dieu && m[1] === String(dieu);
-          return (
-            <p key={i} data-dieu={m?.[1]} className={hit ? "hit" : undefined}>
-              {line}
-            </p>
-          );
-        })}
-      </div>
+      {publicMode ? (
+        <p className="muted">Bản công khai không hiển thị toàn văn. Xem văn bản đầy đủ qua liên kết ở trên.</p>
+      ) : (
+        <div className="fulltext" ref={box}>
+          {text === null && <p className="muted">Đang tải toàn văn…</p>}
+          {text === "" && <p className="muted">Không có toàn văn.</p>}
+          {lines.map((line, i) => {
+            const m = line.match(/^\s*Điều\s+(\d+[a-zđ]?)\s*[.:]/);
+            const hit = m && dieu && m[1] === String(dieu);
+            return (
+              <p key={i} data-dieu={m?.[1]} className={hit ? "hit" : undefined}>
+                {line}
+              </p>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
-export default function SidePanel({ panel, onOpen, onClose }: { panel: Panel; onOpen: (p: Panel) => void; onClose: () => void }) {
+export default function SidePanel({
+  panel,
+  publicMode,
+  onOpen,
+  onClose,
+}: {
+  panel: Panel;
+  publicMode: boolean;
+  onOpen: (p: Panel) => void;
+  onClose: () => void;
+}) {
   if (!panel) {
     return (
       <div className="panel-empty muted">
@@ -196,7 +228,7 @@ export default function SidePanel({ panel, onOpen, onClose }: { panel: Panel; on
       {panel.kind === "dieu" ? (
         <DieuView id={panel.id} onOpen={onOpen} />
       ) : (
-        <VanBanView id={panel.id} dieu={panel.dieu} onOpen={onOpen} />
+        <VanBanView id={panel.id} dieu={panel.dieu} publicMode={publicMode} onOpen={onOpen} />
       )}
     </div>
   );

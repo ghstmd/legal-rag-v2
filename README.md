@@ -55,7 +55,29 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make eval` | Eval agent 300 câu, theo lô 60 câu, chạy lại để làm tiếp |
 | `make serve` | API và giao diện ở cổng 8000 |
 | `make demo` | 10 câu demo qua API đang chạy: kiểm tra hành vi, đo p50/p95 ([kịch bản](docs/demo.md)) |
-| `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước) |
+| `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước); chỉ để thử, không có SSE |
+
+## Chế độ công khai
+
+`CONFIG=config.public.toml make serve` bật các giới hạn cần khi cho người lạ dùng. File này chỉ
+chứa phần khác và được gộp lên `config.toml` (cũng dùng được với `--config` của các lệnh eval).
+
+- **Giới hạn lượt** (`[public]`): 3 câu mỗi phút và 20 câu mỗi ngày cho mỗi IP, giới hạn theo phiên
+  (`session_max_questions`), và ngừng nhận câu mới khi lượt Gemini còn lại trong ngày (model chính
+  cộng dự phòng) dưới `du_tru`. Câu bị từ chối trả 429 kèm mã (`qua_nhanh`, `het_luot_ngay_ip`,
+  `het_luot_phien`, `het_luot_ngay`) và thông báo tiếng Việt; ngày tính theo hạn mức Gemini, làm mới
+  lúc 15:00 giờ Việt Nam.
+- **IP thật** sau Tailscale Funnel: chỉ tin `X-Forwarded-For` khi kết nối tới từ `proxy_tin_cay`
+  (Funnel proxy tới 127.0.0.1 và ghi đè header này). Bộ đếm chỉ giữ IP đã băm với muối đổi mỗi ngày,
+  trong RAM.
+- **Ẩn và chặn:** không có `/docs`, `/redoc`, `/openapi.json`; toàn văn văn bản gốc
+  (`/api/van-ban/{id}/toan-van`) trả 403 vì thuộc bản quyền thuvienphapluat.vn; khung bên chỉ hiện
+  metadata kèm liên kết bản gốc; tool `mo_van_ban_goc` bị tắt (`[agent] tat_tool`). Agent vẫn đọc được
+  văn bản gốc bằng `doc_van_ban`. Model dự phòng chỉ còn `gemini-3.1-flash-lite` (máy chủ chỉ có CPU).
+- **Turnstile** của Cloudflare (tùy chọn): đặt `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` trong `.env`
+  thì câu đầu của mỗi phiên phải qua xác minh.
+- **Quyền riêng tư:** lần đầu mở trang có hộp thông báo rằng câu hỏi được gửi tới Google Gemini gói
+  miễn phí; trang `/quyen-rieng-tu` nói rõ lưu gì, lưu bao lâu và cách xin xóa.
 
 ## Cách hoạt động
 

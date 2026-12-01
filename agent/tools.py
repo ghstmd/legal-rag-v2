@@ -613,7 +613,7 @@ def run_tool(ctx: ToolContext, name: str, args: dict[str, Any]) -> tuple[dict[st
     """Chạy tool; lỗi trả về dạng {"loi": …} để model tự sửa. Trả (kết quả, ms)."""
     t0 = time.monotonic()
     entry = TOOLS.get(name)
-    if entry is None:
+    if entry is None or name in ctx.cfg.tat_tool:
         return {"loi": f"không có tool {name!r}"}, 0
     fn, spec = entry
     allowed = set(spec.parameters["properties"])
@@ -646,4 +646,7 @@ def summarize_result(name: str, res: dict[str, Any]) -> str:
         return "đọc " + ", ".join(d["ten"][:60] for d in res.get("dieu", []))
     if name == "duyet_cay":
         return f"{len(res.get('con', []))} nút con của {res.get('nut')}"
+    if name == "doc_van_ban":  # không đưa đoạn toàn văn vào log và sự kiện gửi giao diện
+        doc = f"{res.get('loai') or ''} {res.get('so_hieu') or res.get('id')}".strip()
+        return f"đọc {doc} ({res.get('cach_lay')})"
     return _clip(json.dumps(res, ensure_ascii=False), 200)

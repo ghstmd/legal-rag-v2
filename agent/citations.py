@@ -195,7 +195,7 @@ def render_markdown(
             m = cite_meta.get(cid, {})
             label = m.get("ten") or cid
             if cid.startswith("vb:"):
-                label += " (văn bản gốc)"
+                label = (f"[{label}]({m['url']})" if m.get("url") else label) + " (văn bản gốc)"
             lines.append(f"{i}. {label}")
     if web:
         lines += ["", "**Nguồn web, chưa kiểm chứng:**"]

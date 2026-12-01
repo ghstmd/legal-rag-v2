@@ -1,0 +1,27 @@
+# Chế độ công khai: ghi đè lên config.toml, chỉ chứa phần khác.
+#   CONFIG=config.public.toml make serve
+# Đổi file này (danh sách tool, model) thì chạy lại eval-quick với cùng CONFIG.
+
+[llm]
+# Máy chủ chỉ có CPU: Qwen 7B qua Ollama quá chậm để làm dự phòng. Ollama vẫn dùng cho vector câu
+# hỏi bge-m3 ([embed]), chạy được trên CPU.
+fallback = ["gemini:gemini-3.1-flash-lite"]
+
+[agent]
+# Toàn văn văn bản gốc thuộc bản quyền thuvienphapluat.vn: không mở ở khung bên cho người dùng.
+# doc_van_ban vẫn cho agent đọc; trích dẫn chỉ hiện số hiệu kèm liên kết bản gốc.
+tat_tool = ["mo_van_ban_goc"]
+
+[public]
+bat = true
+# Số câu mỗi IP (IP đã băm có muối, chỉ giữ trong RAM). Ngày tính theo hạn mức Gemini: làm mới
+# lúc 15:00 giờ Việt Nam.
+ip_moi_phut = 3
+ip_moi_ngay = 20
+# Còn ít hơn bấy nhiêu lượt Gemini trong ngày (model chính và dự phòng cộng lại) thì ngừng nhận câu
+# mới, để còn lượt cho các câu đang hỏi dở.
+du_tru = 40
+# Chỉ tin X-Forwarded-For và Tailscale-Funnel-Request khi kết nối tới từ các địa chỉ này (Tailscale
+# Funnel proxy tới 127.0.0.1). Chạy trong Docker thì kết nối tới từ gateway của bridge: thêm dải đó
+# (kiểm ở bước triển khai A2).
+proxy_tin_cay = ["127.0.0.1/32", "::1/128"]
