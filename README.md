@@ -1,9 +1,13 @@
 # Legal RAG v2
 
-Trợ lý hỏi đáp pháp luật tiếng Việt, chạy trên localhost. Một agent tự chọn công cụ để tra
-Bộ pháp điển và toàn văn văn bản gốc, rồi trả lời kèm trích dẫn tới từng Điều. Trích dẫn được
-kiểm tra bằng code: chỉ điều agent đã thực sự đọc trong phiên mới được trích. Điều có thể đã bị
-văn bản mới hơn thay thế, bãi bỏ hoặc sửa đổi được gắn cảnh báo.
+Trợ lý hỏi đáp pháp luật tiếng Việt. Một agent tự chọn công cụ để tra Bộ pháp điển và toàn văn
+văn bản gốc, rồi trả lời kèm trích dẫn tới từng Điều. Trích dẫn được kiểm tra bằng code: chỉ điều
+agent đã thực sự đọc trong phiên mới được trích. Điều có thể đã bị văn bản mới hơn thay thế, bãi bỏ
+hoặc sửa đổi được gắn cảnh báo.
+
+Chạy trên localhost, hoặc mở công khai từ một máy ở nhà qua Tailscale Funnel với chi phí 0 đ. Bản
+công khai có giới hạn lượt theo IP, thông báo quyền riêng tư, hạn lưu 90 ngày. Người dùng gửi phản
+hồi 👍/👎, quản trị viên phân loại ở `/quan-tri` và xuất thành ứng viên cho bộ eval.
 
 Bản demo cho CV. Nội dung do AI tạo, không phải tư vấn pháp lý.
 
@@ -32,8 +36,9 @@ Compose kèm Postgres cho dữ liệu người dùng (xem mục bên dưới), a
 ```bash
 cp .env.example .env       # điền GEMINI_API_KEY và PG_PASSWORD
 docker compose up
-# tùy chọn, cần GPU NVIDIA:
-docker compose --profile ollama up -d && docker compose exec ollama ollama pull bge-m3
+# tùy chọn: Ollama trong compose để xếp lại theo nghĩa
+docker compose --profile ollama up -d && docker compose exec ollama ollama pull bge-m3          # GPU NVIDIA
+docker compose --profile ollama-cpu up -d && docker compose exec ollama-cpu ollama pull bge-m3  # chỉ CPU
 ```
 
 `/health` cho biết `xep_lai_theo_nghia`: `tat`, `chua_dung` (chưa tìm lần nào), `ok`, hoặc `loi`
@@ -79,13 +84,19 @@ chứa phần khác và được gộp lên `config.toml` (cũng dùng được 
   cộng dự phòng) dưới `du_tru`. Câu bị từ chối trả 429 kèm mã (`qua_nhanh`, `het_luot_ngay_ip`,
   `het_luot_phien`, `het_luot_ngay`) và thông báo tiếng Việt; ngày tính theo hạn mức Gemini, làm mới
   lúc 15:00 giờ Việt Nam.
-- **IP thật** sau Tailscale Funnel: chỉ tin `X-Forwarded-For` khi kết nối tới từ `proxy_tin_cay`
-  (Funnel proxy tới 127.0.0.1 và ghi đè header này). Bộ đếm chỉ giữ IP đã băm với muối đổi mỗi ngày,
-  trong RAM.
+- **IP thật** sau Tailscale Funnel: chỉ tin `X-Forwarded-For` khi kết nối tới từ `proxy_tin_cay`.
+  - Funnel proxy tới 127.0.0.1 và ghi đè header này; hành vi này đọc từ mã nguồn tailscaled, vì tài
+    liệu không ghi.
+  - Trong Docker, kết nối đi vào từ gateway cố định 172.30.77.1 của mạng compose.
+  - Bộ đếm chỉ giữ IP đã băm với muối đổi mỗi ngày, trong RAM.
 - **Ẩn và chặn:** không có `/docs`, `/redoc`, `/openapi.json`; toàn văn văn bản gốc
   (`/api/van-ban/{id}/toan-van`) trả 403 vì thuộc bản quyền thuvienphapluat.vn; khung bên chỉ hiện
   metadata kèm liên kết bản gốc; tool `mo_van_ban_goc` bị tắt (`[agent] tat_tool`). Agent vẫn đọc được
   văn bản gốc bằng `doc_van_ban`. Model dự phòng chỉ còn `gemini-3.1-flash-lite` (máy chủ chỉ có CPU).
+- **Eval-quick với cấu hình này** đạt so với baseline: Recall@20 0,602, precision trích dẫn 0,650,
+  hành vi đúng 0,950, ý chính 0,672, p95 9,7 s (`eval/reports/2026-12-01-204206d-agent-quick.json`).
+- **SSE bị đệm:** nếu 10 giây chưa có sự kiện đầu, giao diện hỏi các câu sau bằng
+  `/api/chat?stream=0` (một JSON khi xong).
 - **Turnstile** của Cloudflare (tùy chọn): đặt `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` trong `.env`
   thì câu đầu của mỗi phiên phải qua xác minh.
 - **Quyền riêng tư:** lần đầu mở trang có hộp thông báo rằng câu hỏi được gửi tới Google Gemini gói
@@ -160,7 +171,8 @@ một trong 11 tool: `tim_kiem`, `duyet_cay`, `doc_dieu`, `lien_quan`, `van_ban`
 60.000 token đầu vào, 12 lượt LLM. Câu trả lời cuối là JSON gồm các ý và id trích dẫn. Code kiểm
 tra mọi id đã được đọc và mọi ý về luật đều có căn cứ; sai thì cho model sửa một lần, còn sai thì
 bỏ ý đó và nói rõ. Model chính hết lượt gói miễn phí trong ngày thì chuyển lần lượt sang
-`gemini-3.1-flash-lite` (hạn mức riêng) rồi Ollama (`fallback` trong `config.toml`).
+`gemini-3.1-flash-lite` (hạn mức riêng) rồi Ollama (`fallback` trong `config.toml`; bản công khai
+bỏ Ollama vì máy chủ chỉ có CPU).
 
 **Cờ lỗi thời** (`engine/graph.py`): điều bị gắn cờ khi văn bản gốc của nó bị một văn bản khác
 trong bộ vbpl thay thế, bãi bỏ hoặc sửa đổi (tìm thấy trong toàn văn), mà văn bản đó chưa có trong
@@ -228,12 +240,16 @@ Chi tiết, độ trễ và giới hạn trong [báo cáo kỹ thuật](docs/bao
 ```
 ingest/    tải HF, đọc pháp điển, khớp văn bản vbpl
 pipeline/  build_db, summarize_nodes, embed_nodes, make_eval
-engine/    store (SQLite), graph (RAM), search (FTS5), vectors (xếp lại theo nghĩa), dong_nghia.tsv
+engine/    store (legal.db, logs.db), userstore (Postgres hoặc user.db), graph (RAM), search (FTS5),
+           vectors (xếp lại theo nghĩa), dong_nghia.tsv
 agent/     llm, tools, loop, policies, citations, web, cli, prompts/*.md
-api/       main (FastAPI), sse, quota
+api/       main (FastAPI), sse, quota, client_ip, turnstile, admin (/quan-tri)
+db/        migrations/NNNN_*.sql, migrate, import_logs, don_du_lieu
 web/       Vite + React
-eval/      datasets, run_eval, metrics, judge, regress, report_page, phan_tich_truot, reports/
-tests/     fixtures nhỏ, chạy không cần dữ liệu thật
+eval/      datasets, run_eval, metrics, judge, regress, report_page, phan_tich_truot, phan_hoi_eval,
+           reports/
+docs/      bao_cao_ky_thuat, demo, trien_khai, kien_truc.svg
+tests/     fixtures nhỏ, chạy không cần dữ liệu thật; phần Postgres cần TEST_PG_URL
 ```
 
 Ràng buộc và quy ước: [`CLAUDE.md`](CLAUDE.md). Báo cáo kỹ thuật:
@@ -242,5 +258,9 @@ Ràng buộc và quy ước: [`CLAUDE.md`](CLAUDE.md). Báo cáo kỹ thuật:
 ## Nguồn và bản quyền
 
 Bộ pháp điển do Bộ Tư pháp xây dựng, được khai thác miễn phí. Toàn văn văn bản và hỏi đáp trong
-các bộ `vbpl`, `hdpl` lấy từ thuvienphapluat.vn và thuộc bản quyền của trang đó: dự án chỉ dùng
-trên máy local cho mục đích demo, không phân phối lại; repo chỉ có script tải.
+các bộ `vbpl`, `hdpl` lấy từ thuvienphapluat.vn và thuộc bản quyền của trang đó. Repo chỉ có script
+tải, không phân phối lại dữ liệu.
+
+Bản công khai không hiển thị toàn văn. Agent vẫn đọc văn bản gốc để trả lời, nhưng người dùng chỉ
+thấy số hiệu kèm liên kết tới trang gốc; tool mở toàn văn bị tắt và API toàn văn trả 403. Toàn văn
+chỉ hiện khi chạy trên máy local.

@@ -11,6 +11,9 @@ vi của hệ thống. Kiểm tra trước khi quay: `make serve` rồi `make de
 - Gói Gemini miễn phí giới hạn 15 lượt mỗi phút, mỗi câu dùng 2–5 lượt: hỏi cách nhau khoảng
   20 giây thì không phải chờ. Mỗi lần chạy `make demo` dùng khoảng 25 lượt trong 500 lượt/ngày.
 - d07 là câu hỏi tiếp theo của d06: hỏi trong cùng một cuộc trò chuyện.
+- Quay trên bản công khai (`make public`, `make funnel`, mở URL `*.ts.net`): khung bên chỉ hiện
+  số hiệu và liên kết của văn bản gốc, không có toàn văn. Lần đầu mở trang có hộp thông báo quyền
+  riêng tư, và mỗi IP chỉ được 3 câu mỗi phút: nghỉ khoảng 25 giây giữa các câu.
 
 ## Thứ tự và điểm cần chỉ
 

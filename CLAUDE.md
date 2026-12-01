@@ -3,9 +3,9 @@
 Trợ lý hỏi đáp pháp luật tiếng Việt. Agent tự chọn tool để tra Bộ pháp điển, trả lời có trích dẫn tới từng Điều.
 Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
 
-Giai đoạn 1 (bản demo CV chạy localhost) đã xong, trừ video demo. Giai đoạn 2 đang làm: đưa lên web
-công khai với chi phí 0 đ, và thêm Postgres chỉ cho dữ liệu người dùng cùng tính năng phản hồi. Chi tiết
-ở mục "Giai đoạn 2" bên dưới.
+Giai đoạn 1 (bản demo CV chạy localhost) đã xong, trừ video demo. Giai đoạn 2 đã xong: đưa lên web
+công khai với chi phí 0 đ qua Tailscale Funnel, Postgres chỉ cho dữ liệu người dùng, tính năng phản
+hồi và trang quản trị. Chi tiết ở mục "Giai đoạn 2" bên dưới; cách triển khai ở `docs/trien_khai.md`.
 
 ## Ràng buộc (không tự ý đổi)
 
@@ -53,13 +53,14 @@ công khai với chi phí 0 đ, và thêm Postgres chỉ cho dữ liệu ngườ
 ```
 ingest/    download.py, phapdien.py, vbpl.py
 pipeline/  build_db.py, summarize_nodes.py, embed_nodes.py, make_eval.py
-engine/    store.py, graph.py, search.py, vectors.py, userstore.py (mới)
+engine/    store.py, graph.py, search.py, vectors.py, userstore.py
 agent/     tools.py, loop.py, llm.py, policies.py, citations.py, prompts/*.md
-api/       main.py, sse.py, quota.py, admin.py (mới)
-db/        migrations/NNNN_*.sql, migrate.py (mới, chỉ cho Postgres)
+api/       main.py, sse.py, quota.py, client_ip.py, turnstile.py, admin.py
+db/        migrations/NNNN_*.sql, migrate.py (chỉ Postgres), import_logs.py, don_du_lieu.py
 web/       Vite + React
-eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, demo.py, cham/, demo/, reports/
-docs/      bao_cao_ky_thuat.md, demo.md, trien_khai.md (mới)
+eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, demo.py, phan_hoi_eval.py, cham/, demo/,
+           reports/
+docs/      bao_cao_ky_thuat.md, demo.md, trien_khai.md, kien_truc.svg
 tests/     fixtures/, test_*.py
 data/      không commit, trừ data/summaries.jsonl
 ```
@@ -81,11 +82,10 @@ make demo         # 10 câu demo qua API đang chạy, đo p50/p95 (docs/demo.md
 make serve        # http://localhost:8000 (LLM_PROVIDER=ollama để chạy local)
 make web          # build giao diện vào web/dist
 make tunnel       # Cloudflare quick tunnel: chỉ để thử, không có SSE
-# Giai đoạn 2 (thêm khi làm xong từng phần):
-make pg           # bật Postgres bằng docker compose
-make migrate      # áp dụng db/migrations vào Postgres
-make public       # docker compose với cấu hình công khai (config.public.toml)
-make funnel       # bật Tailscale Funnel tới cổng của app
+make pg           # bật Postgres bằng docker compose (cổng PG_PORT, mặc định 5433)
+make migrate      # áp dụng db/migrations vào Postgres ở USER_DB_URL
+make public       # docker compose với config.public.toml: app, Postgres, Ollama CPU
+make funnel       # bật Tailscale Funnel (cổng 443) tới app ở cổng 8000; make funnel-tat để tắt
 make phan-hoi-eval  # xuất phản hồi sai thành ứng viên eval vào eval/cache/
 make don-du-lieu  # xóa câu hỏi quá hạn lưu
 ```
