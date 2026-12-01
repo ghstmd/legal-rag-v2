@@ -14,6 +14,7 @@ from agent.policies import AgentConfig
 from api.main import create_app
 from engine.graph import Graph
 from engine.store import LogStore, Store
+from engine.userstore import SqliteUserStore
 
 BASE = {
     "llm": {
@@ -70,7 +71,9 @@ def make(fixture_db: Path, tmp_path: Path):
     graph = Graph.load(store)
 
     def build(cfg=PUBLIC, client=LOCAL, **kw):
-        logs = LogStore(tmp_path / f"logs-{len(list(tmp_path.iterdir()))}.db")
+        n = len(list(tmp_path.iterdir()))
+        logs = LogStore(tmp_path / f"logs-{n}.db")
+        users = SqliteUserStore(tmp_path / f"user-{n}.db")
         clock = kw.pop("clock", Clock())
         app = create_app(
             cfg,
@@ -81,10 +84,11 @@ def make(fixture_db: Path, tmp_path: Path):
             web_dist=None,
             clock=clock.now,
             day=clock.day,
+            users=users,
             **kw,
         )
         c = TestClient(app, client=client)
-        c.logs, c.clock = logs, clock
+        c.logs, c.clock, c.users = logs, clock, users
         return c
 
     return build
@@ -163,6 +167,11 @@ def test_real_ip_only_from_trusted_proxy(make):
     assert ask(c, "a9", **{"X-Forwarded-For": "198.51.100.1"})[0] == 429
     assert ask(c, "b0", **{"X-Forwarded-For": "198.51.100.2"})[0] == 200
     # Kết nối thẳng từ máy lạ: header giả không đổi được IP dùng để đếm.
+    # Phiên chỉ lưu IP đã băm, không lưu IP thô.
+    q = c.users.get_query(1)
+    with c.users._tx() as cur:
+        ip_bam = cur.execute("SELECT ip_bam FROM phien").fetchall()
+    assert q["phien_id"] and ip_bam and all(r[0] and "198.51" not in r[0] for r in ip_bam)
     o = make(client=OUTSIDE)
     for i in range(3):
         assert ask(o, f"o{i}", **{"X-Forwarded-For": f"10.0.0.{i}"})[0] == 200

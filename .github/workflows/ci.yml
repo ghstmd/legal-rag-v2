@@ -8,6 +8,23 @@ on:
 jobs:
   python:
     runs-on: ubuntu-latest
+    # Postgres cho bộ test hợp đồng UserStore (tests/test_userstore.py). Cùng phiên bản với compose.
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_PG_URL: postgresql://test:test@localhost:5432/test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

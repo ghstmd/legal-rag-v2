@@ -143,36 +143,6 @@ class Store:
 # --------------------------------------------------------------------------- logs.db
 
 LOG_SCHEMA = """
-CREATE TABLE IF NOT EXISTS queries (
-  id          INTEGER PRIMARY KEY,
-  ts          TEXT NOT NULL,
-  session     TEXT,
-  question    TEXT NOT NULL,
-  answer      TEXT,              -- JSON câu trả lời đã render
-  model       TEXT,
-  prompt      TEXT,              -- phiên bản prompt
-  llm_calls   INTEGER,
-  tokens_in   INTEGER,
-  tokens_out  INTEGER,
-  ms          INTEGER,
-  error       TEXT
-);
-CREATE TABLE IF NOT EXISTS steps (
-  query_id    INTEGER NOT NULL REFERENCES queries(id),
-  n           INTEGER NOT NULL,
-  tool        TEXT NOT NULL,
-  args        TEXT,
-  result      TEXT,              -- tóm tắt kết quả, không lưu toàn bộ
-  ms          INTEGER,
-  PRIMARY KEY (query_id, n)
-);
-CREATE TABLE IF NOT EXISTS feedback (
-  id          INTEGER PRIMARY KEY,
-  ts          TEXT NOT NULL,
-  query_id    INTEGER,
-  dung        INTEGER NOT NULL,  -- 1 đúng, 0 sai
-  ghi_chu     TEXT
-);
 CREATE TABLE IF NOT EXISTS llm_usage (
   day         TEXT NOT NULL,     -- ngày theo giờ Thái Bình Dương (mốc reset của Gemini)
   provider    TEXT NOT NULL,
@@ -195,7 +165,11 @@ def _now() -> str:
 
 
 class LogStore:
-    """Ghi logs.db. Một kết nối, có khóa: lượng ghi nhỏ."""
+    """Ghi logs.db: đếm lượt gọi LLM và cache. Một kết nối, có khóa: lượng ghi nhỏ.
+
+    Câu hỏi, các bước và phản hồi của người dùng nằm ở `engine.userstore`. logs.db cũ còn bảng
+    `queries`, `steps`, `feedback` thì chuyển bằng `python -m db.import_logs`.
+    """
 
     def __init__(self, path: Path | str):
         self.path = Path(path)
@@ -213,63 +187,6 @@ class LogStore:
             cur = self._con.execute(sql, tuple(params))
             self._con.commit()
             return cur
-
-    # ----------------------------------------------------------------- truy vấn
-
-    def log_query(
-        self,
-        question: str,
-        answer: dict[str, Any] | None,
-        steps: list[dict[str, Any]],
-        session: str | None = None,
-        model: str | None = None,
-        prompt: str | None = None,
-        stats: dict[str, Any] | None = None,
-        error: str | None = None,
-    ) -> int:
-        stats = stats or {}
-        with self._lock:
-            cur = self._con.execute(
-                "INSERT INTO queries (ts, session, question, answer, model, prompt, llm_calls, "
-                "tokens_in, tokens_out, ms, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    _now(),
-                    session,
-                    question,
-                    json.dumps(answer, ensure_ascii=False) if answer is not None else None,
-                    model,
-                    prompt,
-                    stats.get("llm_calls"),
-                    stats.get("tokens_in"),
-                    stats.get("tokens_out"),
-                    stats.get("ms"),
-                    error,
-                ),
-            )
-            qid = int(cur.lastrowid or 0)
-            self._con.executemany(
-                "INSERT INTO steps (query_id, n, tool, args, result, ms) VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        qid,
-                        i,
-                        s.get("tool", ""),
-                        json.dumps(s.get("args"), ensure_ascii=False),
-                        (s.get("tom_tat") or "")[:2000],
-                        s.get("ms"),
-                    )
-                    for i, s in enumerate(steps, 1)
-                ],
-            )
-            self._con.commit()
-            return qid
-
-    def add_feedback(self, query_id: int | None, dung: bool, ghi_chu: str | None = None) -> int:
-        cur = self._exec(
-            "INSERT INTO feedback (ts, query_id, dung, ghi_chu) VALUES (?, ?, ?, ?)",
-            (_now(), query_id, int(dung), ghi_chu),
-        )
-        return int(cur.lastrowid or 0)
 
     # ----------------------------------------------------------------- lượt gọi LLM
 

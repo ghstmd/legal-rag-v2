@@ -3,7 +3,8 @@
 [paths]
 hf_dir = "data/hf"          # parquet tải về: data/hf/<revision>/<config>/*.parquet
 legal_db = "data/legal.db"  # chỉ đọc lúc chạy
-logs_db = "data/logs.db"
+logs_db = "data/logs.db"    # đếm lượt gọi LLM và cache
+user_db = "data/user.db"    # dữ liệu người dùng khi không có USER_DB_URL (Postgres) trong .env
 
 [llm]
 provider = "gemini"  # gemini | claude | ollama: model chính của agent
@@ -11,7 +12,7 @@ gemini_model = "gemini-3.5-flash-lite"
 claude_model = "claude-sonnet-5-5"
 ollama_model = "qwen2.5:7b-instruct"
 ollama_num_ctx = 16384
-# Hạn mức gói miễn phí cho mỗi model và mỗi khóa, đếm trong logs.db. Đo ngày 29/11/2026:
+# Hạn mức gói miễn phí cho mỗi model, đếm trong logs.db. Đo ngày 29/11/2026:
 # gemini-3.5-flash-lite 500 lượt/ngày và 15 lượt/phút, tính riêng từng model
 # (GenerateRequestsPerDayPerProjectPerModel-FreeTier). Model nào thấp hơn thì 429 của Google vẫn
 # làm chuỗi dự phòng chuyển đúng; bộ đếm local chỉ để chặn sớm.
@@ -69,6 +70,11 @@ tavily_monthly_limit = 1000
 host = "127.0.0.1"
 port = 8000
 session_max_questions = 30  # khi công khai, hoặc khi mở link tạm có mật khẩu Basic
+
+[user_db]
+# Câu hỏi (cùng các bước và phản hồi) cũ hơn số ngày này bị xóa: lúc server khởi động, mỗi 6 giờ,
+# và khi chạy make don-du-lieu. Câu có phản hồi đã đưa vào eval thì giữ nhưng xóa nội dung câu hỏi.
+han_luu_ngay = 90
 
 [eval.dung_sai]
 # Mức tụt tối đa cho phép so với baseline (eval.regress), chốt ở cổng G2. Bằng khoảng một độ

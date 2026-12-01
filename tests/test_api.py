@@ -15,6 +15,7 @@ from api.main import create_app
 from api.sse import chunk_text, format_event
 from engine.graph import Graph
 from engine.store import LogStore, Store
+from engine.userstore import SqliteUserStore
 
 CFG = {
     "llm": {"provider": "gemini", "gemini_model": "m", "gemini_daily_limit": 250},
@@ -42,9 +43,12 @@ def client(fixture_db: Path, tmp_path: Path):
     store = Store(fixture_db)
     graph = Graph.load(store)
     logs = LogStore(tmp_path / "logs.db")
-    app = create_app(CFG, store, graph, logs, agent=_fake_agent(store, graph), web_dist=None)
+    users = SqliteUserStore(tmp_path / "user.db")
+    app = create_app(
+        CFG, store, graph, logs, agent=_fake_agent(store, graph), web_dist=None, users=users
+    )
     with TestClient(app) as c:
-        c.logs = logs
+        c.logs, c.users = logs, users
         yield c
 
 
@@ -78,8 +82,13 @@ def test_chat_stream(client: TestClient):
     assert end["query_id"] == 1
     text = "".join(d["text"] for n, d in ev if n == "token")
     assert text == end["markdown"]
+    q = client.users.get_query(end["query_id"])
+    assert q["noi_dung"] == "Hợp đồng là gì?" and q["tra_loi"]["loai"] == "tra_loi"
+    assert [b["tool"] for b in q["buoc"]] == ["doc_dieu"] and q["phien_id"]
     fb = client.post("/api/phan-hoi", json={"query_id": end["query_id"], "dung": True})
     assert fb.json() == {"id": 1}
+    assert client.users.get_query(end["query_id"])["phan_hoi"][0]["dung"] is True
+    assert client.post("/api/phan-hoi", json={"query_id": 999, "dung": False}).status_code == 404
 
 
 def test_chat_limits(client: TestClient):
@@ -127,6 +136,7 @@ def test_health_and_index(client: TestClient):
     assert h["trang_thai"] == "ok" and h["du_lieu_tinh_den"] == "21/7/2026"
     assert h["llm"]["han_muc"] == 250 and h["llm_san_sang"]
     assert h["xep_lai_theo_nghia"]["trang_thai"] == "tat"  # fixture không có vec_dieu
+    assert h["luu_nguoi_dung"] == "sqlite"
     assert "Legal RAG v2" in client.get("/").text
     assert isinstance(client.get("/api/eval").json(), dict)
 

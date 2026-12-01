@@ -2,7 +2,9 @@
 
     uvicorn api.main:app --port 8000          # hoặc: make serve
 
-Toàn bộ quá trình (câu hỏi, các bước tool, câu trả lời, phản hồi) ghi vào data/logs.db.
+Câu hỏi, các bước tool, câu trả lời và phản hồi ghi vào UserStore: Postgres nếu có `USER_DB_URL`
+trong .env, không thì data/user.db. logs.db chỉ còn đếm lượt gọi LLM và cache. Câu hỏi quá hạn lưu
+(`[user_db] han_luu_ngay`) được xóa lúc khởi động và mỗi 6 giờ.
 
 Chế độ công khai (`[public] bat = true`, ví dụ `CONFIG=config.public.toml`): tắt /docs, chặn toàn
 văn văn bản gốc, giới hạn số câu theo IP và theo ngân sách lượt Gemini cả ngày, Turnstile nếu có
@@ -11,11 +13,13 @@ khóa trong .env.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -48,10 +52,13 @@ from api.turnstile import SessionGate, Verifier, siteverify, turnstile_keys
 from engine.graph import Graph
 from engine.search import search
 from engine.store import LogStore, Store
+from engine.userstore import UserStore, open_user_store
 from eval.report_page import latest_reports
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIST = ROOT / "web" / "dist"
+PURGE_EVERY = 6 * 3600  # giây
+log = logging.getLogger("legal_rag.api")
 
 
 class ChatTurn(BaseModel):
@@ -110,6 +117,7 @@ def create_app(
     clock: Callable[[], float] = time.monotonic,
     day: Callable[[], str] = pacific_day,
     turnstile: Verifier | None = None,
+    users: UserStore | None = None,
 ) -> FastAPI:
     """`clock`, `day`, `turnstile` thay được trong test: đồng hồ bộ đếm, ngày, hàm kiểm token."""
     load_dotenv()
@@ -122,6 +130,8 @@ def create_app(
     store = store or Store(ROOT / paths.get("legal_db", "data/legal.db"))
     graph = graph or Graph.load(store)
     logs = logs or LogStore(ROOT / paths.get("logs_db", "data/logs.db"))
+    users = users or open_user_store(cfg)
+    han_luu = int(cfg.get("user_db", {}).get("han_luu_ngay", 90))
     api_cfg = cfg.get("api", {})
     agent_cfg = cfg.get("agent", {})
     max_q = int(agent_cfg.get("max_question_chars", 2000))
@@ -139,8 +149,27 @@ def create_app(
     gate = SessionGate(turnstile or siteverify(ts_keys[1])) if (turnstile or ts_keys) else None
     admit_lock = threading.Lock()
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        stop = threading.Event()
+
+        def purge_loop() -> None:
+            while True:
+                try:
+                    res = users.purge(han_luu)
+                    if any(res.values()):
+                        log.info("dọn dữ liệu quá hạn %d ngày: %s", han_luu, res)
+                except Exception:
+                    log.exception("dọn dữ liệu quá hạn lỗi")
+                if stop.wait(PURGE_EVERY):
+                    return
+
+        threading.Thread(target=purge_loop, name="don-du-lieu", daemon=True).start()
+        yield
+        stop.set()
+
     hidden = {"docs_url": None, "redoc_url": None, "openapi_url": None} if public else {}
-    app = FastAPI(title="Legal RAG v2", version="0.1.0", **hidden)
+    app = FastAPI(title="Legal RAG v2", version="0.1.0", lifespan=lifespan, **hidden)
     app.state.agent = agent
     app.state.agent_error = None
 
@@ -171,8 +200,11 @@ def create_app(
         headers = {"Retry-After": str(retry)} if retry else None
         return HTTPException(status, {"ma": ma, "thong_bao": thong_bao}, headers=headers)
 
-    def admit(req: ChatRequest, ip: str) -> None:
-        """Kiểm mọi giới hạn rồi mới trừ lượt, để câu bị từ chối không tốn lượt."""
+    def admit(req: ChatRequest, ip: str) -> str:
+        """Kiểm mọi giới hạn rồi mới trừ lượt, để câu bị từ chối không tốn lượt.
+
+        Trả về IP đã băm (muối đổi mỗi ngày) để ghi vào phiên.
+        """
         if gate is not None and not gate.check(req.session_id, req.turnstile, ip):
             raise refuse(403, "turnstile", "Chưa xác minh được. Tải lại trang rồi hỏi lại.")
         with admit_lock:
@@ -201,13 +233,14 @@ def create_app(
             limiter.take(req.session_id)
             if public:
                 ip_limiter.record(key)
+            return key
 
     @app.post("/api/chat")
     def chat(req: ChatRequest, request: Request) -> StreamingResponse:
         question = req.cau_hoi.strip()
         if len(question) > max_q:
             raise HTTPException(413, f"câu hỏi tối đa {max_q} ký tự")
-        admit(req, client_ip(request, trusted))
+        ip_bam = admit(req, client_ip(request, trusted))
         ag = get_agent()
         if ag is None:
             raise HTTPException(503, f"chưa cấu hình LLM: {app.state.agent_error}")
@@ -217,7 +250,7 @@ def create_app(
             return ag.answer(question, history=history, emit=emit)
 
         def finish(res: dict[str, Any]) -> dict[str, Any]:
-            qid = logs.log_query(
+            qid = users.log_query(
                 question,
                 {
                     k: res.get(k)
@@ -229,6 +262,7 @@ def create_app(
                 prompt=res["prompt"],
                 stats=res["thong_ke"],
                 error=res["loi"],
+                ip_bam=ip_bam,
             )
             return {
                 "query_id": qid,
@@ -254,7 +288,10 @@ def create_app(
 
     @app.post("/api/phan-hoi")
     def feedback(fb: Feedback) -> dict[str, Any]:
-        return {"id": logs.add_feedback(fb.query_id, fb.dung, fb.ghi_chu)}
+        try:
+            return {"id": users.add_feedback(fb.query_id, fb.dung, fb.ghi_chu)}
+        except KeyError:
+            raise HTTPException(404, "không có câu hỏi này") from None
 
     # ----------------------------------------------------------------- dữ liệu
 
@@ -387,6 +424,7 @@ def create_app(
             "llm_san_sang": get_agent() is not None,
             "xep_lai_theo_nghia": _semantic_status(get_agent(), meta),
             "cong_khai": public,
+            "luu_nguoi_dung": users.kind,
             "turnstile_site_key": ts_keys[0] if (gate is not None and ts_keys) else None,
         }
 

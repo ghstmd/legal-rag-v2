@@ -25,10 +25,13 @@ make serve                 # http://localhost:8000
 
 Hoặc bằng Docker (dựng `legal.db` ở lần chạy đầu, dùng `data/summaries.jsonl` có sẵn nên không
 cần GPU). Container dùng chung thư mục `data/` với máy. Mặc định không có Ollama nên `tim_kiem` chỉ
-dùng FTS; muốn xếp lại theo nghĩa thì chạy `make embed` trên máy rồi bật Ollama trong compose:
+dùng FTS; muốn xếp lại theo nghĩa thì chạy `make embed` trên máy rồi bật Ollama trong compose.
+Compose kèm Postgres cho dữ liệu người dùng (xem mục bên dưới), app tự áp dụng migration khi khởi
+động:
 
 ```bash
-cp .env.example .env && docker compose up
+cp .env.example .env       # điền GEMINI_API_KEY và PG_PASSWORD
+docker compose up
 # tùy chọn, cần GPU NVIDIA:
 docker compose --profile ollama up -d && docker compose exec ollama ollama pull bge-m3
 ```
@@ -55,6 +58,9 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make eval` | Eval agent 300 câu, theo lô 60 câu, chạy lại để làm tiếp |
 | `make serve` | API và giao diện ở cổng 8000 |
 | `make demo` | 10 câu demo qua API đang chạy: kiểm tra hành vi, đo p50/p95 ([kịch bản](docs/demo.md)) |
+| `make pg` | Bật Postgres cho dữ liệu người dùng bằng Docker (cần `PG_PASSWORD` trong `.env`) |
+| `make migrate` | Áp dụng `db/migrations` vào Postgres ở `USER_DB_URL` |
+| `make don-du-lieu` | Xóa câu hỏi quá hạn lưu (`[user_db] han_luu_ngay`, 90 ngày) |
 | `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước); chỉ để thử, không có SSE |
 
 ## Chế độ công khai
@@ -78,6 +84,28 @@ chứa phần khác và được gộp lên `config.toml` (cũng dùng được 
   thì câu đầu của mỗi phiên phải qua xác minh.
 - **Quyền riêng tư:** lần đầu mở trang có hộp thông báo rằng câu hỏi được gửi tới Google Gemini gói
   miễn phí; trang `/quyen-rieng-tu` nói rõ lưu gì, lưu bao lâu và cách xin xóa.
+
+## Dữ liệu người dùng
+
+Câu hỏi, các bước tool, câu trả lời và phản hồi nằm trong Postgres khi `.env` có `USER_DB_URL`,
+không thì trong `data/user.db` (SQLite, cùng hành vi) để chạy local không cần Docker. `logs.db` chỉ
+còn đếm lượt gọi LLM và cache. Dữ liệu pháp luật không bao giờ vào Postgres.
+
+```bash
+# .env: PG_PASSWORD=<mật khẩu>, USER_DB_URL=postgresql://legal:<mật khẩu>@127.0.0.1:5433/legal_rag
+make pg migrate                       # Postgres 17 trong Docker, chỉ mở cổng trên 127.0.0.1
+uv run python -m db.import_logs       # chép một lần queries/steps/feedback cũ từ logs.db
+uv run python -m db.import_logs --xoa-cu   # chạy lại được, không tạo bản trùng; xong thì xóa bảng cũ
+```
+
+- **Schema:** `db/migrations/NNNN_*.sql`, áp dụng bằng `db/migrate.py` theo thứ tự, ghi vào
+  `schema_migrations` kèm SHA-256. File đã áp dụng mà bị sửa thì dừng: đổi schema bằng file mới.
+  Server không khởi động nếu Postgres còn migration chưa áp dụng.
+- **Hạn lưu:** câu hỏi cũ hơn 90 ngày bị xóa cùng các bước và phản hồi, lúc server khởi động, mỗi 6
+  giờ và khi chạy `make don-du-lieu`. Câu có phản hồi đã đưa vào eval thì giữ, nhưng xóa nội dung
+  câu hỏi và tham số các bước. Phiên chỉ lưu IP đã băm với muối đổi mỗi ngày.
+- **Test:** bộ test hợp đồng `tests/test_userstore.py` chạy cho cả hai bản cài đặt; phần Postgres
+  chỉ chạy khi có `TEST_PG_URL` (CI có service Postgres).
 
 ## Cách hoạt động
 
