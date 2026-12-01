@@ -24,6 +24,7 @@ from agent.llm import (
     ToolSpec,
     TrackedLLM,
     Unavailable,
+    _cache_key,
     fallback_chain,
     get_llm,
     pacific_day,
@@ -393,3 +394,8 @@ def test_tracked_cached_fallback(tmp_path: Path):
     b = cached.call([{"role": "user", "content": "q"}], tools=[TOOL])
     assert not a.cached and b.cached and b.tool_calls == a.tool_calls
     assert len(cache_inner.calls) == 1
+    # Mục cache ghi bởi bản cũ có trường "key" (thời xoay khóa): vẫn đọc được.
+    old = json.dumps({"text": "cu", "tool_calls": [], "provider": "f", "model": "m", "key": "k2"})
+    q2 = [{"role": "user", "content": "q2"}]
+    logs.cache_put(_cache_key("fake/m", q2, None, False), old)
+    assert CachedLLM(FakeLLM([], model="m"), logs).call(q2).text == "cu"

@@ -21,7 +21,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -678,7 +678,9 @@ class CachedLLM:
         if hit:
             d = json.loads(hit)
             d["tool_calls"] = [ToolCall(**c) for c in d["tool_calls"]]
-            return LLMResponse(**d, cached=True)
+            # Bỏ trường bản cũ từng ghi ("key" thời xoay khóa), để cache cũ vẫn dùng được.
+            known = {f.name for f in fields(LLMResponse)} - {"cached"}
+            return LLMResponse(**{k: v for k, v in d.items() if k in known}, cached=True)
         r = self.inner.call(messages, tools, json_mode, temperature, max_tokens)
         d = asdict(r)
         d.pop("cached", None)
