@@ -10,7 +10,7 @@ from __future__ import annotations
 import html
 import json
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from agent.llm import pacific_day
-from api.client_ip import FUNNEL_HEADER
+from api.client_ip import FUNNEL_HEADER, from_trusted_proxy
 from api.quota import basic_auth_credentials, check_basic_auth
 from engine.store import LogStore
 from engine.userstore import LY_DO, TRANG_THAI, UserStore
@@ -185,7 +185,7 @@ def _safe_back(url: str | None) -> str:
     return url if url and url.startswith("/quan-tri") and not url.startswith("//") else "/quan-tri"
 
 
-def build_admin_router(users: UserStore, logs: LogStore) -> APIRouter:
+def build_admin_router(users: UserStore, logs: LogStore, trusted: Sequence[Any] = ()) -> APIRouter:
     def guard(request: Request) -> None:
         creds = basic_auth_credentials("ADMIN_USER", "ADMIN_PASS")
         # Đi qua Funnel (header do Tailscale đặt, client không tự gửi được) hoặc chưa đặt mật khẩu:
@@ -205,7 +205,10 @@ def build_admin_router(users: UserStore, logs: LogStore) -> APIRouter:
 
     @r.get("")
     def index(
-        ly_do: str | None = None, trang_thai: str | None = None, trang: int = 1
+        request: Request,
+        ly_do: str | None = None,
+        trang_thai: str | None = None,
+        trang: int = 1,
     ) -> HTMLResponse:
         ly_do = ly_do if ly_do in LY_DO else None
         trang_thai = trang_thai if trang_thai in TRANG_THAI else None
@@ -274,8 +277,17 @@ def build_admin_router(users: UserStore, logs: LogStore) -> APIRouter:
             if rows
             else '<p class="muted">Không có phản hồi nào khớp.</p>'
         )
+        peer = request.client.host if request.client else "?"
+        ok = from_trusted_proxy(request, trusted)
+        conn = f'<p class="small muted">Kết nối này tới từ {_e(peer)}: ' + (
+            "nằm trong proxy_tin_cay, IP người gọi qua Funnel được đọc đúng.</p>"
+            if ok
+            else '<span class="bad">không nằm trong proxy_tin_cay</span>. Nếu Funnel proxy '
+            "tới đây qua địa chỉ này thì mọi người dùng bị đếm chung một IP: thêm nó vào "
+            "[public] proxy_tin_cay.</p>"
+        )
         body = (
-            f"{cards}<h2>Phản hồi ({total})</h2>{filters}{table}{pages}"
+            f"{conn}{cards}<h2>Phản hồi ({total})</h2>{filters}{table}{pages}"
             f"<h2>Câu hỏi mỗi ngày (giờ Việt Nam)</h2>{days}"
             f"<h2>Lý do hay gặp (14 ngày)</h2>{reasons}"
             f"<h2>Lượt Gemini đã dùng (ngày theo giờ Thái Bình Dương)</h2>{gemini}"

@@ -1,5 +1,7 @@
 # docker compose up               → API, giao diện (http://localhost:8000) và Postgres
-# docker compose --profile ollama up   → thêm Ollama (khi muốn viết lại tóm tắt hoặc chạy model local)
+# docker compose --profile ollama up      → thêm Ollama dùng GPU NVIDIA (tóm tắt, model local)
+# docker compose --profile ollama-cpu up  → Ollama chỉ CPU, đủ cho vector câu hỏi bge-m3
+# make public                      → bản công khai (CONFIG=config.public.toml), xem docs/trien_khai.md
 # Cần PG_PASSWORD trong .env (xem .env.example).
 services:
   app:
@@ -11,6 +13,7 @@ services:
         required: false
     environment:
       OLLAMA_HOST: http://ollama:11434
+      CONFIG: ${CONFIG:-}  # config.public.toml cho bản công khai (make public)
       # Trong mạng compose app nối tới service postgres, không qua cổng mở ra máy chủ.
       USER_DB_URL: postgresql://legal:${PG_PASSWORD:?đặt PG_PASSWORD trong .env}@postgres:5432/legal_rag
     volumes:
@@ -19,6 +22,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 120s
     restart: unless-stopped
 
   # Chỉ dữ liệu người dùng (phiên, câu hỏi, các bước, phản hồi). Dữ liệu pháp luật nằm ở data/legal.db.
@@ -44,6 +53,7 @@ services:
     profiles: ["ollama"]
     volumes:
       - ollama:/root/.ollama
+    restart: unless-stopped
     deploy:
       resources:
         reservations:
@@ -51,6 +61,26 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+
+  # Cùng tên mạng "ollama" với service trên; máy chủ chỉ có CPU thì bật profile này thay cho "ollama".
+  ollama-cpu:
+    image: ollama/ollama:0.12.6
+    profiles: ["ollama-cpu"]
+    volumes:
+      - ollama:/root/.ollama
+    networks:
+      default:
+        aliases: [ollama]
+    restart: unless-stopped
+
+# Subnet cố định: request tới app qua cổng mở trên máy chủ đi vào từ gateway 172.30.77.1, địa chỉ
+# này nằm trong [public] proxy_tin_cay (config.public.toml) để đọc đúng IP người gọi sau Funnel.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24
+          gateway: 172.30.77.1
 
 volumes:
   pgdata:

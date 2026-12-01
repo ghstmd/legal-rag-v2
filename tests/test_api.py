@@ -179,3 +179,15 @@ def test_no_llm_configured(fixture_db: Path, tmp_path: Path, monkeypatch):
         r = c.post("/api/chat", json={"cau_hoi": "a"})
         assert r.status_code == 503 and "GEMINI_API_KEY" in r.json()["detail"]
         assert c.get("/health").json()["llm_san_sang"] is False
+
+
+def test_chat_json_mode(client: TestClient):
+    """?stream=0: một JSON khi xong (cho đường truyền đệm SSE), cùng nội dung với ket_thuc."""
+    r = client.post(
+        "/api/chat", params={"stream": 0}, json={"cau_hoi": "Hợp đồng là gì?", "session_id": "s"}
+    )
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
+    d = r.json()
+    assert d["loai"] == "tra_loi" and d["trich_dan"][0]["id"] == "dieu:r02"
+    assert [b["tool"] for b in d["buoc"]] == ["doc_dieu"] and d["buoc"][0]["tom_tat"]
+    assert client.users.get_query(d["query_id"])["noi_dung"] == "Hợp đồng là gì?"

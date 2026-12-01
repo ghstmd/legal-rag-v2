@@ -62,9 +62,14 @@ Thêm `--provider ollama` để chạy hoàn toàn local.
 | `make migrate` | Áp dụng `db/migrations` vào Postgres ở `USER_DB_URL` |
 | `make don-du-lieu` | Xóa câu hỏi quá hạn lưu (`[user_db] han_luu_ngay`, 90 ngày) |
 | `make phan-hoi-eval` | Xuất phản hồi báo sai đã xem thành ứng viên eval (`eval/cache/`, chưa duyệt) |
+| `make public` | Bản công khai trong Docker: app, Postgres, Ollama CPU ([triển khai](docs/trien_khai.md)) |
+| `make funnel` / `make funnel-tat` | Bật hoặc tắt Tailscale Funnel tới cổng 8000 |
 | `make tunnel` | Link tạm qua Cloudflare quick tunnel (đặt `API_USER`, `API_PASS` trước); chỉ để thử, không có SSE |
 
 ## Chế độ công khai
+
+Đưa lên Internet bằng Tailscale Funnel, chi phí 0 đ: `make public` rồi `make funnel` (cách cài và
+kiểm tra trên Linux và Windows ở [docs/trien_khai.md](docs/trien_khai.md)).
 
 `CONFIG=config.public.toml make serve` bật các giới hạn cần khi cho người lạ dùng. File này chỉ
 chứa phần khác và được gộp lên `config.toml` (cũng dùng được với `--config` của các lệnh eval).

@@ -23,7 +23,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -251,8 +251,14 @@ def create_app(
                 ip_limiter.record(key)
             return key
 
-    @app.post("/api/chat")
-    def chat(req: ChatRequest, request: Request) -> StreamingResponse:
+    @app.post("/api/chat", response_model=None)
+    def chat(
+        req: ChatRequest,
+        request: Request,
+        sse: bool = Query(True, alias="stream"),
+    ) -> StreamingResponse | JSONResponse:
+        """Mặc định trả SSE. `?stream=0`: chờ xong rồi trả một JSON (payload của ket_thuc kèm
+        `buoc`), cho đường truyền đệm cả luồng SSE."""
         question = req.cau_hoi.strip()
         if len(question) > max_q:
             raise HTTPException(413, f"câu hỏi tối đa {max_q} ký tự")
@@ -295,6 +301,13 @@ def create_app(
                 "model": res["model"],
                 "loi": res["loi"],
             }
+
+        if not sse:
+            try:
+                res = run(lambda *_: None)
+            except Exception as e:
+                raise refuse(500, "loi", f"{type(e).__name__}: {e}") from None
+            return JSONResponse({**finish(res), "buoc": res["buoc"]})
 
         return StreamingResponse(
             stream(run, finish),
@@ -471,7 +484,7 @@ def create_app(
     def privacy() -> RedirectResponse:
         return RedirectResponse("/#quyen-rieng-tu", status_code=307)
 
-    app.include_router(build_admin_router(users, logs))
+    app.include_router(build_admin_router(users, logs, trusted))
 
     # ----------------------------------------------------------------- frontend
 

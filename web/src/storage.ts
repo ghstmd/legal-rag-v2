@@ -57,3 +57,23 @@ export function markPrivacySeen(): void {
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
+
+// Đường truyền đệm cả luồng SSE (không nhận được sự kiện đầu trong 10 giây): các câu sau trong tab
+// này hỏi bằng chế độ JSON một lần (/api/chat?stream=0).
+const STREAM_OFF = "legal-rag:stream-off";
+
+export function streamOff(): boolean {
+  try {
+    return sessionStorage.getItem(STREAM_OFF) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markStreamOff(): void {
+  try {
+    sessionStorage.setItem(STREAM_OFF, "1");
+  } catch {
+    /* bỏ qua */
+  }
+}
