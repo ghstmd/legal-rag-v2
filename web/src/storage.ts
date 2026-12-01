@@ -35,6 +35,25 @@ export function sessionId(): string {
   }
 }
 
+const PRIVACY = "legal-rag:privacy:v1";
+
+/** Đã đọc hộp thông báo quyền riêng tư chưa. Không đọc được bộ nhớ thì coi như chưa. */
+export function privacySeen(): boolean {
+  try {
+    return localStorage.getItem(PRIVACY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markPrivacySeen(): void {
+  try {
+    localStorage.setItem(PRIVACY, "1");
+  } catch {
+    /* bỏ qua */
+  }
+}
+
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }

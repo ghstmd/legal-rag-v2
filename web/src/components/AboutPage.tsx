@@ -1,10 +1,11 @@
-export default function AboutPage({ asOf }: { asOf: string }) {
+export default function AboutPage({ asOf, publicMode }: { asOf: string; publicMode: boolean }) {
   return (
     <section className="page">
       <h1>Giới thiệu</h1>
       <p>
-        Trợ lý hỏi đáp pháp luật tiếng Việt, chạy trên máy cá nhân. Một agent tự chọn công cụ để tra Bộ pháp điển (Bộ Tư
-        pháp) và toàn văn văn bản gốc, rồi trả lời kèm trích dẫn tới từng Điều. Trích dẫn được kiểm tra bằng code: chỉ những
+        Trợ lý hỏi đáp pháp luật tiếng Việt{publicMode ? ", bản demo của một dự án cá nhân" : ", chạy trên máy cá nhân"}.
+        Một agent tự chọn công cụ để tra Bộ pháp điển (Bộ Tư pháp) và văn bản gốc, rồi trả lời kèm trích dẫn tới từng
+        Điều. Trích dẫn được kiểm tra bằng code: chỉ những
         điều agent đã thực sự đọc mới được trích.
       </p>
       <h2>Dữ liệu</h2>

@@ -49,6 +49,8 @@ export interface Message {
   steps?: Step[];
   final?: FinalAnswer;
   error?: string;
+  /** Câu bị từ chối vì giới hạn (hỏi quá nhanh, hết lượt hôm nay…): không phải lỗi hệ thống. */
+  notice?: string;
   pending?: boolean;
   feedback?: boolean;
 }
@@ -99,6 +101,9 @@ export interface Health {
   nguon: string;
   llm: { provider: string; model: string; con_lai: number | null; han_muc: number | null };
   llm_san_sang: boolean;
+  /** Chế độ công khai: không có toàn văn văn bản gốc, có hộp thông báo quyền riêng tư. */
+  cong_khai?: boolean;
+  turnstile_site_key?: string | null;
 }
 
 export type Panel =

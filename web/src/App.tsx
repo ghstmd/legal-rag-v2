@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, chat } from "./api";
+import { api, chat, type ChatHandlers } from "./api";
 import AboutPage from "./components/AboutPage";
 import AnswerCard from "./components/AnswerCard";
 import EvalPage from "./components/EvalPage";
+import PrivacyNotice from "./components/PrivacyNotice";
+import PrivacyPage from "./components/PrivacyPage";
 import SidePanel from "./components/SidePanel";
 import TreeBrowser from "./components/TreeBrowser";
-import { loadConversations, newId, saveConversations, sessionId } from "./storage";
+import Turnstile from "./components/Turnstile";
+import { loadConversations, markPrivacySeen, newId, privacySeen, saveConversations, sessionId } from "./storage";
 import type { Conversation, Health, Message, Panel } from "./types";
 
-type Route = "chat" | "eval" | "gioi-thieu";
+type Route = "chat" | "eval" | "gioi-thieu" | "quyen-rieng-tu";
 const routeOf = (): Route => {
   const h = window.location.hash.replace("#", "");
-  return h === "eval" || h === "gioi-thieu" ? h : "chat";
+  return h === "eval" || h === "gioi-thieu" || h === "quyen-rieng-tu" ? h : "chat";
 };
+// Câu bị từ chối vì giới hạn: hiện như thông báo, không phải lỗi hệ thống.
+const LIMIT_CODES = new Set(["qua_nhanh", "het_luot_ngay", "het_luot_ngay_ip", "het_luot_phien", "turnstile"]);
 /** Link sâu: #dieu/<id> hoặc #van-ban/<id>[/<số điều>] mở thẳng khung bên. */
 const panelOf = (): Panel => {
   const h = decodeURIComponent(window.location.hash.replace("#", ""));
@@ -46,7 +51,16 @@ export default function App() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [showSide, setShowSide] = useState(false);
+  const [noticeClosed, setNoticeClosed] = useState(privacySeen());
+  // Turnstile: cần token ở câu đầu của phiên; máy chủ nhớ phiên đã qua.
+  const [tsToken, setTsToken] = useState<string | null>(null);
+  const [tsPassed, setTsPassed] = useState(false);
+  const [tsReset, setTsReset] = useState(0);
+  const onTsToken = useCallback((t: string | null) => setTsToken(t), []);
   const endRef = useRef<HTMLDivElement>(null);
+  const publicMode = !!health?.cong_khai;
+  const siteKey = health?.turnstile_site_key ?? null;
+  const needToken = !!siteKey && !tsPassed;
 
   const active = convs.find((c) => c.id === activeId) ?? convs[0];
 
@@ -78,7 +92,7 @@ export default function App() {
   const ask = useCallback(
     async (q: string) => {
       const question = q.trim();
-      if (!question || busy) return;
+      if (!question || busy || (needToken && !tsToken)) return;
       setBusy(true);
       setInput("");
       const convId = active.id;
@@ -108,7 +122,7 @@ export default function App() {
       const patch = (fn: (m: Message) => Message) =>
         update(convId, (ms) => ms.map((m) => (m.id === aid ? fn(m) : m)));
       try {
-        await chat(question, history.slice(-3), sessionId(), {
+        const handlers: ChatHandlers = {
           onStep: (tool, args) => patch((m) => ({ ...m, steps: [...(m.steps ?? []), { tool, args }] })),
           onStepDone: (tool, tom_tat, ms) =>
             patch((m) => {
@@ -121,9 +135,19 @@ export default function App() {
           onUi: (ev) => {
             if (ev.loai === "mo_van_ban") setPanel({ kind: "van_ban", id: ev.doc_id, dieu: ev.dieu });
           },
-          onDone: (final) => patch((m) => ({ ...m, final, pending: false })),
-          onError: (msg) => patch((m) => ({ ...m, error: msg, pending: false })),
-        });
+          onDone: (final) => {
+            setTsPassed(true);
+            patch((m) => ({ ...m, final, pending: false }));
+          },
+          onError: (msg, ma) => {
+            if (ma === "turnstile") {
+              setTsPassed(false);
+              setTsReset((n) => n + 1);
+            }
+            patch((m) => (ma && LIMIT_CODES.has(ma) ? { ...m, notice: msg } : { ...m, error: msg }));
+          },
+        };
+        await chat(question, history.slice(-3), sessionId(), handlers, needToken ? tsToken : null);
       } catch (e) {
         patch((m) => ({ ...m, error: (e as Error).message, pending: false }));
       } finally {
@@ -131,7 +155,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [active, busy, update],
+    [active, busy, update, needToken, tsToken],
   );
 
   const asOf = health?.du_lieu_tinh_den ?? "21/7/2026";
@@ -160,11 +184,25 @@ export default function App() {
           <a href="#gioi-thieu" aria-current={route === "gioi-thieu"}>
             Giới thiệu
           </a>
+          {publicMode && (
+            <a href="#quyen-rieng-tu" aria-current={route === "quyen-rieng-tu"}>
+              Quyền riêng tư
+            </a>
+          )}
         </nav>
       </header>
 
+      {publicMode && !noticeClosed && route !== "quyen-rieng-tu" && (
+        <PrivacyNotice
+          onClose={() => {
+            markPrivacySeen();
+            setNoticeClosed(true);
+          }}
+        />
+      )}
       {route === "eval" && <EvalPage />}
-      {route === "gioi-thieu" && <AboutPage asOf={asOf} />}
+      {route === "gioi-thieu" && <AboutPage asOf={asOf} publicMode={publicMode} />}
+      {route === "quyen-rieng-tu" && <PrivacyPage />}
       {route === "chat" && (
         <div className={`columns ${panel ? "has-panel" : ""}`}>
           <aside className={`left ${showSide ? "open" : ""}`}>
@@ -252,14 +290,15 @@ export default function App() {
                   }
                 }}
               />
-              <button type="submit" disabled={busy || !input.trim()}>
+              <button type="submit" disabled={busy || !input.trim() || (needToken && !tsToken)}>
                 {busy ? "Đang trả lời…" : "Gửi"}
               </button>
+              {needToken && siteKey && <Turnstile siteKey={siteKey} onToken={onTsToken} resetKey={tsReset} />}
             </form>
           </main>
 
           <aside className={`right ${panel ? "open" : ""}`}>
-            <SidePanel panel={panel} onOpen={openPanel} onClose={() => setPanel(null)} />
+            <SidePanel panel={panel} publicMode={publicMode} onOpen={openPanel} onClose={() => setPanel(null)} />
           </aside>
         </div>
       )}
