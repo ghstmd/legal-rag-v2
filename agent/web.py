@@ -20,9 +20,7 @@ DEFAULT_DOMAINS = ("vbpl.vn", "phapluat.gov.vn", "chinhphu.vn", "moj.gov.vn", "q
 
 
 def _has_gemini_key() -> bool:
-    from agent.llm import gemini_keys
-
-    return bool(gemini_keys())
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
 
 
 class WebSearchError(Exception):

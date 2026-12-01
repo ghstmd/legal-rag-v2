@@ -109,18 +109,17 @@ def test_data_endpoints(client: TestClient):
     assert hits[0]["id"] == "dieu:r02"
 
 
-def test_llm_status_sums_keys(monkeypatch, tmp_path: Path):
+def test_llm_status_one_key(monkeypatch, tmp_path: Path):
     from agent.llm import pacific_day
     from api.quota import llm_status
 
     monkeypatch.setenv("GEMINI_API_KEY", "a")
-    monkeypatch.setenv("GEMINI_API_KEY_2", "b")
     logs = LogStore(tmp_path / "l.db")
-    for name in ("m", "m", "m#k2"):
+    for name in ("m", "m", "m#k2"):  # bộ đếm cũ của khóa phụ không còn được tính
         logs.add_usage(pacific_day(), "gemini", name, 0, 0)
     st = llm_status(CFG, logs)
-    assert st["so_khoa"] == 2 and st["theo_khoa"] == {"k1": 2, "k2": 1}
-    assert st["da_dung_hom_nay"] == 3 and st["con_lai"] == 248 + 249
+    assert "so_khoa" not in st and "theo_khoa" not in st
+    assert st["da_dung_hom_nay"] == 2 and st["con_lai"] == 248
 
 
 def test_health_and_index(client: TestClient):

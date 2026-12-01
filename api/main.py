@@ -3,25 +3,48 @@
     uvicorn api.main:app --port 8000          # hoặc: make serve
 
 Toàn bộ quá trình (câu hỏi, các bước tool, câu trả lời, phản hồi) ghi vào data/logs.db.
+
+Chế độ công khai (`[public] bat = true`, ví dụ `CONFIG=config.public.toml`): tắt /docs, chặn toàn
+văn văn bản gốc, giới hạn số câu theo IP và theo ngân sách lượt Gemini cả ngày, Turnstile nếu có
+khóa trong .env.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import (
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from agent.llm import LLMError, load_dotenv
+from agent.llm import LLMError, load_dotenv, pacific_day
 from agent.loop import build_agent, load_config
 from agent.tools import _article_section
-from api.quota import SessionLimiter, basic_auth_credentials, check_basic_auth, llm_status
+from api.client_ip import IpHasher, client_ip, parse_networks
+from api.quota import (
+    HET_LUOT_NGAY,
+    IpLimiter,
+    SessionLimiter,
+    basic_auth_credentials,
+    check_basic_auth,
+    gemini_remaining,
+    llm_status,
+)
 from api.sse import stream
+from api.turnstile import SessionGate, Verifier, siteverify, turnstile_keys
 from engine.graph import Graph
 from engine.search import search
 from engine.store import LogStore, Store
@@ -40,6 +63,7 @@ class ChatRequest(BaseModel):
     cau_hoi: str = Field(min_length=1)
     session_id: str | None = None
     lich_su: list[ChatTurn] = Field(default_factory=list)
+    turnstile: str | None = None  # token Turnstile, chỉ cần ở câu đầu của phiên
 
 
 class Feedback(BaseModel):
@@ -83,7 +107,11 @@ def create_app(
     logs: LogStore | None = None,
     agent: Any | None = None,
     web_dist: Path | None = WEB_DIST,
+    clock: Callable[[], float] = time.monotonic,
+    day: Callable[[], str] = pacific_day,
+    turnstile: Verifier | None = None,
 ) -> FastAPI:
+    """`clock`, `day`, `turnstile` thay được trong test: đồng hồ bộ đếm, ngày, hàm kiểm token."""
     load_dotenv()
     cfg = cfg or load_config()
     if os.environ.get(
@@ -98,13 +126,21 @@ def create_app(
     agent_cfg = cfg.get("agent", {})
     max_q = int(agent_cfg.get("max_question_chars", 2000))
     creds = basic_auth_credentials()
-    limiter = SessionLimiter(
-        int(api_cfg["session_max_questions"])
-        if creds and api_cfg.get("session_max_questions")
-        else None
-    )
+    pub = cfg.get("public", {})
+    public = bool(pub.get("bat"))
+    # Giới hạn theo phiên: luôn bật khi công khai; chạy local thì chỉ bật khi có mật khẩu Basic.
+    session_max = api_cfg.get("session_max_questions")
+    limiter = SessionLimiter(int(session_max) if session_max and (creds or public) else None)
+    trusted = parse_networks(pub.get("proxy_tin_cay", ["127.0.0.1/32", "::1/128"]))
+    ip_limiter = IpLimiter(pub.get("ip_moi_phut"), pub.get("ip_moi_ngay"), clock=clock, day=day)
+    ip_hash = IpHasher(day=day)
+    du_tru = int(pub.get("du_tru", 40))
+    ts_keys = turnstile_keys()
+    gate = SessionGate(turnstile or siteverify(ts_keys[1])) if (turnstile or ts_keys) else None
+    admit_lock = threading.Lock()
 
-    app = FastAPI(title="Legal RAG v2", version="0.1.0")
+    hidden = {"docs_url": None, "redoc_url": None, "openapi_url": None} if public else {}
+    app = FastAPI(title="Legal RAG v2", version="0.1.0", **hidden)
     app.state.agent = agent
     app.state.agent_error = None
 
@@ -131,13 +167,47 @@ def create_app(
 
     # ----------------------------------------------------------------- hỏi đáp
 
+    def refuse(status: int, ma: str, thong_bao: str, retry: int | None = None) -> HTTPException:
+        headers = {"Retry-After": str(retry)} if retry else None
+        return HTTPException(status, {"ma": ma, "thong_bao": thong_bao}, headers=headers)
+
+    def admit(req: ChatRequest, ip: str) -> None:
+        """Kiểm mọi giới hạn rồi mới trừ lượt, để câu bị từ chối không tốn lượt."""
+        if gate is not None and not gate.check(req.session_id, req.turnstile, ip):
+            raise refuse(403, "turnstile", "Chưa xác minh được. Tải lại trang rồi hỏi lại.")
+        with admit_lock:
+            key = ip_hash(ip)
+            if public:
+                left = gemini_remaining(cfg, logs)
+                if left is not None and left < du_tru:
+                    raise refuse(429, "het_luot_ngay", HET_LUOT_NGAY)
+                blocked = ip_limiter.check(key)
+                if blocked and blocked[0] == "qua_nhanh":
+                    raise refuse(
+                        429,
+                        "qua_nhanh",
+                        f"Bạn hỏi hơi nhanh, thử lại sau {blocked[1]} giây.",
+                        retry=blocked[1],
+                    )
+                if blocked:
+                    raise refuse(
+                        429,
+                        blocked[0],
+                        f"Bạn đã hỏi đủ {ip_limiter.per_day} câu hôm nay. Hạn mức làm mới lúc "
+                        "15:00 giờ Việt Nam.",
+                    )
+            if not limiter.can_take(req.session_id):
+                raise refuse(429, "het_luot_phien", "Phiên này đã hết số câu hỏi cho phép.")
+            limiter.take(req.session_id)
+            if public:
+                ip_limiter.record(key)
+
     @app.post("/api/chat")
-    def chat(req: ChatRequest) -> StreamingResponse:
+    def chat(req: ChatRequest, request: Request) -> StreamingResponse:
         question = req.cau_hoi.strip()
         if len(question) > max_q:
             raise HTTPException(413, f"câu hỏi tối đa {max_q} ký tự")
-        if not limiter.take(req.session_id):
-            raise HTTPException(429, "phiên này đã hết số câu hỏi cho phép")
+        admit(req, client_ip(request, trusted))
         ag = get_agent()
         if ag is None:
             raise HTTPException(503, f"chưa cấu hình LLM: {app.state.agent_error}")
@@ -263,7 +333,7 @@ def create_app(
 
         return {
             **{k: v for k, v in d.items() if k != "do_dai"},
-            "co_toan_van": bool(d.get("do_dai")),
+            "co_toan_van": bool(d.get("do_dai")) and not public,
             "nguon": "thuvienphapluat.vn",
             "bi_tac_dong_boi": [
                 {**brief(e.src), "loai_canh": e.type} for e in graph.amended_by(doc_id)
@@ -273,6 +343,12 @@ def create_app(
 
     @app.get("/api/van-ban/{doc_id}/toan-van")
     def toan_van(doc_id: str, dieu: str | None = None) -> dict[str, Any]:
+        if public:  # toàn văn thuộc bản quyền thuvienphapluat.vn: chỉ đưa liên kết bản gốc
+            raise refuse(
+                403,
+                "khong_cong_khai",
+                "Bản công khai không hiển thị toàn văn; xem bản gốc qua liên kết.",
+            )
         text = store.document_text(doc_id)
         if text is None:
             raise HTTPException(404, "không có văn bản này")
@@ -310,7 +386,13 @@ def create_app(
             "llm": llm_status(cfg, logs),
             "llm_san_sang": get_agent() is not None,
             "xep_lai_theo_nghia": _semantic_status(get_agent(), meta),
+            "cong_khai": public,
+            "turnstile_site_key": ts_keys[0] if (gate is not None and ts_keys) else None,
         }
+
+    @app.get("/quyen-rieng-tu", include_in_schema=False)
+    def privacy() -> RedirectResponse:
+        return RedirectResponse("/#quyen-rieng-tu", status_code=307)
 
     # ----------------------------------------------------------------- frontend
 

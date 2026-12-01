@@ -343,3 +343,13 @@ def test_demo_runs_questions_over_sse():
     assert [r["dat"] for r in rows] == [True, False] and pauses == [5]
     out = demo.summary(rows)
     assert out["so_cau"] == 2 and out["dat"] == 1 and out["so_cau_cho_gioi_han"] == 0
+
+
+def test_run_name_marks_disabled_tools(fixture_db: Path):
+    from agent.policies import AgentConfig
+
+    agent = _agent(fixture_db)
+    agent.cfg = AgentConfig(doc_kem=0)
+    base = re_.run_name(agent)
+    agent.cfg = AgentConfig(doc_kem=0, tat_tool=("mo_van_ban_goc",))
+    assert re_.run_name(agent) == base + "-tat-mo_van_ban_goc"

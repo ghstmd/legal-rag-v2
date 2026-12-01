@@ -18,8 +18,8 @@ ollama_num_ctx = 16384
 gemini_daily_limit = 500
 # Dự phòng, thử lần lượt ("provider:model"). Mỗi model Gemini có hạn mức ngày riêng: model chính
 # hết lượt thì sang model kế tiếp tới hết ngày; model quá tải (503) chỉ bị bỏ qua cho lượt gọi đó.
-# Khóa dự phòng (GEMINI_API_KEY_2, … trong .env) được thử khi khóa trước bị lỗi; khóa bị từ chối
-# (401/403) bị bỏ tới hết phiên. Không dùng nhiều dự án để cộng dồn hạn mức miễn phí.
+# Chỉ một khóa (GEMINI_API_KEY). Khóa bị từ chối (401/403) thì bỏ model đó tới hết phiên. Không
+# dùng nhiều khóa hay nhiều dự án để cộng dồn hạn mức miễn phí.
 # Ollama chạy local, cuối cùng. Eval không dùng dự phòng (mỗi báo cáo một model).
 fallback = ["gemini:gemini-3.1-flash-lite", "ollama:qwen2.5:7b-instruct"]
 # Model mạnh hơn cho tool chuyen_gia (tối đa 1 lần mỗi câu).
@@ -68,7 +68,7 @@ tavily_monthly_limit = 1000
 [api]
 host = "127.0.0.1"
 port = 8000
-session_max_questions = 30  # khi mở link tạm cho người khác
+session_max_questions = 30  # khi công khai, hoặc khi mở link tạm có mật khẩu Basic
 
 [eval.dung_sai]
 # Mức tụt tối đa cho phép so với baseline (eval.regress), chốt ở cổng G2. Bằng khoảng một độ

@@ -32,12 +32,16 @@ class AgentConfig:
     prompt: str = "he_thong_v2"
     prompt_chuyen_gia: str = "chuyen_gia_v1"
     data_as_of: str = "21/7/2026"
+    tat_tool: tuple[str, ...] = ()  # tool không đưa cho model (chế độ công khai: mo_van_ban_goc)
 
     @classmethod
     def from_config(cls, cfg: dict[str, Any]) -> AgentConfig:
         a = cfg.get("agent", {})
         known = set(cls.__dataclass_fields__)
-        return cls(**{k: v for k, v in a.items() if k in known})
+        kw = {k: v for k, v in a.items() if k in known}
+        if "tat_tool" in kw:
+            kw["tat_tool"] = tuple(kw["tat_tool"])
+        return cls(**kw)
 
 
 @dataclass

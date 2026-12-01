@@ -282,13 +282,15 @@ def xep_lai_info(agent) -> dict[str, Any] | None:
 
 
 def run_name(agent) -> str:
-    """Tên mặc định của file lượt chạy: prompt-provider-model, thêm hậu tố khi bật đọc kèm hoặc
-    xếp lại theo nghĩa, để đổi cấu hình truy xuất không vô tình ghi tiếp vào lượt chạy cũ."""
+    """Tên mặc định của file lượt chạy: prompt-provider-model, thêm hậu tố khi bật đọc kèm, xếp
+    lại theo nghĩa hoặc tắt tool, để đổi cấu hình không vô tình ghi tiếp vào lượt chạy cũ."""
     name = f"{agent.cfg.prompt}-{agent.llm.provider}-{agent.llm.model}"
     if agent.cfg.doc_kem:
         name += f"-dockem{agent.cfg.doc_kem}"
     if xep_lai_info(agent):
         name += f"-xeplai{agent.cfg.xep_lai_top}"
+    if agent.cfg.tat_tool:  # ví dụ chế độ công khai tắt mo_van_ban_goc
+        name += "-tat-" + "-".join(sorted(agent.cfg.tat_tool))
     return name.replace("/", "_").replace(":", "_")
 
 
@@ -388,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         prompt=agent.cfg.prompt,
         doc_kem=agent.cfg.doc_kem,
         xep_lai=xep_lai_info(agent),
+        tat_tool=list(agent.cfg.tat_tool),
         lan_chay=run_file.name,
         canh_bao_loi_thoi_dung=stale_warning_rate(questions, results),
     )
