@@ -117,6 +117,15 @@ export interface Health {
 }
 
 /** `cauHoi`: mở từ trích dẫn của câu trả lời này (để báo trích dẫn sai). */
+/** GET /api/luot: lượt còn lại của người đang hỏi. Trường null khi không áp dụng (chạy local). */
+export interface Usage {
+  cong_khai: boolean;
+  ip: { phut: number | null; gioi_han_phut: number | null; hom_nay: number | null; gioi_han_ngay: number | null };
+  phien: { da_dung: number; gioi_han: number | null };
+  he_thong: { con_lai: number | null; du_tru: number | null; het: boolean };
+  lam_moi_luc: string;
+}
+
 export type Panel =
   | { kind: "dieu"; id: string; cauHoi?: number; phien?: string }
   | { kind: "van_ban"; id: string; dieu?: string | null }

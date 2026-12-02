@@ -54,6 +54,12 @@ def test_logstore(tmp_path: Path):
     logs.add_usage("2026-07-21", "gemini", "m", 5, 1)
     assert logs.usage("2026-07-21") == {"m": 2}
     assert logs.usage("2026-07-22") == {}
+    logs.add_usage("2026-07-22", "gemini", "m2", 7, 1)
+    assert logs.usage_rows(["2026-07-21", "2026-07-22"]) == [
+        ("2026-07-22", "gemini", "m2", 1, 7, 1),
+        ("2026-07-21", "gemini", "m", 2, 15, 3),
+    ]
+    assert logs.usage_rows([]) == []
     assert logs.cache_get("k") is None
     logs.cache_put("k", "v")
     assert logs.cache_get("k") == "v"

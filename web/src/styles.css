@@ -212,3 +212,7 @@ th:first-child, td:first-child { text-align: left; }
 @media (hover: none) { .history .history-del { opacity: 1; } }
 .history-clear { margin: 4px 0 12px; border: none; background: none; color: var(--muted); font-size: 0.85em; text-decoration: underline; padding: 2px 4px; align-self: flex-start; }
 .history-clear:hover { color: var(--error); }
+
+/* Lượt còn lại dưới ô nhập */
+.usage-line { flex-basis: 100%; margin: 2px 2px 0; font-size: 0.8em; color: var(--muted); }
+.usage-warn { color: var(--warn-text); }

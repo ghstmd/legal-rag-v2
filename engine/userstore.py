@@ -510,17 +510,24 @@ class _SqlUserStore:
             return n
 
     def recent_activity(self, since: datetime) -> dict[str, list[Any]]:
-        """Dữ liệu thô cho thống kê: thời điểm các câu hỏi, và (đúng, lý do, điều) của phản hồi."""
+        """Dữ liệu thô cho thống kê: thời điểm và số liệu các câu hỏi, (đúng, lý do, điều) của
+        phản hồi."""
         with self._tx() as cur:
-            cur.execute("SELECT tao_luc FROM cau_hoi WHERE tao_luc >= %s", (self._ts(since),))
-            asked = [r[0] for r in cur.fetchall()]
+            cur.execute(
+                "SELECT tao_luc, so_lan_goi, token_vao, token_ra, ms FROM cau_hoi "
+                "WHERE tao_luc >= %s",
+                (self._ts(since),),
+            )
+            rows = cur.fetchall()
             cur.execute(
                 "SELECT dung, ly_do, dieu_id FROM phan_hoi WHERE tao_luc >= %s",
                 (self._ts(since),),
             )
             fbs = cur.fetchall()
         return {
-            "cau_hoi": [datetime.fromisoformat(self._load_ts(t)) for t in asked],
+            "cau_hoi": [datetime.fromisoformat(self._load_ts(r[0])) for r in rows],
+            # (số lượt LLM, token vào, token ra, ms) của từng câu, có thể thiếu (None)
+            "so_lieu": [tuple(r[1:]) for r in rows],
             "phan_hoi": [(bool(d), self._load_arr(ly), dieu) for d, ly, dieu in fbs],
         }
 

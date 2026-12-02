@@ -1,5 +1,5 @@
 import { markStreamOff, streamOff } from "./storage";
-import type { DieuDetail, FinalAnswer, Health, TreeNode, VanBanDetail } from "./types";
+import type { DieuDetail, FinalAnswer, Health, TreeNode, Usage, VanBanDetail } from "./types";
 
 /** Lỗi có mã từ API (giới hạn lượt, Turnstile, chế độ công khai): `detail = {ma, thong_bao}`. */
 interface CodedDetail {
@@ -40,6 +40,7 @@ export const api = {
       `/api/van-ban/${encodeURIComponent(id)}/toan-van`,
     ),
   evalReports: () => getJson<Record<string, EvalReport>>("/api/eval"),
+  usage: (sessionId: string) => getJson<Usage>(`/api/luot?session_id=${encodeURIComponent(sessionId)}`),
   /** Gửi hoặc cập nhật phản hồi của phiên (mỗi câu hỏi một bản, mỗi điều một bản). */
   feedback: (b: FeedbackBody) => post("/api/phan-hoi", b),
   /** Xóa mọi câu hỏi của một hội thoại trên máy chủ. */

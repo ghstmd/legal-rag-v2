@@ -353,6 +353,29 @@ def create_app(
             ) from None
         return {"id": fid, "cap_nhat": updated}
 
+    @app.get("/api/luot")
+    def usage(request: Request, session_id: str | None = None) -> dict[str, Any]:
+        """Lượt còn lại cho người đang hỏi: theo IP (khi công khai), theo phiên, cả hệ thống."""
+        per_min, per_day = ip_limiter.per_minute, ip_limiter.per_day
+        used_min, used_day = ip_limiter.usage(ip_hash(client_ip(request, trusted)))
+        left = gemini_remaining(cfg, logs)
+        return {
+            "cong_khai": public,
+            "ip": {
+                "phut": used_min if public else None,
+                "gioi_han_phut": per_min if public else None,
+                "hom_nay": used_day if public else None,
+                "gioi_han_ngay": per_day if public else None,
+            },
+            "phien": {"da_dung": limiter.used(session_id), "gioi_han": limiter.max},
+            "he_thong": {
+                "con_lai": left,
+                "du_tru": du_tru if public else None,
+                "het": bool(public and left is not None and left < du_tru),
+            },
+            "lam_moi_luc": "15:00 giờ Việt Nam",
+        }
+
     @app.post("/api/hoi-thoai/xoa")
     def delete_conversation(body: XoaHoiThoai, request: Request) -> dict[str, Any]:
         """Người dùng xóa một hội thoại: xóa mọi câu hỏi của phiên đó trên máy chủ.

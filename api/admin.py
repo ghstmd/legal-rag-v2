@@ -116,10 +116,9 @@ def thong_ke(
     answer_fb = [d for d, _, dieu in act["phan_hoi"] if dieu is None]
     reasons = Counter(r for _, ly, _ in act["phan_hoi"] for r in ly)
     p_day = date.fromisoformat(today_pacific or pacific_day())
-    gemini = []
-    for i in range(6, -1, -1):
-        d = (p_day - timedelta(days=i)).isoformat()
-        gemini.append((d, sum(logs.usage(d, "gemini").values())))
+    week = [(p_day - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    rows = logs.usage_rows(week)
+    gemini = [(d, sum(r[3] for r in rows if r[0] == d and r[1] == "gemini")) for d in week]
     return {
         "cau_hoi_theo_ngay": [(d.isoformat(), per_day.get(d, 0)) for d in ngay],
         "so_cau_hoi": len(act["cau_hoi"]),
@@ -128,7 +127,42 @@ def thong_ke(
         "bao_trich_dan_sai": sum(1 for _, _, dieu in act["phan_hoi"] if dieu is not None),
         "ly_do": reasons.most_common(),
         "gemini_theo_ngay": gemini,
+        "llm_theo_ngay": rows,
+        "moi_cau": _per_question(act["so_lieu"]),
     }
+
+
+def _pct(xs: list[int], q: float) -> int | None:
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(q * len(xs)))]
+
+
+def _per_question(rows: list[tuple[Any, ...]]) -> dict[str, Any]:
+    """Trung bình lượt LLM, token và phân vị thời gian trả lời mỗi câu (bỏ ô thiếu số liệu)."""
+
+    def avg(i: int) -> float | None:
+        xs = [r[i] for r in rows if r[i] is not None]
+        return sum(xs) / len(xs) if xs else None
+
+    ms = [r[3] for r in rows if r[3] is not None]
+    return {
+        "lan_goi_tb": avg(0),
+        "token_vao_tb": avg(1),
+        "token_ra_tb": avg(2),
+        "p50_ms": _pct(ms, 0.5),
+        "p95_ms": _pct(ms, 0.95),
+    }
+
+
+def _num(v: float | None, decimals: int = 0) -> str:
+    """Số kiểu Việt Nam: 12.345 và 3,5."""
+    if v is None:
+        return "–"
+    if decimals:
+        return f"{v:.{decimals}f}".replace(".", ",")
+    return f"{v:,.0f}".replace(",", ".")
 
 
 def _bars(rows: list[tuple[str, int]], label: Callable[[str], str]) -> str:
@@ -231,6 +265,32 @@ def build_admin_router(users: UserStore, logs: LogStore, trusted: Sequence[Any] 
             else '<p class="muted">Chưa có.</p>'
         )
         gemini = _bars(st["gemini_theo_ngay"], lambda d: d)
+        mc = st["moi_cau"]
+
+        def secs(ms: int | None) -> str:
+            return "–" if ms is None else f"{ms / 1000:.1f} s".replace(".", ",")
+
+        per_q = (
+            '<div class="cards">'
+            f'<div class="card"><b>{_num(mc["lan_goi_tb"], 1)}</b>lượt LLM mỗi câu</div>'
+            f'<div class="card"><b>{_num(mc["token_vao_tb"])}</b>token vào mỗi câu</div>'
+            f'<div class="card"><b>{_num(mc["token_ra_tb"])}</b>token ra mỗi câu</div>'
+            f'<div class="card"><b>{secs(mc["p50_ms"])} / {secs(mc["p95_ms"])}</b>'
+            "p50 / p95 trả lời</div>"
+            "</div>"
+        )
+        llm_rows = "".join(
+            f"<tr><td>{_e(d)}</td><td>{_e(pv)}</td><td>{_e(m)}</td><td>{_num(c)}</td>"
+            f"<td>{_num(ti)}</td><td>{_num(to)}</td></tr>"
+            for d, pv, m, c, ti, to in st["llm_theo_ngay"]
+        )
+        llm_table = (
+            "<table><thead><tr><th>Ngày (giờ Thái Bình Dương)</th><th>Nhà cung cấp</th>"
+            "<th>Model</th><th>Lượt</th><th>Token vào</th><th>Token ra</th></tr></thead>"
+            f"<tbody>{llm_rows}</tbody></table>"
+            if llm_rows
+            else '<p class="muted">Chưa có lượt gọi nào.</p>'
+        )
         sel_ly = "".join(
             f'<option value="{k}"{" selected" if k == ly_do else ""}>{v}</option>'
             for k, v in LY_DO_NHAN.items()
@@ -291,6 +351,8 @@ def build_admin_router(users: UserStore, logs: LogStore, trusted: Sequence[Any] 
             f"<h2>Câu hỏi mỗi ngày (giờ Việt Nam)</h2>{days}"
             f"<h2>Lý do hay gặp (14 ngày)</h2>{reasons}"
             f"<h2>Lượt Gemini đã dùng (ngày theo giờ Thái Bình Dương)</h2>{gemini}"
+            f"<h2>Mỗi câu hỏi (14 ngày)</h2>{per_q}"
+            f"<h2>Lượt gọi và token theo model (7 ngày)</h2>{llm_table}"
         )
         return _page("Phản hồi", body)
 

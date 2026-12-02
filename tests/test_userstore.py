@@ -253,7 +253,7 @@ def test_activity_and_export(users: UserStore):
     f, _ = users.save_feedback(a, SESSION, False, ["trich_dan_sai"], "sai", dieu_id="dieu:r02")
     users.save_feedback(b, SESSION, False, ["loi_thoi"])
     act = users.recent_activity(NOW - timedelta(days=1))
-    assert act["cau_hoi"] == [NOW]
+    assert act["cau_hoi"] == [NOW] and act["so_lieu"] == [(2, 10, 3, 40)]
     assert sorted(act["phan_hoi"], key=str) == sorted(
         [(True, [], None), (False, ["trich_dan_sai"], "dieu:r02"), (False, ["loi_thoi"], None)],
         key=str,
