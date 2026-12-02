@@ -71,6 +71,9 @@ form.inline{display:inline-flex;gap:4px}
 form.login{display:flex;flex-direction:column;gap:12px;max-width:320px;background:#fff;
 border:1px solid #e3e6ea;border-radius:8px;padding:16px}
 form.login input{width:100%;box-sizing:border-box;padding:6px 8px;font:inherit}
+main.center{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;
+align-items:center;justify-content:center}
+main.center form.login{width:100%}
 .bar{display:inline-block;height:10px;background:#5b7fd6;vertical-align:middle}
 .filters{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}
 button.danger{color:#b3261e}
@@ -121,7 +124,7 @@ class AdminSessions:
         return int(exp) > self._clock()
 
 
-def _page(title: str, body: str, nav: bool = True) -> HTMLResponse:
+def _page(title: str, body: str, nav: bool = True, center: bool = False) -> HTMLResponse:
     nav_html = (
         '<nav><a href="/quan-tri">Phản hồi</a><a href="/quan-tri/tim">Tìm và xóa câu hỏi</a>'
         '<a href="/">Về trang hỏi đáp</a>'
@@ -133,7 +136,8 @@ def _page(title: str, body: str, nav: bool = True) -> HTMLResponse:
     doc = (
         f'<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" '
         f'content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-        f"<title>{_e(title)} · Quản trị</title><style>{CSS}</style></head><body><main>{nav_html}"
+        f"<title>{_e(title)} · Quản trị</title><style>{CSS}</style></head><body>"
+        f"<main{' class="center"' if center else ''}>{nav_html}"
         f"<h1>{_e(title)}</h1>{body}</main></body></html>"
     )
     return HTMLResponse(doc, headers={"Cache-Control": "no-store"})
@@ -311,7 +315,9 @@ def build_admin_router(
     @login.get("/dang-nhap")
     def login_page(tiep: str | None = None, loi: str | None = None) -> HTMLResponse:
         msg = f'<p class="bad">{_e(loi)}</p>' if loi else ""
-        return _page("Đăng nhập", msg + LOGIN_FORM.format(tiep=_e(_safe_back(tiep))), nav=False)
+        return _page(
+            "Đăng nhập", msg + LOGIN_FORM.format(tiep=_e(_safe_back(tiep))), nav=False, center=True
+        )
 
     @login.post("/dang-nhap")
     async def do_login(request: Request) -> RedirectResponse:
