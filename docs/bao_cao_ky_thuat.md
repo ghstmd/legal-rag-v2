@@ -57,7 +57,8 @@ cạnh. Báo cáo build: `eval/reports/build-<ngày>.json`.
 
 ## Eval
 
-300 câu, 6 nhóm (xem README). Cả 300 câu đã duyệt bằng mô hình ngôn ngữ, giữ 214 (xem
+300 câu, 6 nhóm (xem README). Cả 300 câu đã duyệt bằng mô hình ngôn ngữ, chủ dự án kiểm lại toàn
+bộ, giữ 214 (xem
 `eval/datasets/DUYET.md`); số liệu dưới đây đo trên cả 300 câu. Baseline chỉ FTS (240 câu có
 điều vàng):
 
@@ -230,8 +231,8 @@ và `xep_lai` (model, top, số lần embedding lỗi).
 `doi_thuong`, 16 `nhieu_de_muc`; `python -m eval.judge mau`, thứ tự theo mã băm id nên cố định).
 Mỗi câu được chấm tham chiếu theo từng ý (đạt nếu nêu đúng nghĩa; sai mức, sai thời hạn, sai chủ
 thể là không đạt) bằng một model lớn hơn Qwen, ghi trong `eval/cham/cham_50.jsonl` kèm ghi chú cho
-các ca khó; cột `duyet` để người kiểm lại đánh dấu (`eval.judge dong-y --chi-da-duyet` chỉ tính
-các câu đã duyệt).
+các ca khó. Chủ dự án đã kiểm lại cả 50 câu và đồng ý với mọi điểm; cột `duyet` ghi điều đó
+(`eval.judge dong-y --chi-da-duyet` chỉ tính các câu đã duyệt, kết quả như bảng dưới).
 
 | `python -m eval.judge dong-y` | Kết quả |
 |---|---|
@@ -315,10 +316,9 @@ cổng router. Không dùng Cloudflare quick tunnel vì không hỗ trợ SSE.
 - Bản pháp điển trên HF không có ghi chú nguồn cho một số luật mới (ví dụ Luật Đầu tư 2020), nên
   câu hỏi về các luật đó không có điều vàng và bị loại khỏi bộ eval tự động.
 - Trích yếu văn bản giữ nguyên chữ hoa như bản gốc; đôi khi lẫn tên cơ quan ban hành.
-- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều. Bộ eval duyệt bằng mô hình ngôn ngữ, chưa có
-  người kiểm lại.
-- Bộ 50 câu đối chiếu cho model chấm là chấm bằng model, chưa có người kiểm lại; điểm ý chính
-  của Qwen cao hơn bộ đối chiếu khoảng 0,1.
+- Câu eval nhóm lỗi thời dựng theo mẫu từ tên điều. Điều vàng lấy từ hdpl có thể thiếu, kể cả sau
+  khi đã duyệt và kiểm lại.
+- Điểm ý chính của Qwen cao hơn bộ 50 câu đối chiếu khoảng 0,1, nên chỉ dùng để so giữa các lượt.
 - Gói miễn phí chỉ 500 lượt/ngày cho model chính, nên eval 300 câu (khoảng 1.300 lượt) chạy trong
   nhiều ngày. Đã thử cộng dồn hạn mức bằng khóa của các dự án Google Cloud khác: trong vài giờ cả
   ba dự án phụ bị Google vô hiệu (401 `ACCOUNT_STATE_INVALID`, 403 `CONSUMER_SUSPENDED`). Điều
