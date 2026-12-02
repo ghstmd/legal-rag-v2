@@ -52,3 +52,19 @@ def test_summarize_by_group():
     assert t["hanh_vi_dung"] == 0.5 and t["p50_ms"] == 200 and t["loi"] == 1
     assert t["y_chinh_dung"] == 1.0 and t["so_cau_cham"] == 1
     assert m["theo_nhom"]["b"]["recall@5"] == 1.0 and m["theo_nhom"]["b"]["mrr"] == 0.5
+
+
+def test_table_metrics():
+    from eval.metrics import summarize
+
+    rows = [
+        {"nhom": "so_sanh", "hanh_vi": "tra_loi", "co_bang": True, "can_bang": True},
+        {"nhom": "so_sanh", "hanh_vi": "tra_loi", "co_bang": False, "can_bang": True},
+        {"nhom": "don_gian", "hanh_vi": "tra_loi", "co_bang": True, "can_bang": False},
+        {"nhom": "don_gian", "hanh_vi": "tra_loi", "co_bang": False, "can_bang": False},
+        {"nhom": "don_gian", "hanh_vi": "tra_loi", "co_bang": False, "can_bang": False},
+        {"nhom": "don_gian", "hanh_vi": "hoi_lai", "co_bang": False, "can_bang": False},
+    ]
+    t = summarize(rows)["tong"]
+    assert t["co_bang"] == 0.5 and t["bang_thua"] == 0.3333
+    assert "co_bang" not in summarize(rows[2:])["tong"]  # không có câu cần bảng

@@ -57,7 +57,7 @@ max_chars_doc_kem = 1500
 expert_max = 1
 web_max = 2
 max_question_chars = 2000
-prompt = "he_thong_v2"
+prompt = "he_thong_v3"
 prompt_chuyen_gia = "chuyen_gia_v1"
 data_as_of = "21/7/2026"
 

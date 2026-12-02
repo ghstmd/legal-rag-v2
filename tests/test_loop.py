@@ -183,3 +183,22 @@ def test_search_reads_top_hits_along(base):
     res = Agent(store, graph, llm, AgentConfig(doc_kem=2)).answer("Hợp đồng là gì?")
     assert res["loai"] == "tra_loi" and res["da_doc"][0] == "dieu:r02" and len(res["da_doc"]) == 2
     assert res["y"][0]["trich_dan"] == ["dieu:r02"]
+
+
+def test_answer_with_table(base):
+    """Hàng trích điều chưa đọc bị bỏ sau một lần sửa; trích dẫn của bảng vào danh sách nguồn."""
+    store, graph = base
+    table = {
+        "cot": ["Nội dung", "Quy định"],
+        "hang": [
+            {"o": ["Định nghĩa", "Thỏa thuận giữa các bên"], "trich_dan": ["dieu:r02"]},
+            {"o": ["Khác", "Chưa đọc"], "trich_dan": ["dieu:r01"]},
+        ],
+    }
+    answer = {"loai": "tra_loi", "y": [], "bang": table}
+    llm = FakeLLM([call("doc_dieu", ids=["dieu:r02"]), final(answer), final(answer)])
+    res = Agent(store, graph, llm, NO_KEM).answer("So sánh giúp tôi")
+    assert [r["o"][0] for r in res["bang"]["hang"]] == ["Định nghĩa"]
+    assert [c["id"] for c in res["trich_dan"]] == ["dieu:r02"]
+    assert "| Định nghĩa | Thỏa thuận giữa các bên | [1] |" in res["markdown"]
+    assert "Đã bỏ 1 hàng bảng" in res["markdown"]

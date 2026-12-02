@@ -1,4 +1,5 @@
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { Citation, FeedbackState, Message, Panel } from "../types";
 import FeedbackBar from "./FeedbackBar";
 
@@ -14,6 +15,15 @@ const TOOL_LABEL: Record<string, string> = {
   hoi_lai: "hỏi lại",
   tinh_ngay: "tính ngày",
   chuyen_gia: "hỏi chuyên gia",
+};
+
+// Bảng (câu trả lời so sánh nhiều mục) nằm trong khung cuộn ngang được trên điện thoại.
+const MD_COMPONENTS: Components = {
+  table: ({ node: _node, ...props }) => (
+    <div className="table-wrap">
+      <table {...props} />
+    </div>
+  ),
 };
 
 /** Bỏ phần "Căn cứ" và "Nguồn web" trong markdown: giao diện hiện bằng chip. */
@@ -99,7 +109,9 @@ export default function AnswerCard({
       {msg.notice && <p className="notice">{msg.notice}</p>}
       {(f?.markdown || msg.text) && (
         <div className="md">
-          <ReactMarkdown>{body(f?.markdown ?? msg.text)}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>
+            {body(f?.markdown ?? msg.text)}
+          </ReactMarkdown>
         </div>
       )}
       {f?.loai === "hoi_lai" && f.lua_chon.length > 0 && (

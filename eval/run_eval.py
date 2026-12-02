@@ -83,7 +83,15 @@ def git_commit() -> str:
 
 
 def _cited(res: dict[str, Any]) -> list[str]:
-    return list(dict.fromkeys(c for y in res.get("y", []) for c in y.get("trich_dan", [])))
+    rows = (res.get("bang") or {}).get("hang", [])
+    return list(
+        dict.fromkeys(
+            [
+                *(c for y in res.get("y", []) for c in y.get("trich_dan", [])),
+                *(c for r in rows for c in r.get("trich_dan", [])),
+            ]
+        )
+    )
 
 
 def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
@@ -110,6 +118,8 @@ def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
             llm_calls=st.get("llm_calls"),
             error=res.get("loi"),
             judge=res.get("_cham"),
+            co_bang=bool(res.get("bang")),
+            can_bang=bool(q.get("can_bang")),
         )
     return row
 
