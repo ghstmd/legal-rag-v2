@@ -1,0 +1,56 @@
+{
+  "che_do": "agent",
+  "ngay": "2026-12-02T15:43:56+00:00",
+  "commit": "2b1692b",
+  "legal_db": {
+    "build_commit": "f0c190faafff107cb7967dc7127f93d07f1a2575",
+    "schema_version": "2"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "prompt": "he_thong_v3",
+  "doc_kem": 3,
+  "xep_lai": {
+    "model": "bge-m3",
+    "top": 100,
+    "so_loi": 0
+  },
+  "tat_tool": [],
+  "lan_chay": "run-bang-v3.jsonl",
+  "canh_bao_loi_thoi_dung": null,
+  "bo_eval": {
+    "bang_v1": 10
+  },
+  "so_cau": 10,
+  "so_cau_da_duyet": 10,
+  "chi_so": {
+    "tong": {
+      "so_cau": 10,
+      "trich_dan_precision": null,
+      "trich_dan_recall": null,
+      "hanh_vi_dung": 1.0,
+      "co_bang": 0.5,
+      "p50_ms": 5198.0,
+      "p95_ms": 10129.0,
+      "p95_ms_gom_cho": 40636.0,
+      "so_cau_cho_gioi_han": 1,
+      "so_buoc_tb": 1.8,
+      "llm_calls_tb": 2.8
+    },
+    "theo_nhom": {
+      "so_sanh": {
+        "so_cau": 10,
+        "trich_dan_precision": null,
+        "trich_dan_recall": null,
+        "hanh_vi_dung": 1.0,
+        "co_bang": 0.5,
+        "p50_ms": 5198.0,
+        "p95_ms": 10129.0,
+        "p95_ms_gom_cho": 40636.0,
+        "so_cau_cho_gioi_han": 1,
+        "so_buoc_tb": 1.8,
+        "llm_calls_tb": 2.8
+      }
+    }
+  }
+}
