@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +24,6 @@ CFG = {
 PUBLIC = deep_merge(CFG, {"public": {"bat": True, "phan_hoi_moi_phut": 3}})
 S1 = "11111111-1111-4111-8111-111111111111"
 S2 = "22222222-2222-4222-8222-222222222222"
-ADMIN = {"Authorization": "Basic " + base64.b64encode(b"qt:mk").decode()}
 SAME = {"Origin": "http://testserver"}
 
 
@@ -130,77 +128,141 @@ def admin_env(monkeypatch):
 
 def test_admin_off_without_password(make):
     c = make()
-    assert c.get("/quan-tri", headers=ADMIN).status_code == 404
+    assert c.get("/quan-tri").status_code == 404
 
 
-def test_admin_auth_and_funnel(make, admin_env):
+def login(c: TestClient, user: str = "qt", pw: str = "mk", tiep: str = "/quan-tri"):
+    data = {"ten": user, "mat_khau": pw, "tiep": tiep}
+    return c.post("/quan-tri/dang-nhap", data=data, headers=SAME, follow_redirects=False)
+
+
+def test_admin_login(make, admin_env):
     c = make()
-    assert c.get("/quan-tri").status_code == 401
-    bad = {"Authorization": "Basic " + base64.b64encode(b"qt:sai").decode()}
-    assert c.get("/quan-tri", headers=bad).status_code == 401
-    r = c.get("/quan-tri", headers=ADMIN)
-    assert r.status_code == 200 and "Phản hồi" in r.text
+    # Chưa đăng nhập: GET chuyển sang trang đăng nhập (giữ đường dẫn), POST bị từ chối.
+    r = c.get("/quan-tri/tim?chu=x", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/quan-tri/dang-nhap?tiep=/quan-tri/tim%3Fchu%3Dx"
+    assert "Đăng nhập" in c.get(r.headers["location"]).text
+    assert c.post("/quan-tri/cau-hoi/1/xoa", headers=SAME).status_code == 401
+
+    bad = login(c, pw="sai")
+    assert bad.status_code == 303 and "loi=" in bad.headers["location"]
+    assert "qt_phien" not in c.cookies
+    ok = login(c, tiep="/quan-tri/tim")
+    assert ok.status_code == 303 and ok.headers["location"] == "/quan-tri/tim"
+    cookie = ok.headers["set-cookie"]
+    assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Path=/quan-tri" in cookie
+    assert "Secure" not in cookie  # http; qua https (X-Forwarded-Proto) thì có Secure
+    r = c.get("/quan-tri")
+    assert r.status_code == 200 and "Phản hồi" in r.text and "Đăng xuất" in r.text
     assert "Kết nối này tới từ testclient" in r.text and "không nằm trong proxy_tin_cay" in r.text
     assert r.headers["cache-control"] == "no-store"
-    # Qua Funnel thì như không có trang này, kể cả khi đúng mật khẩu.
-    funnel = {**ADMIN, "Tailscale-Funnel-Request": "?1"}
-    for path in ("/quan-tri", "/quan-tri/tim", "/quan-tri/cau-hoi/1"):
+    # Không chuyển hướng ra ngoài sau đăng nhập.
+    assert login(c, tiep="https://evil.example").headers["location"] == "/quan-tri"
+    # Cookie giả hoặc sửa hạn: không vào được.
+    c.cookies.clear()
+    c.cookies.set("qt_phien", "9999999999.abc", path="/quan-tri")
+    assert c.get("/quan-tri", follow_redirects=False).status_code == 303
+    # Đăng xuất.
+    login(c)
+    out = c.post("/quan-tri/dang-xuat", headers=SAME, follow_redirects=False)
+    assert out.status_code == 303
+    assert c.get("/quan-tri", follow_redirects=False).status_code == 303
+
+
+def test_admin_login_secure_cookie_and_rate_limit(make, admin_env):
+    c = make()
+    https = {**SAME, "X-Forwarded-Proto": "https"}
+    r = c.post(
+        "/quan-tri/dang-nhap",
+        data={"ten": "qt", "mat_khau": "mk"},
+        headers=https,
+        follow_redirects=False,
+    )
+    assert "Secure" in r.headers["set-cookie"]
+    for _ in range(4):
+        login(c, pw="sai")
+    assert login(c).status_code == 429  # 5 lần thử mỗi phút, tính cả lần đúng
+
+
+def test_admin_session_expires():
+    from api.admin import SESSION_TTL, AdminSessions
+
+    now = [1000.0]
+    s = AdminSessions(clock=lambda: now[0])
+    tok = s.issue()
+    assert s.valid(tok) and not s.valid(tok + "0") and not s.valid(None)
+    assert not AdminSessions().valid(tok)  # khóa khác (khởi động lại server)
+    now[0] += SESSION_TTL + 1
+    assert not s.valid(tok)
+
+
+def test_admin_funnel_blocked(make, admin_env):
+    c = make()
+    login(c)
+    # Qua Funnel thì như không có trang này, kể cả khi đã đăng nhập và cả trang đăng nhập.
+    funnel = {"Tailscale-Funnel-Request": "?1"}
+    for path in ("/quan-tri", "/quan-tri/tim", "/quan-tri/cau-hoi/1", "/quan-tri/dang-nhap"):
         assert c.get(path, headers=funnel).status_code == 404
     assert c.post("/quan-tri/cau-hoi/1/xoa", headers={**funnel, **SAME}).status_code == 404
+    assert c.post("/quan-tri/dang-nhap", headers={**funnel, **SAME}).status_code == 404
 
 
 def test_admin_separate_from_api_basic_auth(make, admin_env, monkeypatch):
     monkeypatch.setenv("API_USER", "u")
     monkeypatch.setenv("API_PASS", "p")
     c = make()
-    assert c.get("/quan-tri", headers=ADMIN).status_code == 200
-    assert c.get("/api/cay/goc", headers=ADMIN).status_code == 401
+    login(c)
+    assert c.get("/quan-tri").status_code == 200
+    assert c.get("/api/cay/goc").status_code == 401  # API vẫn cần mật khẩu Basic riêng
 
 
 def test_admin_review_flow(make, admin_env):
     c = make()
+    login(c)
     qid = ask(c, q="<script>alert(1)</script> Hợp đồng là gì?")
     fid = send(c, qid, dung=False, ly_do=["trich_dan_sai"], ghi_chu="<b>sai</b>").json()["id"]
-    page = c.get("/quan-tri", headers=ADMIN).text
+    page = c.get("/quan-tri").text
     assert "<script>alert" not in page and "&lt;script&gt;" in page and "&lt;b&gt;sai" in page
     assert "Trích dẫn sai" in page
-    assert f"/quan-tri/cau-hoi/{qid}" in c.get("/quan-tri?ly_do=trich_dan_sai", headers=ADMIN).text
-    assert "Không có phản hồi" in c.get("/quan-tri?trang_thai=bo_qua", headers=ADMIN).text
+    assert f"/quan-tri/cau-hoi/{qid}" in c.get("/quan-tri?ly_do=trich_dan_sai").text
+    assert "Không có phản hồi" in c.get("/quan-tri?trang_thai=bo_qua").text
 
-    detail = c.get(f"/quan-tri/cau-hoi/{qid}", headers=ADMIN)
+    detail = c.get(f"/quan-tri/cau-hoi/{qid}")
     assert detail.status_code == 200 and "doc_dieu" in detail.text and "Hợp đồng." in detail.text
-    assert c.get("/quan-tri/cau-hoi/999", headers=ADMIN).status_code == 404
+    assert c.get("/quan-tri/cau-hoi/999").status_code == 404
 
     url = f"/quan-tri/phan-hoi/{fid}/trang-thai"
     form = {"trang_thai": "da_xem", "quay_lai": f"/quan-tri/cau-hoi/{qid}"}
     # Form gửi từ trang khác, hoặc không rõ nguồn: chặn.
-    evil = {**ADMIN, "Origin": "https://evil.example"}
+    evil = {"Origin": "https://evil.example"}
     assert c.post(url, data=form, headers=evil).status_code == 403
-    assert c.post(url, data=form, headers=ADMIN).status_code == 403
-    r = c.post(url, data=form, headers={**ADMIN, **SAME}, follow_redirects=False)
+    assert c.post(url, data=form).status_code == 403
+    r = c.post(url, data=form, headers=SAME, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/quan-tri/cau-hoi/{qid}"
     assert c.users.get_query(qid)["phan_hoi"][0]["trang_thai"] == "da_xem"
     # Không chuyển hướng ra ngoài trang quản trị.
     out = {"trang_thai": "bo_qua", "quay_lai": "https://evil.example/"}
-    r = c.post(url, data=out, headers={**ADMIN, **SAME}, follow_redirects=False)
+    r = c.post(url, data=out, headers=SAME, follow_redirects=False)
     assert r.headers["location"] == "/quan-tri"
-    bad = c.post(url, data={"trang_thai": "xong"}, headers={**ADMIN, **SAME})
+    bad = c.post(url, data={"trang_thai": "xong"}, headers=SAME)
     assert bad.status_code == 422
 
 
 def test_admin_search_and_delete(make, admin_env):
     c = make()
+    login(c)
     keep = ask(c, q="Thừa kế đất đai")
     gone = ask(c, q="Tôi tên Nguyễn Văn A bị sa thải")
     today = datetime.now(UTC).astimezone().date().isoformat()
-    page = c.get("/quan-tri/tim", params={"chu": "Nguyễn Văn"}, headers=ADMIN).text
+    page = c.get("/quan-tri/tim", params={"chu": "Nguyễn Văn"}).text
     assert f"/quan-tri/cau-hoi/{gone}" in page and f'/quan-tri/cau-hoi/{keep}"' not in page
-    assert c.get("/quan-tri/tim", params={"ngay": "sai"}, headers=ADMIN).status_code == 422
-    assert c.get("/quan-tri/tim", params={"ngay": today}, headers=ADMIN).status_code == 200
-    r = c.post(f"/quan-tri/cau-hoi/{gone}/xoa", headers={**ADMIN, **SAME}, follow_redirects=False)
+    assert c.get("/quan-tri/tim", params={"ngay": "sai"}).status_code == 422
+    assert c.get("/quan-tri/tim", params={"ngay": today}).status_code == 200
+    r = c.post(f"/quan-tri/cau-hoi/{gone}/xoa", headers=SAME, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/quan-tri/tim?da_xoa={gone}"
     assert c.users.get_query(gone) is None and c.users.get_query(keep) is not None
-    assert c.post(f"/quan-tri/cau-hoi/{gone}/xoa", headers={**ADMIN, **SAME}).status_code == 404
+    assert c.post(f"/quan-tri/cau-hoi/{gone}/xoa", headers=SAME).status_code == 404
 
 
 def test_admin_stats(make):
