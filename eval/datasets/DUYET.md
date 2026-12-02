@@ -1,8 +1,13 @@
 # Duyệt bộ eval
 
-Duyệt bằng mô hình ngôn ngữ ngày 30/11/2026, chưa có người kiểm lại. Mỗi câu có
-`"duyet": true/false`, `"nguoi_duyet": "model"` và, khi bị bỏ hoặc còn điểm đáng ngờ,
-`"ghi_chu_duyet"` nêu lý do. Câu nào người kiểm lại thì đổi `nguoi_duyet` cho đúng.
+Duyệt bằng mô hình ngôn ngữ ngày 30/11/2026. Ngày 02/12/2026, chủ dự án kiểm lại cả 300 câu và
+đồng ý với mọi quyết định giữ hay bỏ. Mỗi câu có các trường sau:
+- `"duyet": true/false`;
+- `"nguoi_duyet": "model"`: ai ra quyết định ban đầu;
+- `"nguoi_kiem_lai": "chu_du_an"`: ai kiểm lại;
+- `"ghi_chu_duyet"`: lý do, khi câu bị bỏ hoặc còn điểm đáng ngờ.
+
+Câu mới (ví dụ từ `make phan-hoi-eval`) ghi đúng người duyệt và người kiểm lại của câu đó.
 
 | Bộ | Số câu | Giữ | Bỏ |
 |---|---|---|---|
@@ -32,7 +37,8 @@ Duyệt bằng mô hình ngôn ngữ ngày 30/11/2026, chưa có người kiểm
 
 ## Giới hạn
 
-Kiến thức pháp luật dùng khi duyệt là của một mô hình ngôn ngữ và có thể sai. Nên có người kiểm lại
-một mẫu ngẫu nhiên và ghi tỷ lệ đồng ý vào đây.
+Quyết định ban đầu dựa trên kiến thức pháp luật của một mô hình ngôn ngữ. Lần kiểm lại của chủ dự
+án không thấy câu nào cần đổi; điều vàng lấy từ hdpl vẫn có thể thiếu, nên một điều được trích mà
+không có trong danh sách vàng chưa chắc đã sai.
 
 Chạy eval chỉ trên câu đã giữ: `uv run python -m eval.run_eval --che-do fts --chi-da-duyet`.

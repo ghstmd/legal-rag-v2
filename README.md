@@ -192,7 +192,7 @@ Bộ eval 300 câu, 6 nhóm (`eval/datasets/`):
 | `hoi_lai` | 30 | Tự viết, thiếu dữ kiện quan trọng |
 | `tu_choi` | 30 | Tự viết: văn bản địa phương, vụ việc cụ thể, ngoài pháp luật |
 
-Cả 300 câu đã duyệt bằng mô hình ngôn ngữ (chưa có người kiểm lại): giữ 214, bỏ 86; lý do từng
+Cả 300 câu đã duyệt bằng mô hình ngôn ngữ, chủ dự án kiểm lại toàn bộ: giữ 214, bỏ 86; lý do từng
 câu trong trường `ghi_chu_duyet`, cách duyệt ở [`eval/datasets/DUYET.md`](eval/datasets/DUYET.md).
 Các số liệu dưới đây đo trên cả 300 câu, trước khi lọc; `--chi-da-duyet` chỉ chạy câu đã giữ.
 Báo cáo mới nhất:
@@ -226,7 +226,7 @@ số trên 60 câu (0,05 cho recall, MRR, precision; hành vi đúng 0,035, tứ
 cỡ nhóm khi so từng nhóm.
 
 Điểm ý chính do Qwen2.5 7B chấm. Đối chiếu với 50 câu chấm tham chiếu theo từng ý bằng một model
-lớn hơn (`eval/cham/cham_50.jsonl`, chưa có người kiểm lại): Qwen khớp 81% số ý và 71% số câu
+lớn hơn, đã được chủ dự án kiểm lại (`eval/cham/cham_50.jsonl`): Qwen khớp 81% số ý và 71% số câu
 (lệch không quá 0,25), nhưng chấm dễ hơn khoảng 0,1 điểm (0,52 so với 0,41). Vì vậy điểm ý chính
 chỉ dùng để so giữa các lượt chạy, không phải tỷ lệ đúng tuyệt đối.
 

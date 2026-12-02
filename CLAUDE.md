@@ -228,8 +228,9 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
 - [x] Tuần 2: graph engine, FTS5, tóm tắt nút
   - Cổng G1: baseline FTS R@5 0,399, R@20 0,554.
 - [x] Tuần 3: agent và 11 tool, bộ eval 300 câu
-  - Bộ eval duyệt bằng model: giữ 214, bỏ 86; chưa có người kiểm lại (`eval/datasets/DUYET.md`).
-- [ ] Tuần 4: eval đầy đủ, tối ưu (cổng G2)
+  - Bộ eval duyệt bằng model: giữ 214, bỏ 86; chủ dự án kiểm lại toàn bộ ngày 02/12/2026
+    (`eval/datasets/DUYET.md`).
+- [x] Tuần 4: eval đầy đủ, tối ưu (cổng G2)
   - Đã có công cụ: run_eval, judge, regress; đã chạy eval-quick với Ollama và Gemini 3.5 Flash-Lite.
   - Baseline prompt v2: R@20 0,596, precision trích dẫn 0,647, hành vi đúng 0,950.
   - Eval đầy đủ chốt ở 256/300 câu: R@20 0,519 (FTS 0,554), precision 0,672, hành vi 0,910.
@@ -238,16 +239,15 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
     0,555 → 0,617.
   - Baseline mới (`eval/reports/baseline-agent-quick.json`), eval-quick có cả hai thay đổi trên:
     R@20 0,637, precision 0,629, hành vi 0,933, ý chính 0,643, p95 9,3 s.
-  - 50 câu đối chiếu cho model chấm (`eval/cham/`, chấm bằng model, chưa có người kiểm lại): Qwen khớp
-    81% số ý, chấm dễ hơn khoảng 0,1.
+  - 50 câu đối chiếu cho model chấm (`eval/cham/`, chấm bằng model, chủ dự án kiểm lại cả 50 câu):
+    Qwen khớp 81% số ý, chấm dễ hơn khoảng 0,1 (`eval.judge dong-y --chi-da-duyet`, 45 câu so được).
   - Dung sai hồi quy chốt trong `[eval.dung_sai]`.
-  - Còn lại: người kiểm lại 50 câu đối chiếu.
 - [x] Tuần 5: API và giao diện (cổng G3)
   - Chạy trên localhost. 10 câu demo (`make demo`, `docs/demo.md`) qua `/api/chat`: 10/10 đúng hành
     vi, p50 3,2 s, p95 4,1 s.
 - [ ] Tuần 6: Docker, README, video demo (cổng G4)
   - Đã có Docker, README, sơ đồ. Còn lại: video demo.
-- [ ] Giai đoạn 2
+- [x] Giai đoạn 2
   - [x] A1: chế độ công khai, gỡ xoay khóa Gemini
     - `config.public.toml`; eval-quick với cấu hình này đạt so với baseline (R@20 0,602, precision
       0,650, hành vi 0,950, ý chính 0,672, p95 9,7 s; `eval/reports/2026-12-01-204206d-agent-quick.json`).
