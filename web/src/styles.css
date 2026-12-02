@@ -202,3 +202,13 @@ th:first-child, td:first-child { text-align: left; }
 .modal-actions button { border: 0; background: var(--accent); color: var(--surface); border-radius: var(--radius); padding: 8px 18px; font-weight: 600; }
 .composer { flex-wrap: wrap; }
 .composer .turnstile { flex-basis: 100%; }
+
+/* Lịch sử: nút xóa từng hội thoại và xóa toàn bộ */
+.history-item { display: flex; align-items: stretch; gap: 2px; }
+.history-item > button:first-child { flex: 1; min-width: 0; }
+.history .history-del { width: auto; flex: none; color: var(--muted); padding: 0 8px; opacity: 0; }
+.history-item:hover .history-del, .history .history-del:focus-visible { opacity: 1; }
+.history .history-del:hover { color: var(--error); background: var(--surface-2); }
+@media (hover: none) { .history .history-del { opacity: 1; } }
+.history-clear { margin: 4px 0 12px; border: none; background: none; color: var(--muted); font-size: 0.85em; text-decoration: underline; padding: 2px 4px; align-self: flex-start; }
+.history-clear:hover { color: var(--error); }

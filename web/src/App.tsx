@@ -8,7 +8,15 @@ import PrivacyPage from "./components/PrivacyPage";
 import SidePanel from "./components/SidePanel";
 import TreeBrowser from "./components/TreeBrowser";
 import Turnstile from "./components/Turnstile";
-import { loadConversations, markPrivacySeen, newId, privacySeen, saveConversations, sessionId } from "./storage";
+import {
+  loadConversations,
+  markPrivacySeen,
+  newId,
+  newSessionId,
+  privacySeen,
+  saveConversations,
+  sessionId,
+} from "./storage";
 import type { Conversation, Health, Message, Panel } from "./types";
 
 type Route = "chat" | "eval" | "gioi-thieu" | "quyen-rieng-tu";
@@ -36,8 +44,14 @@ const EXAMPLES = [
 ];
 
 function newConversation(): Conversation {
-  return { id: newId(), title: "Cuộc hỏi đáp mới", messages: [], updated: Date.now() };
+  return { id: newId(), sessionId: newSessionId(), title: "Cuộc hỏi đáp mới", messages: [], updated: Date.now() };
 }
+
+/** Mã phiên của hội thoại; hội thoại tạo trước khi có mã riêng dùng mã của tab. */
+const sessionOf = (c: Conversation): string => c.sessionId ?? sessionId();
+
+/** Hội thoại đã có câu hỏi được máy chủ ghi lại (có query_id). */
+const hasServerData = (c: Conversation): boolean => c.messages.some((m) => m.final?.query_id);
 
 export default function App() {
   const [route, setRoute] = useState<Route>(routeOf());
@@ -52,17 +66,18 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [showSide, setShowSide] = useState(false);
   const [noticeClosed, setNoticeClosed] = useState(privacySeen());
-  // Turnstile: cần token ở câu đầu của phiên; máy chủ nhớ phiên đã qua.
+  // Turnstile: cần token ở câu đầu của mỗi phiên (mỗi hội thoại); máy chủ nhớ phiên đã qua.
   const [tsToken, setTsToken] = useState<string | null>(null);
-  const [tsPassed, setTsPassed] = useState(false);
+  const [tsPassed, setTsPassed] = useState<ReadonlySet<string>>(new Set());
   const [tsReset, setTsReset] = useState(0);
   const onTsToken = useCallback((t: string | null) => setTsToken(t), []);
   const endRef = useRef<HTMLDivElement>(null);
   const publicMode = !!health?.cong_khai;
   const siteKey = health?.turnstile_site_key ?? null;
-  const needToken = !!siteKey && !tsPassed;
 
   const active = convs.find((c) => c.id === activeId) ?? convs[0];
+  const activeSession = sessionOf(active);
+  const needToken = !!siteKey && !tsPassed.has(activeSession);
 
   useEffect(() => {
     const onHash = () => {
@@ -96,6 +111,7 @@ export default function App() {
       setBusy(true);
       setInput("");
       const convId = active.id;
+      const sid = activeSession;
       const history = [];
       const msgs = active.messages;
       for (let i = 0; i + 1 < msgs.length; i += 2) {
@@ -136,18 +152,22 @@ export default function App() {
             if (ev.loai === "mo_van_ban") setPanel({ kind: "van_ban", id: ev.doc_id, dieu: ev.dieu });
           },
           onDone: (final) => {
-            setTsPassed(true);
+            setTsPassed((s) => new Set(s).add(sid));
             patch((m) => ({ ...m, final, pending: false }));
           },
           onError: (msg, ma) => {
             if (ma === "turnstile") {
-              setTsPassed(false);
+              setTsPassed((s) => {
+                const next = new Set(s);
+                next.delete(sid);
+                return next;
+              });
               setTsReset((n) => n + 1);
             }
             patch((m) => (ma && LIMIT_CODES.has(ma) ? { ...m, notice: msg } : { ...m, error: msg }));
           },
         };
-        await chat(question, history.slice(-3), sessionId(), handlers, needToken ? tsToken : null);
+        await chat(question, history.slice(-3), sid, handlers, needToken ? tsToken : null);
       } catch (e) {
         patch((m) => ({ ...m, error: (e as Error).message, pending: false }));
       } finally {
@@ -155,8 +175,34 @@ export default function App() {
         setBusy(false);
       }
     },
-    [active, busy, update, needToken, tsToken],
+    [active, activeSession, busy, update, needToken, tsToken],
   );
+
+  /** Xóa các hội thoại khỏi trình duyệt, và câu hỏi của chúng trên máy chủ. */
+  const removeConversations = async (targets: Conversation[]) => {
+    const n = targets.length;
+    const legacy = targets.some((c) => !c.sessionId && hasServerData(c));
+    const msg =
+      (n === 1 ? `Xóa hội thoại "${targets[0].title}"?` : `Xóa toàn bộ ${n} hội thoại?`) +
+      " Các câu hỏi đã gửi cũng bị xóa khỏi máy chủ." +
+      (legacy
+        ? " Hội thoại tạo trước khi có tính năng này chỉ xóa được trên trình duyệt; trên máy chủ chúng tự xóa sau 90 ngày."
+        : "");
+    if (!window.confirm(msg)) return;
+    const sessions = [...new Set(targets.filter((c) => c.sessionId && hasServerData(c)).map((c) => c.sessionId!))];
+    try {
+      await Promise.all(sessions.map((s) => api.deleteConversation(s)));
+    } catch (e) {
+      window.alert(`Chưa xóa được trên máy chủ: ${(e as Error).message}`);
+      return;
+    }
+    const gone = new Set(targets.map((c) => c.id));
+    const left = convs.filter((c) => !gone.has(c.id));
+    const next = left.length ? left : [newConversation()];
+    setConvs(next);
+    if (gone.has(active.id)) setActiveId(next[0].id);
+    setPanel(null);
+  };
 
   const asOf = health?.du_lieu_tinh_den ?? "21/7/2026";
   const openPanel = (p: Panel) => {
@@ -223,7 +269,7 @@ export default function App() {
                 .slice()
                 .sort((a, b) => b.updated - a.updated)
                 .map((c) => (
-                  <li key={c.id}>
+                  <li key={c.id} className="history-item">
                     <button
                       aria-current={c.id === active.id}
                       onClick={() => {
@@ -233,9 +279,29 @@ export default function App() {
                     >
                       {c.title}
                     </button>
+                    {c.messages.length > 0 && (
+                      <button
+                        className="history-del"
+                        aria-label={`Xóa hội thoại ${c.title}`}
+                        title="Xóa hội thoại"
+                        disabled={busy}
+                        onClick={() => removeConversations([c])}
+                      >
+                        ✕
+                      </button>
+                    )}
                   </li>
                 ))}
             </ul>
+            {convs.some((c) => c.messages.length > 0) && (
+              <button
+                className="history-clear"
+                disabled={busy}
+                onClick={() => removeConversations(convs.filter((c) => c.messages.length > 0))}
+              >
+                Xóa toàn bộ lịch sử
+              </button>
+            )}
             <TreeBrowser onOpen={openPanel} />
           </aside>
 
@@ -268,6 +334,7 @@ export default function App() {
                   <AnswerCard
                     key={m.id}
                     msg={m}
+                    sessionId={activeSession}
                     onOpen={openPanel}
                     onChoose={(t) => setInput((v) => (v ? `${v} ${t}` : t))}
                     onFeedback={(feedback) =>

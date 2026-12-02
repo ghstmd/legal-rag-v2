@@ -29,9 +29,13 @@ export default function PrivacyPage() {
         dùng để bổ sung bộ câu kiểm thử, câu hỏi gốc vẫn bị xóa sau 90 ngày; chỉ giữ bản đã được người duyệt bỏ thông tin
         cá nhân.
       </p>
-      <h2>Xin xóa</h2>
+      <h2>Xóa</h2>
       <p>
-        Tạo một issue tại{" "}
+        Bấm ✕ cạnh một hội thoại ở cột Lịch sử (hoặc "Xóa toàn bộ lịch sử") để xóa hội thoại đó khỏi trình duyệt và xóa
+        luôn các câu hỏi, câu trả lời, phản hồi của nó trên máy chủ.
+      </p>
+      <p>
+        Nếu hội thoại không còn trong trình duyệt (đã xóa dữ liệu trang web, đổi máy), tạo một issue tại{" "}
         <a href={ISSUES} target="_blank" rel="noreferrer">
           github.com/ghstmd/legal-rag-v2/issues
         </a>
