@@ -139,7 +139,9 @@ uv run python -m db.import_logs --xoa-cu   # chạy lại được, không tạo
 - **Lượt còn lại:** dưới ô nhập có dòng "Còn 17/20 câu hôm nay · hội thoại này còn 28 câu · làm
   mới lúc 15:00 giờ Việt Nam" (`GET /api/luot`), cảnh báo khi hệ thống sắp hết lượt Gemini. Chạy
   local thì hiện số lượt Gemini còn lại.
-- **`/quan-tri`:** cần `ADMIN_USER`, `ADMIN_PASS` trong `.env`.
+- **`/quan-tri`:** cần `ADMIN_USER`, `ADMIN_PASS` trong `.env`. Đăng nhập bằng form
+  (`/quan-tri/dang-nhap`): cookie phiên ký HMAC, HttpOnly, SameSite=Strict, hết hạn sau 8 giờ, tối đa
+  5 lần thử mỗi phút; khởi động lại server thì đăng nhập lại.
   - Mọi request đi qua Tailscale Funnel nhận 404, nên chỉ mở được trên máy chủ hoặc trong tailnet.
   - Lọc phản hồi theo lý do và trạng thái; xem câu hỏi, câu trả lời, các bước; đổi trạng thái.
   - Thống kê 14 ngày: số câu mỗi ngày, tỷ lệ 👍, lý do hay gặp, lượt Gemini; lượt LLM, token vào/ra
@@ -150,6 +152,16 @@ uv run python -m db.import_logs --xoa-cu   # chạy lại được, không tạo
   - Không bao giờ tự thêm vào `eval/datasets/`.
   - Người duyệt ẩn danh câu hỏi và điền điều vàng trước khi chép sang, rồi đổi phản hồi sang
     `dua_vao_eval`.
+
+## Giao diện
+
+- **Câu trả lời:** các ý kèm trích dẫn `[n]`, bảng khi so sánh từ 3 mục trở lên, chip "Căn cứ" (rê
+  chuột để xem trước điều, bấm để mở nguyên văn ở khung bên), các bước tra cứu, nút Sao chép,
+  👍/👎.
+- **Lịch sử:** lưu trong trình duyệt, tìm không dấu, nhóm theo ngày, đổi tên, xóa (xóa cả trên máy
+  chủ).
+- **Khác:** sáng/tối theo máy hoặc chọn tay, phím tắt (`/` gõ câu hỏi, Ctrl+K hội thoại mới, Esc
+  đóng khung bên), dòng lượt còn lại dưới ô nhập, giao diện điện thoại có khung bên dạng tấm trượt.
 
 ## Cách hoạt động
 
