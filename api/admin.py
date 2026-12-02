@@ -1,26 +1,35 @@
 """Trang quản trị `/quan-tri`: phân loại phản hồi, thống kê, xóa câu hỏi khi người dùng xin xóa.
 
-Bật khi `.env` có `ADMIN_USER` và `ADMIN_PASS` (HTTP Basic). Request nào mang header
-`Tailscale-Funnel-Request` (đi qua Funnel, tức là từ Internet) đều nhận 404, nên trang chỉ mở được
-trên máy chủ hoặc trong tailnet. HTML render ở server, không nằm trong bundle giao diện.
+Bật khi `.env` có `ADMIN_USER` và `ADMIN_PASS`. Đăng nhập bằng form ở `/quan-tri/dang-nhap`:
+- cookie phiên ký HMAC với khóa ngẫu nhiên trong RAM (khởi động lại server thì đăng nhập lại),
+  HttpOnly, SameSite=Strict, hết hạn sau 8 giờ;
+- tối đa 5 lần thử mỗi phút mỗi IP.
+
+Request nào mang header `Tailscale-Funnel-Request` (đi qua Funnel, tức là từ Internet) đều nhận 404,
+nên trang chỉ mở được trên máy chủ hoặc trong tailnet. HTML render ở server, không nằm trong bundle
+giao diện.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import html
 import json
+import secrets
+import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from agent.llm import pacific_day
-from api.client_ip import FUNNEL_HEADER, from_trusted_proxy
-from api.quota import basic_auth_credentials, check_basic_auth
+from api.client_ip import FUNNEL_HEADER, client_ip, from_trusted_proxy
+from api.quota import IpLimiter, basic_auth_credentials
 from engine.store import LogStore
 from engine.userstore import LY_DO, TRANG_THAI, UserStore
 
@@ -59,6 +68,12 @@ pre{white-space:pre-wrap;font:inherit;background:#fff;border:1px solid #e3e6ea;p
 border-radius:6px}
 code{font-family:inherit}
 form.inline{display:inline-flex;gap:4px}
+form.login{display:flex;flex-direction:column;gap:12px;max-width:320px;background:#fff;
+border:1px solid #e3e6ea;border-radius:8px;padding:16px}
+form.login input{width:100%;box-sizing:border-box;padding:6px 8px;font:inherit}
+main.center{min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;
+align-items:center;justify-content:center}
+main.center form.login{width:100%}
 .bar{display:inline-block;height:10px;background:#5b7fd6;vertical-align:middle}
 .filters{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0}
 button.danger{color:#b3261e}
@@ -84,15 +99,45 @@ def _vn(ts: str | None) -> str:
     return datetime.fromisoformat(ts).astimezone(VN).strftime("%d/%m/%Y %H:%M")
 
 
-def _page(title: str, body: str) -> HTMLResponse:
-    nav = (
+COOKIE = "qt_phien"
+SESSION_TTL = 8 * 3600  # giây
+
+
+class AdminSessions:
+    """Phiên quản trị: "<hết hạn>.<HMAC>" với khóa ngẫu nhiên chỉ nằm trong RAM."""
+
+    def __init__(self, clock: Callable[[], float] = time.time):
+        self._key = secrets.token_bytes(32)
+        self._clock = clock
+
+    def _sig(self, exp: str) -> str:
+        return hmac.new(self._key, exp.encode(), hashlib.sha256).hexdigest()
+
+    def issue(self) -> str:
+        exp = str(int(self._clock() + SESSION_TTL))
+        return f"{exp}.{self._sig(exp)}"
+
+    def valid(self, token: str | None) -> bool:
+        exp, _, sig = (token or "").partition(".")
+        if not exp.isdigit() or not hmac.compare_digest(sig, self._sig(exp)):
+            return False
+        return int(exp) > self._clock()
+
+
+def _page(title: str, body: str, nav: bool = True, center: bool = False) -> HTMLResponse:
+    nav_html = (
         '<nav><a href="/quan-tri">Phản hồi</a><a href="/quan-tri/tim">Tìm và xóa câu hỏi</a>'
-        '<a href="/">Về trang hỏi đáp</a></nav>'
+        '<a href="/">Về trang hỏi đáp</a>'
+        '<form class="inline" method="post" action="/quan-tri/dang-xuat" style="float:right">'
+        "<button>Đăng xuất</button></form></nav>"
+        if nav
+        else ""
     )
     doc = (
         f'<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" '
         f'content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-        f"<title>{_e(title)} · Quản trị</title><style>{CSS}</style></head><body><main>{nav}"
+        f"<title>{_e(title)} · Quản trị</title><style>{CSS}</style></head><body>"
+        f"<main{' class="center"' if center else ''}>{nav_html}"
         f"<h1>{_e(title)}</h1>{body}</main></body></html>"
     )
     return HTMLResponse(doc, headers={"Cache-Control": "no-store"})
@@ -219,21 +264,93 @@ def _safe_back(url: str | None) -> str:
     return url if url and url.startswith("/quan-tri") and not url.startswith("//") else "/quan-tri"
 
 
-def build_admin_router(users: UserStore, logs: LogStore, trusted: Sequence[Any] = ()) -> APIRouter:
-    def guard(request: Request) -> None:
-        creds = basic_auth_credentials("ADMIN_USER", "ADMIN_PASS")
+LOGIN_FORM = """<form class="login" method="post" action="/quan-tri/dang-nhap">
+<input type="hidden" name="tiep" value="{tiep}">
+<label>Tên đăng nhập<br><input name="ten" autocomplete="username" required autofocus></label>
+<label>Mật khẩu<br><input name="mat_khau" type="password" autocomplete="current-password" required>
+</label><button>Đăng nhập</button></form>"""
+
+
+def build_admin_router(
+    users: UserStore,
+    logs: LogStore,
+    trusted: Sequence[Any] = (),
+    sessions: AdminSessions | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> APIRouter:
+    sessions = sessions or AdminSessions()
+    attempts = IpLimiter(5, None, clock=clock)
+
+    def base_guard(request: Request) -> None:
         # Đi qua Funnel (header do Tailscale đặt, client không tự gửi được) hoặc chưa đặt mật khẩu:
         # coi như không có trang này.
-        if creds is None or FUNNEL_HEADER in request.headers:
+        if basic_auth_credentials("ADMIN_USER", "ADMIN_PASS") is None:
             raise HTTPException(404)
-        if not check_basic_auth(request.headers.get("authorization"), creds):
-            raise HTTPException(401, headers={"WWW-Authenticate": 'Basic realm="quan-tri"'})
+        if FUNNEL_HEADER in request.headers:
+            raise HTTPException(404)
         if request.method == "POST":
-            # Chặn form từ trang khác gửi kèm mật khẩu Basic trình duyệt đã nhớ.
+            # Chặn form từ trang khác (cookie SameSite=Strict đã chặn phần lớn, kiểm thêm nguồn).
             src = request.headers.get("origin") or request.headers.get("referer") or ""
             hosts = {request.headers.get("host"), request.headers.get("x-forwarded-host")}
             if urlparse(src).netloc not in hosts - {None}:
                 raise HTTPException(403, "yêu cầu không đến từ trang quản trị")
+
+    def guard(request: Request) -> None:
+        base_guard(request)
+        if not sessions.valid(request.cookies.get(COOKIE)):
+            if request.method == "GET":
+                target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+                raise HTTPException(
+                    303, headers={"Location": f"/quan-tri/dang-nhap?tiep={quote(target)}"}
+                )
+            raise HTTPException(401, "chưa đăng nhập")
+
+    def https(request: Request) -> bool:
+        return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+    login = APIRouter(
+        prefix="/quan-tri", dependencies=[Depends(base_guard)], include_in_schema=False
+    )
+
+    @login.get("/dang-nhap")
+    def login_page(tiep: str | None = None, loi: str | None = None) -> HTMLResponse:
+        msg = f'<p class="bad">{_e(loi)}</p>' if loi else ""
+        return _page(
+            "Đăng nhập", msg + LOGIN_FORM.format(tiep=_e(_safe_back(tiep))), nav=False, center=True
+        )
+
+    @login.post("/dang-nhap")
+    async def do_login(request: Request) -> RedirectResponse:
+        key = client_ip(request, trusted)
+        if attempts.check(key):
+            raise HTTPException(429, "thử quá nhiều lần, chờ một phút")
+        attempts.record(key)
+        form = await _form(request)
+        creds = basic_auth_credentials("ADMIN_USER", "ADMIN_PASS") or ("", "")
+        ok = hmac.compare_digest(form.get("ten", ""), creds[0]) & hmac.compare_digest(
+            form.get("mat_khau", ""), creds[1]
+        )
+        tiep = _safe_back(form.get("tiep"))
+        if not ok:
+            q = urlencode({"tiep": tiep, "loi": "Sai tên đăng nhập hoặc mật khẩu."})
+            return RedirectResponse(f"/quan-tri/dang-nhap?{q}", status_code=303)
+        res = RedirectResponse(tiep, status_code=303)
+        res.set_cookie(
+            COOKIE,
+            sessions.issue(),
+            max_age=SESSION_TTL,
+            path="/quan-tri",
+            httponly=True,
+            samesite="strict",
+            secure=https(request),
+        )
+        return res
+
+    @login.post("/dang-xuat")
+    def logout() -> RedirectResponse:
+        res = RedirectResponse("/quan-tri/dang-nhap", status_code=303)
+        res.delete_cookie(COOKIE, path="/quan-tri")
+        return res
 
     r = APIRouter(prefix="/quan-tri", dependencies=[Depends(guard)], include_in_schema=False)
 
@@ -451,4 +568,8 @@ def build_admin_router(users: UserStore, logs: LogStore, trusted: Sequence[Any] 
             raise HTTPException(404, "không có câu hỏi này")
         return RedirectResponse(f"/quan-tri/tim?da_xoa={qid}", status_code=303)
 
-    return r
+    # Hai router riêng: dependency của trang cần đăng nhập không áp lên trang đăng nhập.
+    parent = APIRouter(include_in_schema=False)
+    parent.include_router(login)
+    parent.include_router(r)
+    return parent
