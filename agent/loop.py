@@ -23,6 +23,7 @@ from agent.citations import (
     Draft,
     Point,
     check_citations,
+    cited_ids,
     feedback,
     finalize,
     parse_answer,
@@ -245,6 +246,7 @@ class Agent:
         result = {
             "loai": final.loai,
             "y": [asdict(p) for p in final.y],
+            "bang": asdict(final.bang) if final.bang else None,
             "canh_bao": final.canh_bao,
             "ghi_chu": notes,
             "cau_hoi_lai": final.cau_hoi_lai,
@@ -271,7 +273,7 @@ class Agent:
         self, final: Draft, stale: dict[str, dict[str, Any]]
     ) -> dict[str, dict[str, Any]]:
         meta: dict[str, dict[str, Any]] = {}
-        for cid in dict.fromkeys(c for p in final.y for c in p.trich_dan):
+        for cid in cited_ids(final):
             if cid.startswith("dieu:"):
                 n = self.store.node(cid) or {}
                 st = stale.get(cid) or {}

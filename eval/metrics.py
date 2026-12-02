@@ -63,7 +63,7 @@ def summarize(rows: list[dict[str, Any]], ks: Sequence[int] = (5, 20)) -> dict[s
 
     Mỗi row có thể có: nhom, gold (dieu_ids), retrieved (danh sách id theo thứ tự), cited,
     hanh_vi_vang, hanh_vi, ms (không gồm chờ giới hạn lượt), ms_tong, cho_ms, steps, llm_calls,
-    judge (0–1), error.
+    judge (0–1), error, co_bang (câu trả lời có bảng), can_bang (câu eval cần bảng).
     """
 
     def block(rs: list[dict[str, Any]]) -> dict[str, Any]:
@@ -86,6 +86,13 @@ def summarize(rows: list[dict[str, Any]], ks: Sequence[int] = (5, 20)) -> dict[s
         beh = [r for r in rs if r.get("hanh_vi_vang") and "hanh_vi" in r]
         if beh:
             out["hanh_vi_dung"] = _r(sum(r["hanh_vi"] == r["hanh_vi_vang"] for r in beh) / len(beh))
+        tables = [r for r in rs if "co_bang" in r and r.get("hanh_vi") == "tra_loi"]
+        if any(r.get("can_bang") for r in tables):
+            need = [r["co_bang"] for r in tables if r.get("can_bang")]
+            out["co_bang"] = _r(sum(need) / len(need))
+        rest = [r["co_bang"] for r in tables if not r.get("can_bang")]
+        if rest:
+            out["bang_thua"] = _r(sum(rest) / len(rest))  # có bảng khi không cần
         judged = [r["judge"] for r in rs if r.get("judge") is not None]
         if judged:
             out["y_chinh_dung"] = _r(mean(judged))

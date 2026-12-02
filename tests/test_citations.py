@@ -67,3 +67,58 @@ def test_finalize_and_render():
     assert "Nguồn web, chưa kiểm chứng" in md and "⚠" in md
     ask = render_markdown(Draft(loai="hoi_lai", cau_hoi_lai="Hỏi lại?", lua_chon=["A"]), {})
     assert ask == "Hỏi lại?\n- A"
+
+
+TABLE_ANSWER = """{"loai": "tra_loi",
+ "y": [{"noi_dung": "Thời hạn báo trước tùy loại hợp đồng.", "trich_dan": ["dieu:a"]}],
+ "bang": {"cot": ["Loại hợp đồng", "Báo trước"],
+          "hang": [{"o": ["Không xác định thời hạn", "45 ngày"], "trich_dan": ["dieu:a"]},
+                   {"o": ["Từ 12 đến 36 tháng", "30 ngày"], "trich_dan": "dieu:b"},
+                   {"o": ["Dưới 12 tháng", "3 ngày | làm việc", "thừa"], "trich_dan": []},
+                   {"o": ["", ""], "trich_dan": ["dieu:a"]}]}}"""
+
+
+def test_parse_table():
+    d = parse_answer(TABLE_ANSWER)
+    assert d is not None and d.bang is not None
+    assert d.bang.cot == ["Loại hợp đồng", "Báo trước"]
+    assert len(d.bang.hang) == 3  # hàng rỗng bị bỏ
+    assert d.bang.hang[1].trich_dan == ["dieu:b"]  # chuỗi đơn thành danh sách
+    assert d.bang.hang[2].o == ["Dưới 12 tháng", "3 ngày \\| làm việc"]  # cắt ô thừa, thoát |
+    assert parse_answer('{"y": [], "bang": {"cot": ["Một cột"], "hang": []}}').bang is None
+    assert parse_answer('{"y": [], "bang": "không phải bảng"}').bang is None
+
+
+def test_table_citations_checked_and_rendered():
+    from agent.citations import cited_ids
+
+    d = parse_answer(TABLE_ANSWER)
+    problems = check_citations(d, {"dieu:a"})
+    assert [(p.kind, p.y_index, p.bang) for p in problems] == [
+        ("id_chua_doc", 1, True),
+        ("thieu_can_cu", 2, True),
+    ]
+    assert "Hàng 2 của bảng trích dieu:b" in problems[0].message()
+
+    final, notes = finalize(d, {"dieu:a", "dieu:b"})
+    assert [r.o[0] for r in final.bang.hang] == ["Không xác định thời hạn", "Từ 12 đến 36 tháng"]
+    assert notes == ["Đã bỏ 1 hàng bảng không có căn cứ đã đọc."]
+    assert cited_ids(final) == ["dieu:a", "dieu:b"]
+    md = render_markdown(final, {"dieu:a": {"ten": "Điều 35"}, "dieu:b": {"ten": "Điều 36"}})
+    assert "| Loại hợp đồng | Báo trước | Căn cứ |\n|---|---|---|" in md
+    assert "| Từ 12 đến 36 tháng | 30 ngày | [2] |" in md
+    assert md.index("| Loại hợp đồng") < md.index("**Căn cứ:**") and "2. Điều 36" in md
+
+    # Bảng không còn hàng nào có căn cứ: bỏ cả bảng.
+    final, notes = finalize(d, set())
+    assert final.bang is None and final.y == []
+
+
+def test_table_only_answer_is_not_empty():
+    d = parse_answer(
+        '{"y": [], "bang": {"cot": ["A", "B"], "hang": [{"o": ["x", "y"], '
+        '"trich_dan": ["dieu:a"]}]}}'
+    )
+    final, _ = finalize(d, {"dieu:a"})
+    md = render_markdown(final, {"dieu:a": {"ten": "Điều 1"}})
+    assert "Chưa tìm được căn cứ" not in md and md.startswith("| A | B | Căn cứ |")

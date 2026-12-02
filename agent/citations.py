@@ -6,6 +6,8 @@ Quy tắc:
 - Mọi ý về nội dung luật phải có ít nhất một id. Ý chung (chào hỏi, giải thích khái niệm chung,
   hướng dẫn tra cứu) đánh dấu "chung": true thì không cần.
 - Điều có cờ lỗi thời thì thêm cảnh báo.
+- Bảng (`bang`, khi so sánh nhiều mục theo cùng tiêu chí): mỗi hàng là một ý, cũng phải có trích
+  dẫn đã đọc; hàng không có căn cứ bị bỏ.
 """
 
 from __future__ import annotations
@@ -27,28 +29,55 @@ class Point:
 
 
 @dataclass
+class Row:
+    o: list[str]
+    trich_dan: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Table:
+    cot: list[str]
+    hang: list[Row] = field(default_factory=list)
+
+
+@dataclass
 class Draft:
     loai: str = "tra_loi"
     y: list[Point] = field(default_factory=list)
     canh_bao: list[str] = field(default_factory=list)
     cau_hoi_lai: str | None = None
     lua_chon: list[str] = field(default_factory=list)
+    bang: Table | None = None
+
+
+MAX_COT = 6
+MAX_HANG = 30
+
+
+def cited_ids(draft: Draft) -> list[str]:
+    """Id được trích theo thứ tự xuất hiện: các ý trước, rồi các hàng của bảng."""
+    rows = draft.bang.hang if draft.bang else []
+    return list(
+        dict.fromkeys(
+            [*(c for p in draft.y for c in p.trich_dan), *(c for r in rows for c in r.trich_dan)]
+        )
+    )
 
 
 @dataclass(frozen=True)
 class Problem:
     kind: str  # id_chua_doc | id_sai_dang | thieu_can_cu
-    y_index: int
+    y_index: int  # số thứ tự ý, hoặc số thứ tự hàng khi bang = True
     id: str | None = None
+    bang: bool = False
 
     def message(self) -> str:
+        where = f"Hàng {self.y_index + 1} của bảng" if self.bang else f"Ý {self.y_index + 1}"
         if self.kind == "id_chua_doc":
-            return (
-                f"Ý {self.y_index + 1} trích {self.id} nhưng chưa đọc nó bằng doc_dieu/doc_van_ban."
-            )
+            return f"{where} trích {self.id} nhưng chưa đọc nó bằng doc_dieu/doc_van_ban."
         if self.kind == "id_sai_dang":
-            return f"Ý {self.y_index + 1} có id sai dạng: {self.id!r} (cần 'dieu:…' hoặc 'vb:…')."
-        return f"Ý {self.y_index + 1} nói về nội dung luật nhưng không có trích dẫn."
+            return f"{where} có id sai dạng: {self.id!r} (cần 'dieu:…' hoặc 'vb:…')."
+        return f"{where} nói về nội dung luật nhưng không có trích dẫn."
 
 
 def _extract_json(text: str) -> Any:
@@ -77,6 +106,35 @@ def _clean_point(s: str) -> str:
     return _BULLET_RE.sub("", s.strip()).strip()
 
 
+def _ids(v: Any) -> list[str]:
+    if isinstance(v, str):
+        v = [v]
+    return [str(i).strip() for i in v or [] if str(i).strip()]
+
+
+def _cell(v: Any) -> str:
+    """Một ô bảng trên một dòng: bỏ xuống dòng, thoát dấu | của markdown."""
+    return " ".join(str(v if v is not None else "").split()).replace("|", "\\|")
+
+
+def parse_table(obj: Any) -> Table | None:
+    """{"cot": [...], "hang": [{"o": [...], "trich_dan": [...]}]}. Sai dạng hoặc rỗng thì None."""
+    if not isinstance(obj, dict):
+        return None
+    cot = [_cell(c) for c in obj.get("cot") or [] if _cell(c)][:MAX_COT]
+    if len(cot) < 2:
+        return None
+    rows = []
+    for r in obj.get("hang") or []:
+        if not isinstance(r, dict) or not isinstance(r.get("o"), list):
+            continue
+        cells = [_cell(c) for c in r["o"]][: len(cot)]
+        cells += [""] * (len(cot) - len(cells))
+        if any(cells):
+            rows.append(Row(cells, _ids(r.get("trich_dan"))))
+    return Table(cot, rows[:MAX_HANG]) if rows else None
+
+
 def parse_answer(text: str) -> Draft | None:
     """Câu trả lời cuối của model ở dạng JSON. Sai dạng thì None."""
     obj = _extract_json(text or "")
@@ -91,19 +149,16 @@ def parse_answer(text: str) -> Draft | None:
             if _clean_point(p):
                 points.append(Point(_clean_point(p)))
         elif isinstance(p, dict) and _clean_point(str(p.get("noi_dung") or "")):
-            ids = p.get("trich_dan") or []
-            if isinstance(ids, str):
-                ids = [ids]
             points.append(
                 Point(
-                    _clean_point(str(p["noi_dung"])),
-                    [str(i).strip() for i in ids if str(i).strip()],
-                    bool(p.get("chung")),
+                    _clean_point(str(p["noi_dung"])), _ids(p.get("trich_dan")), bool(p.get("chung"))
                 )
             )
     warnings = [str(w) for w in obj.get("canh_bao") or [] if str(w).strip()]
     choices = [str(c) for c in obj.get("lua_chon") or [] if str(c).strip()]
-    return Draft(loai, points, warnings, obj.get("cau_hoi_lai"), choices)
+    return Draft(
+        loai, points, warnings, obj.get("cau_hoi_lai"), choices, parse_table(obj.get("bang"))
+    )
 
 
 def check_citations(draft: Draft, read_ids: set[str] | dict[str, Any]) -> list[Problem]:
@@ -118,6 +173,14 @@ def check_citations(draft: Draft, read_ids: set[str] | dict[str, Any]) -> list[P
                 problems.append(Problem("id_chua_doc", i, cid))
         if not p.chung and not p.trich_dan:
             problems.append(Problem("thieu_can_cu", i))
+    for i, r in enumerate(draft.bang.hang if draft.bang else []):
+        for cid in r.trich_dan:
+            if not ID_RE.match(cid):
+                problems.append(Problem("id_sai_dang", i, cid, bang=True))
+            elif cid not in read_ids:
+                problems.append(Problem("id_chua_doc", i, cid, bang=True))
+        if not r.trich_dan:
+            problems.append(Problem("thieu_can_cu", i, bang=True))
     return problems
 
 
@@ -150,8 +213,21 @@ def finalize(
         kept.append(Point(p.noi_dung, ids, p.chung and not ids))
     if dropped:
         notes.append(f"Đã bỏ {dropped} ý không có căn cứ đã đọc.")
+    table = None
+    if draft.bang:
+        rows = []
+        for r in draft.bang.hang:
+            ids = [c for c in dict.fromkeys(r.trich_dan) if ID_RE.match(c) and c in read_ids]
+            if ids:
+                rows.append(Row(r.o, ids))
+        if len(rows) < len(draft.bang.hang):
+            notes.append(
+                f"Đã bỏ {len(draft.bang.hang) - len(rows)} hàng bảng không có căn cứ đã đọc."
+            )
+        table = Table(draft.bang.cot, rows) if rows else None
     warnings = list(draft.canh_bao)
-    for cid in dict.fromkeys(c for p in kept for c in p.trich_dan):
+    kept_draft = Draft(draft.loai, kept, [], draft.cau_hoi_lai, draft.lua_chon, table)
+    for cid in cited_ids(kept_draft):
         st = (stale or {}).get(cid)
         if st and st.get("co_the_loi_thoi"):
             newer = [r.get("so_hieu") for r in st.get("ly_do", []) if r.get("so_hieu")]
@@ -159,9 +235,8 @@ def finalize(
             if newer:
                 msg += f" (xem {', '.join(dict.fromkeys(newer))})"
             warnings.append(msg)
-    return Draft(
-        draft.loai, kept, list(dict.fromkeys(warnings)), draft.cau_hoi_lai, draft.lua_chon
-    ), notes
+    kept_draft.canh_bao = list(dict.fromkeys(warnings))
+    return kept_draft, notes
 
 
 def render_markdown(
@@ -183,6 +258,18 @@ def render_markdown(
             order.setdefault(cid, len(order) + 1)
             refs.append(f"[{order[cid]}]")
         lines.append(f"- {p.noi_dung}{' ' + ''.join(refs) if refs else ''}")
+    if draft.bang and draft.bang.hang:
+        t = draft.bang
+        if lines:
+            lines.append("")
+        lines.append("| " + " | ".join([*t.cot, "Căn cứ"]) + " |")
+        lines.append("|" + "---|" * (len(t.cot) + 1))
+        for r in t.hang:
+            refs = []
+            for cid in r.trich_dan:
+                order.setdefault(cid, len(order) + 1)
+                refs.append(f"[{order[cid]}]")
+            lines.append("| " + " | ".join([*r.o, "".join(refs)]) + " |")
     if not lines and draft.loai == "tra_loi":
         lines.append("- Chưa tìm được căn cứ trong dữ liệu để trả lời câu này.")
     if draft.canh_bao:

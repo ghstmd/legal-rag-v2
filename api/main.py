@@ -280,7 +280,15 @@ def create_app(
                 question,
                 {
                     k: res.get(k)
-                    for k in ("loai", "y", "canh_bao", "markdown", "cac_model", "chuyen_model")
+                    for k in (
+                        "loai",
+                        "y",
+                        "bang",
+                        "canh_bao",
+                        "markdown",
+                        "cac_model",
+                        "chuyen_model",
+                    )
                 },
                 res["buoc"],
                 session=req.session_id,

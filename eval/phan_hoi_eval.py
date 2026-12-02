@@ -26,7 +26,8 @@ OUT = ROOT / "eval" / "cache" / "ung_vien_tu_phan_hoi.jsonl"
 
 def candidate(f: dict[str, Any]) -> dict[str, Any]:
     ans = f.get("tra_loi") or {}
-    cited = [c for y in ans.get("y") or [] for c in y.get("trich_dan") or []]
+    rows = (ans.get("bang") or {}).get("hang") or []
+    cited = [c for y in [*(ans.get("y") or []), *rows] for c in y.get("trich_dan") or []]
     return {
         "id": f"ph{f['id']:05d}",
         "nhom": "tu_phan_hoi",

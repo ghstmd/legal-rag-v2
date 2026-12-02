@@ -83,7 +83,15 @@ def git_commit() -> str:
 
 
 def _cited(res: dict[str, Any]) -> list[str]:
-    return list(dict.fromkeys(c for y in res.get("y", []) for c in y.get("trich_dan", [])))
+    rows = (res.get("bang") or {}).get("hang", [])
+    return list(
+        dict.fromkeys(
+            [
+                *(c for y in res.get("y", []) for c in y.get("trich_dan", [])),
+                *(c for r in rows for c in r.get("trich_dan", [])),
+            ]
+        )
+    )
 
 
 def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
@@ -110,6 +118,9 @@ def row_metrics(q: dict[str, Any], res: dict[str, Any]) -> dict[str, Any]:
             llm_calls=st.get("llm_calls"),
             error=res.get("loi"),
             judge=res.get("_cham"),
+            # Lượt chạy cũ không lưu trường "bang": nhận ra bảng qua dòng tiêu đề trong markdown.
+            co_bang=bool(res.get("bang")) or "| Căn cứ |" in (res.get("markdown") or ""),
+            can_bang=bool(q.get("can_bang")),
         )
     return row
 
@@ -142,6 +153,7 @@ def _compact(res: dict[str, Any]) -> dict[str, Any]:
     keep = (
         "loai",
         "y",
+        "bang",
         "canh_bao",
         "ghi_chu",
         "cau_hoi_lai",
@@ -314,6 +326,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--xep-lai", action="store_true", help="fts: xếp lại top kết quả theo nghĩa ([embed])"
     )
+    ap.add_argument(
+        "--khong-cache",
+        action="store_true",
+        help="agent: không dùng cache lời gọi LLM (đo lại độ trễ và dao động giữa các lượt)",
+    )
     ap.add_argument("--config", type=Path)
     ap.add_argument("--out-dir", type=Path, default=REPORTS)
     args = ap.parse_args(argv)
@@ -361,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     # Không chuyển sang model dự phòng giữa lượt: hết lượt thì dừng, hôm sau chạy tiếp,
     # để mọi câu trong một báo cáo do cùng một model trả lời.
     cfg.setdefault("llm", {})["fallback"] = []
-    agent = build_agent(cfg, store, Graph.load(store), logs=logs, cache=True)
+    agent = build_agent(cfg, store, Graph.load(store), logs=logs, cache=not args.khong_cache)
     name = (args.ten or run_name(agent)) + ("-quick" if args.quick else "")
     run_file = CACHE / f"run-{name}.jsonl"
     results, finished = run_agent(questions, agent, run_file, 0 if args.chot else args.lo)
