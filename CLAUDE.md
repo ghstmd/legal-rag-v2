@@ -270,3 +270,15 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
     - Thử trong Docker: đếm lượt theo IP đúng, SSE hiện dần, `/quan-tri` 404 với header Funnel. Thử
       qua Funnel thật từ mạng ngoài do chủ dự án làm trước khi merge PR #9.
     - Còn lại (tùy chọn): trang giới thiệu tĩnh trên GitHub Pages, làm sau khi có video demo.
+- [ ] Giai đoạn 3: trải nghiệm người dùng và thử nghiệm truy xuất
+  - [x] C1 (#12): mỗi hội thoại có mã phiên riêng, xóa hội thoại trên trình duyệt và máy chủ.
+  - [x] C2 (#13): `GET /api/luot`, dòng "Còn N/20 câu hôm nay" dưới ô nhập, token và thời gian mỗi
+    câu ở `/quan-tri`.
+  - [x] C3 (#14): câu trả lời dạng bảng (`Draft.bang`, kiểm trích dẫn từng hàng, cột "Căn cứ"),
+    bộ `eval/bang/`, chỉ số `co_bang`.
+    - Prompt `he_thong_v3` chưa bật mặc định: eval-quick ý chính 0,557, p95 18,9 s, tụt so với
+      baseline. Còn chạy eval đối chứng v2 cùng ngày (`--khong-cache`) rồi mới quyết.
+  - [x] C4 (#15): giao diện tổng thể (lịch sử nhóm theo ngày, xem trước trích dẫn, sáng/tối, phím
+    tắt) và đăng nhập quản trị bằng form, cookie ký HMAC.
+  - [x] C5: tách từ pyvi và cross-encoder `bge-reranker-v2-m3` đều không áp dụng (kết quả trong
+    `docs/bao_cao_ky_thuat.md`, script trong `eval/thu_nghiem/`).
