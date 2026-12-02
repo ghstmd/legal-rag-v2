@@ -225,6 +225,63 @@ chối sau khi đọc 3 điều không liên quan; cả hai lần đều không 
 thay đổi cùng lúc, chưa tách đóng góp từng phần. Báo cáo và tên file lượt chạy nay ghi `doc_kem`
 và `xep_lai` (model, top, số lần embedding lỗi).
 
+### Thử nghiệm sau G2: tách từ và cross-encoder (giai đoạn 3)
+
+Hai hướng cải thiện truy xuất, chỉ áp dụng nếu eval chứng minh tốt hơn: R@20 tăng vượt dung sai
+trên cả bộ eval lẫn bộ dev, và độ trễ tìm trên CPU tăng dưới 1 s. Đo bằng FTS và xếp hạng, không
+gọi LLM (`eval/thu_nghiem/`).
+
+**Tách từ bằng pyvi** (`eval/thu_nghiem/tach_tu.py`, `eval/reports/thu-tach-tu.json`): dựng một
+bảng FTS5 riêng trên văn bản đã tách từ ("lao_động" là một token, `tokenchars '_'`), câu hỏi tách
+cùng cách, giữ bỏ cụm hỏi đáp, đồng nghĩa và trọng số bm25 như `build_query`.
+
+| Bộ | R@20 FTS hiện tại → tách từ | R@20 sau xếp lại bge-m3 | R@100 |
+|---|---|---|---|
+| eval (240 câu) | 0,554 → 0,532 | 0,617 → 0,590 | 0,728 → 0,681 |
+| dev (300 câu) | 0,515 → 0,463 | 0,562 → 0,534 | 0,686 → 0,634 |
+| đã duyệt (161 câu) | 0,653 → 0,643 | 0,712 → 0,687 | 0,825 → 0,782 |
+
+Kém hơn ở mọi bộ, nên không áp dụng. R@100 giảm khoảng 0,05 nên bước xếp lại bge-m3 cũng không bù
+được. Truy vấn hiện tại đã ghép cụm hai âm tiết thành phrase, nên tách từ không thêm thông tin; nó
+còn làm mất khớp một phần (một token "lao_động" không khớp văn bản chỉ có "lao") và chịu lỗi tách
+của pyvi trên văn bản pháp luật. Vector sparse của bge-m3 không thử: Ollama chỉ trả vector dense,
+và cả lần này lẫn lần xếp lại theo từ vựng ở G2 đều cho thấy thêm tín hiệu từ vựng khó giúp.
+
+**Cross-encoder `bge-reranker-v2-m3`** (`eval/thu_nghiem/cross_encoder.py`,
+`eval/reports/thu-cross-encoder.json`): bản ONNX int8 của `onnx-community/bge-reranker-v2-m3-ONNX`
+(ghim revision), chạy bằng `onnxruntime` trên CPU 16 luồng, cắt 512 token mỗi cặp. Biến thể
+`ce_bge_k`: FTS top 100, xếp lại theo bge-m3 như hiện nay, rồi cross-encoder xếp lại k kết quả đầu.
+`ce_fts_30`: cross-encoder xếp lại thẳng 30 kết quả đầu của FTS, bỏ bge-m3.
+
+| Bộ | Cách | R@5 | R@20 | MRR |
+|---|---|---|---|---|
+| eval (240 câu) | bge-m3 (hiện tại) | 0,460 | 0,617 | 0,611 |
+| | + CE top 20 | 0,468 | 0,617 | 0,639 |
+| | + CE top 30 | 0,471 | 0,620 | 0,643 |
+| | FTS 30 → CE | 0,455 | 0,575 | 0,631 |
+| dev (300 câu) | bge-m3 (hiện tại) | 0,398 | 0,562 | 0,614 |
+| | + CE top 20 | 0,432 | 0,562 | 0,653 |
+| | + CE top 30 | 0,425 | 0,575 | 0,655 |
+| | FTS 30 → CE | 0,411 | 0,532 | 0,644 |
+| đã duyệt (161 câu) | bge-m3 (hiện tại) | 0,558 | 0,712 | 0,744 |
+| | + CE top 30 | 0,556 | 0,715 | 0,766 |
+
+Độ trễ chấm (30 câu, không dùng đệm): top 20 p50 5,8 s, p95 6,3 s; top 30 p50 8,8 s, p95 9,8 s.
+Top 50 cho kết quả không hơn top 30.
+
+Không áp dụng:
+- R@20 tăng nhiều nhất 0,013 (dev, top 30), dưới dung sai 0,05. Xếp lại đúng top 20 thì R@20
+  không đổi được, vì tập 20 điều giữ nguyên.
+- Cross-encoder đẩy điều đúng lên đầu tốt hơn: MRR tăng 0,02–0,04, R@5 tăng tới 0,034 trên dev.
+  Nhưng mức tăng vẫn dưới hoặc chỉ ngang dung sai, và chưa rõ có thành câu trả lời tốt hơn: agent
+  đọc kèm 3 kết quả đầu (`doc_kem`) rồi tự tìm thêm.
+- Mỗi lần `tim_kiem` chậm thêm 6–10 s trên máy chủ chỉ có CPU, gấp nhiều lần ngưỡng 1 s; một câu
+  hỏi thường gọi `tim_kiem` 2–3 lần.
+- Bỏ bge-m3 và chỉ dùng cross-encoder (`FTS 30 → CE`) còn kém hơn cách hiện tại về R@20, vì bge-m3
+  xếp lại trên 100 kết quả nên kéo được điều đúng từ hạng 30–100 lên.
+- Có thể đo lại trên laptop có GPU (chưa đo ở lần này). Nếu độ trễ dưới 1 s thì thử bật cho riêng
+  máy đó, kèm `make eval-quick` để xem MRR cao hơn có làm tăng ý chính không.
+
 ## Model chấm ý chính và dung sai hồi quy
 
 50 câu lấy từ lượt eval đầy đủ (prompt v2), chia đều ba nhóm có ý chính (17 `don_gian`, 17
