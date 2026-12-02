@@ -3,10 +3,12 @@ import { api, chat, type ChatHandlers } from "./api";
 import AboutPage from "./components/AboutPage";
 import AnswerCard from "./components/AnswerCard";
 import EvalPage from "./components/EvalPage";
+import HistoryList from "./components/HistoryList";
 import PrivacyNotice from "./components/PrivacyNotice";
 import PrivacyPage from "./components/PrivacyPage";
 import SidePanel from "./components/SidePanel";
 import TreeBrowser from "./components/TreeBrowser";
+import Toaster, { toast } from "./components/Toaster";
 import Turnstile from "./components/Turnstile";
 import UsageLine from "./components/UsageLine";
 import {
@@ -38,11 +40,64 @@ const panelOf = (): Panel => {
   return null;
 };
 
-const EXAMPLES = [
-  "Người lao động bị sa thải trong những trường hợp nào?",
-  "Lao động nữ được nghỉ thai sản bao lâu?",
-  "Tài sản gồm những gì theo Bộ luật Dân sự?",
+const TOPICS: { ten: string; cau: string[] }[] = [
+  {
+    ten: "Lao động",
+    cau: [
+      "Người lao động bị sa thải trong những trường hợp nào?",
+      "Nghỉ việc phải báo trước bao nhiêu ngày, tùy theo loại hợp đồng?",
+    ],
+  },
+  {
+    ten: "Dân sự, thừa kế",
+    cau: ["Bố mẹ mất không để lại di chúc thì tài sản chia cho ai?", "Đặt cọc mua nhà mà bên bán đổi ý thì xử lý thế nào?"],
+  },
+  {
+    ten: "Hôn nhân, gia đình",
+    cau: ["Điều kiện để kết hôn là gì?", "Ly hôn thì con dưới 36 tháng tuổi do ai nuôi?"],
+  },
+  {
+    ten: "Bảo hiểm, chế độ",
+    cau: ["Lao động nữ được nghỉ thai sản bao lâu?", "Điều kiện hưởng trợ cấp thất nghiệp là gì?"],
+  },
 ];
+
+type Theme = "auto" | "light" | "dark";
+const THEME_KEY = "legal-rag:theme";
+const THEME_NEXT: Record<Theme, Theme> = { auto: "light", light: "dark", dark: "auto" };
+const THEME_LABEL: Record<Theme, string> = { auto: "Giao diện: theo máy", light: "Giao diện: sáng", dark: "Giao diện: tối" };
+
+function ThemeIcon({ theme }: { theme: Theme }) {
+  const common = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
+  if (theme === "dark")
+    return (
+      <svg {...common}>
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+    );
+  if (theme === "light")
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function loadTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    return t === "light" || t === "dark" ? t : "auto";
+  } catch {
+    return "auto";
+  }
+}
 
 function newConversation(): Conversation {
   return { id: newId(), sessionId: newSessionId(), title: "Cuộc hỏi đáp mới", messages: [], updated: Date.now() };
@@ -73,6 +128,8 @@ export default function App() {
   const [tsReset, setTsReset] = useState(0);
   const onTsToken = useCallback((t: string | null) => setTsToken(t), []);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [theme, setTheme] = useState<Theme>(loadTheme);
   const publicMode = !!health?.cong_khai;
   const siteKey = health?.turnstile_site_key ?? null;
 
@@ -100,10 +157,27 @@ export default function App() {
   useEffect(() => {
     saveConversations(convs);
   }, [convs]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "auto") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      /* bỏ qua */
+    }
+  }, [theme]);
+  // Ô nhập giãn theo nội dung, tối đa khoảng 8 dòng.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [input]);
   // Thân effect phải trả về undefined: Chrome mới trả Promise từ scrollIntoView, React sẽ coi đó
   // là hàm dọn dẹp và gọi nó.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+    if (active.messages.length) endRef.current?.scrollIntoView({ block: "end" });
   }, [active.messages]);
 
   const update = useCallback((convId: string, fn: (msgs: Message[]) => Message[]) => {
@@ -187,6 +261,34 @@ export default function App() {
     [active, activeSession, busy, update, needToken, tsToken, refreshUsage],
   );
 
+  const newChat = useCallback(() => {
+    const c = newConversation();
+    setConvs((cs) => [c, ...cs.filter((x) => x.messages.length > 0)]);
+    setActiveId(c.id);
+    setShowSide(false);
+    setPanel(null);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  }, []);
+
+  // Phím tắt: "/" để gõ câu hỏi, Ctrl/⌘+K hội thoại mới, Esc đóng khung bên hoặc danh mục.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]");
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (!busy) newChat();
+      } else if (e.key === "Escape" && !typing) {
+        setPanel(null);
+        setShowSide(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, newChat]);
+
   /** Xóa các hội thoại khỏi trình duyệt, và câu hỏi của chúng trên máy chủ. */
   const removeConversations = async (targets: Conversation[]) => {
     const n = targets.length;
@@ -202,7 +304,7 @@ export default function App() {
     try {
       await Promise.all(sessions.map((s) => api.deleteConversation(s)));
     } catch (e) {
-      window.alert(`Chưa xóa được trên máy chủ: ${(e as Error).message}`);
+      toast(`Chưa xóa được trên máy chủ: ${(e as Error).message}`);
       return;
     }
     const gone = new Set(targets.map((c) => c.id));
@@ -211,7 +313,11 @@ export default function App() {
     setConvs(next);
     if (gone.has(active.id)) setActiveId(next[0].id);
     setPanel(null);
+    toast(n === 1 ? "Đã xóa hội thoại." : `Đã xóa ${n} hội thoại.`, "ok");
   };
+
+  const renameConversation = (id: string, title: string) =>
+    setConvs((cs) => cs.map((c) => (c.id === id ? { ...c, title } : c)));
 
   const asOf = health?.du_lieu_tinh_den ?? "21/7/2026";
   const openPanel = (p: Panel) => {
@@ -245,6 +351,14 @@ export default function App() {
             </a>
           )}
         </nav>
+        <button
+          className="theme-toggle"
+          onClick={() => setTheme(THEME_NEXT[theme])}
+          title={`${THEME_LABEL[theme]} (bấm để đổi)`}
+          aria-label={`${THEME_LABEL[theme]}, bấm để đổi`}
+        >
+          <ThemeIcon theme={theme} />
+        </button>
       </header>
 
       {publicMode && !noticeClosed && route !== "quyen-rieng-tu" && (
@@ -261,56 +375,21 @@ export default function App() {
       {route === "chat" && (
         <div className={`columns ${panel ? "has-panel" : ""}`}>
           <aside className={`left ${showSide ? "open" : ""}`}>
-            <button
-              className="new-chat"
-              onClick={() => {
-                const c = newConversation();
-                setConvs([c, ...convs]);
-                setActiveId(c.id);
-                setShowSide(false);
-              }}
-            >
+            <button className="new-chat" onClick={newChat} disabled={busy} title="Hội thoại mới (Ctrl+K)">
               + Hỏi mới
             </button>
             <h2 className="side-title">Lịch sử</h2>
-            <ul className="history">
-              {convs
-                .slice()
-                .sort((a, b) => b.updated - a.updated)
-                .map((c) => (
-                  <li key={c.id} className="history-item">
-                    <button
-                      aria-current={c.id === active.id}
-                      onClick={() => {
-                        setActiveId(c.id);
-                        setShowSide(false);
-                      }}
-                    >
-                      {c.title}
-                    </button>
-                    {c.messages.length > 0 && (
-                      <button
-                        className="history-del"
-                        aria-label={`Xóa hội thoại ${c.title}`}
-                        title="Xóa hội thoại"
-                        disabled={busy}
-                        onClick={() => removeConversations([c])}
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </li>
-                ))}
-            </ul>
-            {convs.some((c) => c.messages.length > 0) && (
-              <button
-                className="history-clear"
-                disabled={busy}
-                onClick={() => removeConversations(convs.filter((c) => c.messages.length > 0))}
-              >
-                Xóa toàn bộ lịch sử
-              </button>
-            )}
+            <HistoryList
+              convs={convs}
+              activeId={active.id}
+              busy={busy}
+              onSelect={(id) => {
+                setActiveId(id);
+                setShowSide(false);
+              }}
+              onRename={renameConversation}
+              onDelete={removeConversations}
+            />
             <TreeBrowser onOpen={openPanel} />
           </aside>
 
@@ -322,13 +401,22 @@ export default function App() {
                   <p className="muted">
                     Câu trả lời trích dẫn tới từng Điều của Bộ pháp điển. Bấm vào trích dẫn để xem nguyên văn.
                   </p>
-                  <div className="choices">
-                    {EXAMPLES.map((e) => (
-                      <button key={e} onClick={() => ask(e)}>
-                        {e}
-                      </button>
+                  <div className="topics">
+                    {TOPICS.map((t) => (
+                      <section key={t.ten} className="topic">
+                        <h2>{t.ten}</h2>
+                        {t.cau.map((e) => (
+                          <button key={e} onClick={() => ask(e)} disabled={busy}>
+                            {e}
+                          </button>
+                        ))}
+                      </section>
                     ))}
                   </div>
+                  <p className="muted small shortcuts">
+                    Phím tắt: <kbd>/</kbd> gõ câu hỏi · <kbd>Ctrl</kbd>+<kbd>K</kbd> hội thoại mới · <kbd>Esc</kbd>{" "}
+                    đóng khung bên.
+                  </p>
                   {health && !health.llm_san_sang && (
                     <p className="error">Chưa cấu hình LLM: thêm GEMINI_API_KEY vào .env rồi khởi động lại.</p>
                   )}
@@ -362,10 +450,11 @@ export default function App() {
               }}
             >
               <textarea
+                ref={inputRef}
                 value={input}
                 maxLength={2000}
                 placeholder="Nhập câu hỏi…"
-                rows={2}
+                rows={1}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
@@ -387,6 +476,7 @@ export default function App() {
           </aside>
         </div>
       )}
+      <Toaster />
     </div>
   );
 }
