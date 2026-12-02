@@ -14,10 +14,12 @@ export const LY_DO: { ma: string; nhan: string }[] = [
 /** 👍/👎 dưới câu trả lời. 👎 mở form lý do và ghi chú; gửi lại thì máy chủ cập nhật bản cũ. */
 export default function FeedbackBar({
   queryId,
+  sessionId,
   value,
   onSaved,
 }: {
   queryId: number;
+  sessionId: string;
   value?: FeedbackState;
   onSaved: (v: FeedbackState) => void;
 }) {
@@ -31,7 +33,13 @@ export default function FeedbackBar({
     setSending(true);
     setErr(null);
     try {
-      await api.feedback({ query_id: queryId, dung: v.dung, ly_do: v.ly_do, ghi_chu: v.ghi_chu || null });
+      await api.feedback({
+        query_id: queryId,
+        session_id: sessionId,
+        dung: v.dung,
+        ly_do: v.ly_do,
+        ghi_chu: v.ghi_chu || null,
+      });
       onSaved(v);
       setOpen(false);
     } catch (e) {

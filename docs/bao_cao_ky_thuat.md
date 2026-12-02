@@ -327,7 +327,8 @@ cổng router. Không dùng Cloudflare quick tunnel vì không hỗ trợ SSE.
   để một khóa hỏng không làm dừng cả câu.
 - Bộ đếm lượt theo IP và theo phiên nằm trong RAM (một tiến trình): khởi động lại server thì đếm
   lại từ đầu. Ngân sách Gemini cả ngày thì không bị ảnh hưởng, vì đếm trong `logs.db`.
-- Phản hồi chỉ gửi được từ tab đã hỏi câu đó (mã phiên nằm trong `sessionStorage`), để người khác
-  không ghi đè phản hồi bằng cách đoán số câu hỏi. Mở lại lịch sử ở tab mới thì không gửi được.
+- Mỗi hội thoại có mã phiên riêng lưu trong `localStorage`: giữ mã là đủ quyền gửi phản hồi và xóa
+  hội thoại trên máy chủ. Xóa dữ liệu trang web thì mất mã, khi đó chỉ còn cách xin xóa qua issue
+  (hoặc chờ hạn lưu 90 ngày). Hội thoại tạo trước khi có mã riêng chỉ xóa được trên trình duyệt.
 - Bản công khai chỉ chạy khi máy ở nhà bật. Tìm câu hỏi ở `/quan-tri` trên SQLite chỉ không phân
   biệt hoa thường với chữ ASCII; Postgres dùng `ILIKE` nên không bị.

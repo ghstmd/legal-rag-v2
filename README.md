@@ -129,7 +129,11 @@ uv run python -m db.import_logs --xoa-cu   # chạy lại được, không tạo
 - **Dưới mỗi câu trả lời:** 👍 / 👎. Bấm 👎 mở form chọn lý do (trích dẫn sai, thiếu căn cứ, sai
   nội dung, luật đã thay đổi, không hiểu câu hỏi, khác) và ghi chú tối đa 2000 ký tự.
   - Mỗi phiên một phản hồi cho mỗi câu hỏi; gửi lại thì cập nhật bản cũ.
-  - Chỉ tab đã hỏi câu đó mới gửi được.
+  - Mỗi hội thoại có mã phiên riêng (UUID lưu cùng lịch sử trong trình duyệt). Chỉ trình duyệt giữ mã
+    đó mới gửi được phản hồi, kể cả từ tab khác.
+- **Xóa hội thoại:** nút ✕ ở cột Lịch sử (hoặc "Xóa toàn bộ lịch sử") xóa hội thoại khỏi trình
+  duyệt và xóa mọi câu hỏi, bước, phản hồi của phiên đó trên máy chủ (`POST /api/hoi-thoai/xoa`).
+  Turnstile và `session_max_questions` tính theo từng hội thoại; giới hạn theo IP vẫn giữ.
   - Khi công khai, giới hạn 10 phản hồi mỗi phút cho mỗi IP.
 - **Khung bên:** mở một điều từ trích dẫn thì có nút "Trích dẫn này không đúng".
 - **`/quan-tri`:** cần `ADMIN_USER`, `ADMIN_PASS` trong `.env`.

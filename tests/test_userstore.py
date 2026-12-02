@@ -231,6 +231,21 @@ def test_search_and_delete(users: UserStore):
     assert users.counts() == {"phien": 1, "cau_hoi": 1, "buoc": 2, "phan_hoi": 0}
 
 
+def test_delete_session(users: UserStore):
+    other = str(uuid.uuid4())
+    a = _ask(users, NOW)
+    b = _ask(users, NOW + timedelta(minutes=1))
+    keep = _ask(users, NOW, session=other)
+    users.save_feedback(a, SESSION, False, ["khac"], "ghi chú")
+    users.save_feedback(keep, other, True)
+    assert users.delete_session(SESSION) == 2
+    assert users.get_query(a) is None and users.get_query(b) is None
+    assert users.get_query(keep)["phan_hoi"][0]["dung"] is True
+    assert users.counts() == {"phien": 1, "cau_hoi": 1, "buoc": 2, "phan_hoi": 1}
+    assert users.delete_session(SESSION) == 0  # chạy lại: không còn gì
+    assert users.delete_session("d01") == 0  # mã không phải UUID: đổi theo uuid5 như lúc ghi
+
+
 def test_activity_and_export(users: UserStore):
     a = _ask(users, NOW)
     b = _ask(users, NOW - timedelta(days=30))

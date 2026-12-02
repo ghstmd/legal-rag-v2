@@ -79,6 +79,10 @@ LyDo = Literal[
 ]
 
 
+class XoaHoiThoai(BaseModel):
+    session_id: str = Field(min_length=1, max_length=100)
+
+
 class Feedback(BaseModel):
     """👍/👎 cho một câu trả lời, hoặc báo một điều được trích là sai (`dieu_id`)."""
 
@@ -315,21 +319,25 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    def limit_feedback(request: Request) -> None:
+        """Chế độ công khai: phản hồi và xóa hội thoại chung giới hạn phan_hoi_moi_phut mỗi IP."""
+        key = ip_hash(client_ip(request, trusted))
+        with admit_lock:
+            blocked = fb_limiter.check(key)
+            if blocked:
+                raise refuse(
+                    429,
+                    "qua_nhanh",
+                    f"Bạn thao tác hơi nhanh, thử lại sau {blocked[1]} giây.",
+                    retry=blocked[1],
+                )
+            fb_limiter.record(key)
+
     @app.post("/api/phan-hoi")
     def feedback(fb: Feedback, request: Request) -> dict[str, Any]:
         """Mỗi phiên một phản hồi cho mỗi câu hỏi (và mỗi điều): gửi lại thì cập nhật."""
         if public:
-            key = ip_hash(client_ip(request, trusted))
-            with admit_lock:
-                blocked = fb_limiter.check(key)
-                if blocked:
-                    raise refuse(
-                        429,
-                        "qua_nhanh",
-                        f"Bạn gửi phản hồi hơi nhanh, thử lại sau {blocked[1]} giây.",
-                        retry=blocked[1],
-                    )
-                fb_limiter.record(key)
+            limit_feedback(request)
         note = (fb.ghi_chu or "").strip() or None
         try:
             fid, updated = users.save_feedback(
@@ -344,6 +352,16 @@ def create_app(
                 "Chỉ gửi được phản hồi trong tab trình duyệt đã hỏi câu này.",
             ) from None
         return {"id": fid, "cap_nhat": updated}
+
+    @app.post("/api/hoi-thoai/xoa")
+    def delete_conversation(body: XoaHoiThoai, request: Request) -> dict[str, Any]:
+        """Người dùng xóa một hội thoại: xóa mọi câu hỏi của phiên đó trên máy chủ.
+
+        Mã phiên là UUID ngẫu nhiên chỉ trình duyệt của người hỏi biết, nên giữ mã là đủ quyền.
+        """
+        if public:
+            limit_feedback(request)
+        return {"xoa_cau_hoi": users.delete_session(body.session_id)}
 
     # ----------------------------------------------------------------- dữ liệu
 

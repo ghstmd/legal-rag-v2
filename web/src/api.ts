@@ -1,4 +1,4 @@
-import { markStreamOff, sessionId, streamOff } from "./storage";
+import { markStreamOff, streamOff } from "./storage";
 import type { DieuDetail, FinalAnswer, Health, TreeNode, VanBanDetail } from "./types";
 
 /** Lỗi có mã từ API (giới hạn lượt, Turnstile, chế độ công khai): `detail = {ma, thong_bao}`. */
@@ -40,19 +40,24 @@ export const api = {
       `/api/van-ban/${encodeURIComponent(id)}/toan-van`,
     ),
   evalReports: () => getJson<Record<string, EvalReport>>("/api/eval"),
-  /** Gửi hoặc cập nhật phản hồi của phiên này (mỗi câu hỏi một bản, mỗi điều một bản). */
-  feedback: async (b: FeedbackBody): Promise<void> => {
-    const r = await fetch("/api/phan-hoi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...b, session_id: sessionId() }),
-    });
-    if (!r.ok) throw new Error((await errorText(r)).text);
-  },
+  /** Gửi hoặc cập nhật phản hồi của phiên (mỗi câu hỏi một bản, mỗi điều một bản). */
+  feedback: (b: FeedbackBody) => post("/api/phan-hoi", b),
+  /** Xóa mọi câu hỏi của một hội thoại trên máy chủ. */
+  deleteConversation: (session_id: string) => post("/api/hoi-thoai/xoa", { session_id }),
 };
+
+async function post(url: string, body: unknown): Promise<void> {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await errorText(r)).text);
+}
 
 export interface FeedbackBody {
   query_id: number;
+  session_id: string;
   dung: boolean;
   ly_do?: string[];
   ghi_chu?: string | null;

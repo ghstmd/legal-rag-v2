@@ -44,7 +44,7 @@ function reflow(text: string): string[] {
 }
 
 /** Nút "Trích dẫn này không đúng" khi điều được mở từ trích dẫn của một câu trả lời. */
-function ReportCitation({ queryId, dieuId }: { queryId: number; dieuId: string }) {
+function ReportCitation({ queryId, phien, dieuId }: { queryId: number; phien: string; dieuId: string }) {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -60,7 +60,13 @@ function ReportCitation({ queryId, dieuId }: { queryId: number; dieuId: string }
           setState("sending");
           setErr(null);
           try {
-            await api.feedback({ query_id: queryId, dung: false, ly_do: ["trich_dan_sai"], dieu_id: dieuId });
+            await api.feedback({
+              query_id: queryId,
+              session_id: phien,
+              dung: false,
+              ly_do: ["trich_dan_sai"],
+              dieu_id: dieuId,
+            });
             setState("done");
           } catch (e) {
             setErr((e as Error).message);
@@ -75,7 +81,17 @@ function ReportCitation({ queryId, dieuId }: { queryId: number; dieuId: string }
   );
 }
 
-function DieuView({ id, cauHoi, onOpen }: { id: string; cauHoi?: number; onOpen: (p: Panel) => void }) {
+function DieuView({
+  id,
+  cauHoi,
+  phien,
+  onOpen,
+}: {
+  id: string;
+  cauHoi?: number;
+  phien?: string;
+  onOpen: (p: Panel) => void;
+}) {
   const [d, setD] = useState<DieuDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -96,7 +112,7 @@ function DieuView({ id, cauHoi, onOpen }: { id: string; cauHoi?: number; onOpen:
         ))}
       </div>
       {d.ghi_chu_nguon && <p className="source-note">{d.ghi_chu_nguon}</p>}
-      {cauHoi !== undefined && <ReportCitation queryId={cauHoi} dieuId={d.id} />}
+      {cauHoi !== undefined && phien && <ReportCitation queryId={cauHoi} phien={phien} dieuId={d.id} />}
       <div className="panel-actions">
         {goc && (
           <button onClick={() => onOpen({ kind: "van_ban", id: goc.id, dieu: goc.dieu })}>
@@ -259,7 +275,7 @@ export default function SidePanel({
         ✕
       </button>
       {panel.kind === "dieu" ? (
-        <DieuView id={panel.id} cauHoi={panel.cauHoi} onOpen={onOpen} />
+        <DieuView id={panel.id} cauHoi={panel.cauHoi} phien={panel.phien} onOpen={onOpen} />
       ) : (
         <VanBanView id={panel.id} dieu={panel.dieu} publicMode={publicMode} onOpen={onOpen} />
       )}

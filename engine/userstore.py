@@ -133,6 +133,8 @@ class UserStore(Protocol):
 
     def delete_query(self, query_id: int) -> bool: ...
 
+    def delete_session(self, session: str) -> int: ...
+
     def recent_activity(self, since: datetime) -> dict[str, list[Any]]: ...
 
     def export_candidates(self) -> list[dict[str, Any]]: ...
@@ -487,6 +489,25 @@ class _SqlUserStore:
             cur.execute("DELETE FROM phan_hoi WHERE cau_hoi_id = %s", (query_id,))
             cur.execute("DELETE FROM cau_hoi WHERE id = %s", (query_id,))
             return cur.rowcount > 0
+
+    def delete_session(self, session: str) -> int:
+        """Xóa mọi câu hỏi, bước, phản hồi của một phiên (một hội thoại) và chính phiên đó.
+
+        Người dùng tự xóa hội thoại từ giao diện. Trả về số câu hỏi đã xóa.
+        """
+        pid = self._uuid(phien_uuid(session))
+        if pid is None:
+            return 0
+        mine = "SELECT id FROM cau_hoi WHERE phien_id = %s"
+        with self._tx() as cur:
+            cur.execute(f"DELETE FROM buoc WHERE cau_hoi_id IN ({mine})", (pid,))
+            cur.execute(
+                f"DELETE FROM phan_hoi WHERE phien_id = %s OR cau_hoi_id IN ({mine})", (pid, pid)
+            )
+            cur.execute("DELETE FROM cau_hoi WHERE phien_id = %s", (pid,))
+            n = cur.rowcount
+            cur.execute("DELETE FROM phien WHERE id = %s", (pid,))
+            return n
 
     def recent_activity(self, since: datetime) -> dict[str, list[Any]]:
         """Dữ liệu thô cho thống kê: thời điểm các câu hỏi, và (đúng, lý do, điều) của phản hồi."""

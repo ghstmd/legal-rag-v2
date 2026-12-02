@@ -64,6 +64,9 @@ export interface FeedbackState {
 
 export interface Conversation {
   id: string;
+  /** Mã phiên gửi lên máy chủ: mỗi hội thoại một mã (để gửi phản hồi từ tab khác và tự xóa hội
+   *  thoại trên máy chủ). Hội thoại tạo trước khi có trường này dùng mã của tab. */
+  sessionId?: string;
   title: string;
   messages: Message[];
   updated: number;
@@ -115,6 +118,6 @@ export interface Health {
 
 /** `cauHoi`: mở từ trích dẫn của câu trả lời này (để báo trích dẫn sai). */
 export type Panel =
-  | { kind: "dieu"; id: string; cauHoi?: number }
+  | { kind: "dieu"; id: string; cauHoi?: number; phien?: string }
   | { kind: "van_ban"; id: string; dieu?: string | null }
   | null;

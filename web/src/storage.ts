@@ -54,6 +54,16 @@ export function markPrivacySeen(): void {
   }
 }
 
+/** UUID cho mã phiên của một hội thoại. */
+export function newSessionId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    const h = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20)}`;
+  }
+}
+
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }

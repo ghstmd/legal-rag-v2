@@ -21,13 +21,29 @@ function body(md: string): string {
   return md.split("\n\n**Căn cứ:**")[0].split("\n\n**Nguồn web, chưa kiểm chứng:**")[0];
 }
 
-function Chip({ c, n, queryId, onOpen }: { c: Citation; n: number; queryId: number; onOpen: (p: Panel) => void }) {
+function Chip({
+  c,
+  n,
+  queryId,
+  sessionId,
+  onOpen,
+}: {
+  c: Citation;
+  n: number;
+  queryId: number;
+  sessionId: string;
+  onOpen: (p: Panel) => void;
+}) {
   const stale = c.loi_thoi?.co_the_loi_thoi;
   return (
     <button
       className={`chip ${stale ? "chip-stale" : ""} ${c.loai === "van_ban" ? "chip-doc" : ""}`}
       onClick={() =>
-        onOpen(c.loai === "dieu" ? { kind: "dieu", id: c.id, cauHoi: queryId } : { kind: "van_ban", id: c.id })
+        onOpen(
+          c.loai === "dieu"
+            ? { kind: "dieu", id: c.id, cauHoi: queryId, phien: sessionId }
+            : { kind: "van_ban", id: c.id },
+        )
       }
       title={c.duong_dan ?? c.ten}
     >
@@ -41,11 +57,13 @@ function Chip({ c, n, queryId, onOpen }: { c: Citation; n: number; queryId: numb
 
 export default function AnswerCard({
   msg,
+  sessionId,
   onOpen,
   onChoose,
   onFeedback,
 }: {
   msg: Message;
+  sessionId: string;
   onOpen: (p: Panel) => void;
   onChoose: (text: string) => void;
   onFeedback: (v: FeedbackState) => void;
@@ -96,7 +114,7 @@ export default function AnswerCard({
       {f && f.trich_dan.length > 0 && (
         <div className="chips" aria-label="Căn cứ">
           {f.trich_dan.map((c, i) => (
-            <Chip key={c.id} c={c} n={i + 1} queryId={f.query_id} onOpen={onOpen} />
+            <Chip key={c.id} c={c} n={i + 1} queryId={f.query_id} sessionId={sessionId} onOpen={onOpen} />
           ))}
         </div>
       )}
@@ -121,7 +139,7 @@ export default function AnswerCard({
           <span className="muted small">
             {f.thong_ke.buoc} bước · {f.thong_ke.llm_calls} lượt LLM · {(f.thong_ke.ms / 1000).toFixed(1)} s
           </span>
-          <FeedbackBar queryId={f.query_id} value={fb} onSaved={onFeedback} />
+          <FeedbackBar queryId={f.query_id} sessionId={sessionId} value={fb} onSaved={onFeedback} />
         </footer>
       )}
     </article>

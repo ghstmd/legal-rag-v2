@@ -102,6 +102,23 @@ def test_feedback_rate_limit_in_public(make):
     assert all(send(local, q2, dung=True).status_code == 200 for _ in range(5))
 
 
+def test_delete_conversation(make):
+    c = make()
+    a, b = ask(c), ask(c, q="Thừa kế là gì?")
+    keep = ask(c, session=S2)
+    send(c, a, dung=False, ly_do=["khac"])
+    r = c.post("/api/hoi-thoai/xoa", json={"session_id": S1})
+    assert r.status_code == 200 and r.json() == {"xoa_cau_hoi": 2}
+    assert c.users.get_query(a) is None and c.users.get_query(b) is None
+    assert c.users.get_query(keep) is not None
+    assert c.post("/api/hoi-thoai/xoa", json={"session_id": S1}).json() == {"xoa_cau_hoi": 0}
+    assert c.post("/api/hoi-thoai/xoa", json={"session_id": ""}).status_code == 422
+    # Khi công khai: chung giới hạn với phản hồi (3 mỗi phút trong cấu hình test).
+    p = make(PUBLIC)
+    codes = [p.post("/api/hoi-thoai/xoa", json={"session_id": S1}).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+
+
 # ----------------------------------------------------------------- trang quản trị
 
 
