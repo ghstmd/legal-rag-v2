@@ -219,6 +219,9 @@ def test_admin_stats(make):
     assert dict(st["ly_do"]) == {"loi_thoi": 1, "khac": 1, "trich_dan_sai": 1}
     assert len(st["cau_hoi_theo_ngay"]) == 14 and st["cau_hoi_theo_ngay"][-1][1] == 2
     assert st["gemini_theo_ngay"][-1][1] >= 1  # cộng cả lượt FakeLLM ghi khi trả lời
+    assert ("gemini", "m") in {(r[1], r[2]) for r in st["llm_theo_ngay"]}
+    mc = st["moi_cau"]
+    assert mc["lan_goi_tb"] is not None and mc["p50_ms"] is not None and mc["p95_ms"] >= 0
 
 
 # ----------------------------------------------------------------- xuất ứng viên eval

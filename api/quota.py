@@ -43,6 +43,9 @@ class SessionLimiter:
             self._counts[key] = n + 1
             return True
 
+    def used(self, session: str | None) -> int:
+        return self._counts.get(session or "-", 0)
+
 
 class IpLimiter:
     """Số câu theo IP (đã băm): cửa sổ trượt 60 giây và đếm theo ngày `pacific_day`."""
@@ -86,6 +89,12 @@ class IpLimiter:
             if self.per_minute is not None and q and len(q) >= self.per_minute:
                 return ("qua_nhanh", max(1, int(60 - (now - q[0])) + 1))
             return None
+
+    def usage(self, key: str) -> tuple[int, int]:
+        """(số câu trong 60 giây gần nhất, số câu hôm nay) của một IP đã băm. Chỉ đọc."""
+        with self._lock:
+            self._roll()
+            return len(self._recent.get(key, ())), self._daily.get(key, 0)
 
     def record(self, key: str) -> None:
         with self._lock:

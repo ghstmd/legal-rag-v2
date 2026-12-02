@@ -263,3 +263,27 @@ def test_turnstile_first_question_of_session(make):
     c.clock.t += 61
     assert post("t1", None) == 200  # đã qua ở câu đầu của phiên: không kiểm lại
     assert [t for t, _ in calls] == ["sai", "dung"]
+
+
+def test_usage_endpoint(make):
+    c = make()
+    assert ask(c, "u1")[0] == 200 and ask(c, "u1")[0] == 200
+    u = c.get("/api/luot", params={"session_id": "u1"}).json()
+    assert u["cong_khai"] is True
+    assert u["ip"] == {"phut": 2, "gioi_han_phut": 3, "hom_nay": 2, "gioi_han_ngay": 5}
+    assert u["phien"] == {"da_dung": 2, "gioi_han": 50}
+    assert u["he_thong"]["du_tru"] == 40 and u["he_thong"]["het"] is False
+    assert u["lam_moi_luc"] == "15:00 giờ Việt Nam"
+    c.clock.t += 61
+    assert c.get("/api/luot").json()["ip"]["phut"] == 0  # qua cửa sổ 60 giây
+    # Gần hết ngân sách Gemini cả ngày: báo "het" để giao diện cảnh báo trước.
+    day = pacific_day()
+    for _ in range(100):
+        c.logs.add_usage(day, "gemini", "m", 0, 0)
+    for _ in range(61):
+        c.logs.add_usage(day, "gemini", "m2", 0, 0)
+    assert c.get("/api/luot").json()["he_thong"] == {"con_lai": 39, "du_tru": 40, "het": True}
+    # Chạy local: không có giới hạn theo IP.
+    local = make(BASE)
+    lu = local.get("/api/luot").json()
+    assert lu["cong_khai"] is False and lu["ip"]["gioi_han_ngay"] is None

@@ -211,6 +211,20 @@ class LogStore:
         with self._lock:
             return dict(self._con.execute(q, params))
 
+    def usage_rows(self, days: list[str]) -> list[tuple[str, str, str, int, int, int]]:
+        """(ngày, provider, model, lượt, token vào, token ra) của các ngày cho trước."""
+        if not days:
+            return []
+        marks = ", ".join("?" for _ in days)
+        with self._lock:
+            return list(
+                self._con.execute(
+                    "SELECT day, provider, model, calls, tokens_in, tokens_out FROM llm_usage "
+                    f"WHERE day IN ({marks}) ORDER BY day DESC, calls DESC",
+                    days,
+                )
+            )
+
     # ----------------------------------------------------------------- cache
 
     def cache_get(self, key: str) -> str | None:

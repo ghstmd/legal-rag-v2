@@ -8,6 +8,7 @@ import PrivacyPage from "./components/PrivacyPage";
 import SidePanel from "./components/SidePanel";
 import TreeBrowser from "./components/TreeBrowser";
 import Turnstile from "./components/Turnstile";
+import UsageLine from "./components/UsageLine";
 import {
   loadConversations,
   markPrivacySeen,
@@ -17,7 +18,7 @@ import {
   saveConversations,
   sessionId,
 } from "./storage";
-import type { Conversation, Health, Message, Panel } from "./types";
+import type { Conversation, Health, Message, Panel, Usage } from "./types";
 
 type Route = "chat" | "eval" | "gioi-thieu" | "quyen-rieng-tu";
 const routeOf = (): Route => {
@@ -78,6 +79,13 @@ export default function App() {
   const active = convs.find((c) => c.id === activeId) ?? convs[0];
   const activeSession = sessionOf(active);
   const needToken = !!siteKey && !tsPassed.has(activeSession);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const refreshUsage = useCallback((sid: string) => {
+    api.usage(sid).then(setUsage).catch(() => setUsage(null));
+  }, []);
+  useEffect(() => {
+    refreshUsage(activeSession);
+  }, [activeSession, refreshUsage]);
 
   useEffect(() => {
     const onHash = () => {
@@ -173,9 +181,10 @@ export default function App() {
       } finally {
         patch((m) => ({ ...m, pending: false }));
         setBusy(false);
+        refreshUsage(sid);
       }
     },
-    [active, activeSession, busy, update, needToken, tsToken],
+    [active, activeSession, busy, update, needToken, tsToken, refreshUsage],
   );
 
   /** Xóa các hội thoại khỏi trình duyệt, và câu hỏi của chúng trên máy chủ. */
@@ -369,6 +378,7 @@ export default function App() {
                 {busy ? "Đang trả lời…" : "Gửi"}
               </button>
               {needToken && siteKey && <Turnstile siteKey={siteKey} onToken={onTsToken} resetKey={tsReset} />}
+              <UsageLine u={usage} />
             </form>
           </main>
 
