@@ -276,8 +276,9 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
     câu ở `/quan-tri`.
   - [x] C3 (#14): câu trả lời dạng bảng (`Draft.bang`, kiểm trích dẫn từng hàng, cột "Căn cứ"),
     bộ `eval/bang/`, chỉ số `co_bang`.
-    - Prompt `he_thong_v3` chưa bật mặc định: eval-quick ý chính 0,557, p95 18,9 s, tụt so với
-      baseline. Còn chạy eval đối chứng v2 cùng ngày (`--khong-cache`) rồi mới quyết.
+    - Prompt `he_thong_v3` là mặc định từ PR bật v3: so với lượt v2 không cache (3/12) thì đạt
+      dung sai ở mọi chỉ số, cả cấu hình thường lẫn công khai. Ở cấu hình thường cả hai prompt đều tụt
+      ý chính và p95 so với baseline 30/11, do phía Gemini (`docs/bao_cao_ky_thuat.md`).
   - [x] C4 (#15): giao diện tổng thể (lịch sử nhóm theo ngày, xem trước trích dẫn, sáng/tối, phím
     tắt) và đăng nhập quản trị bằng form, cookie ký HMAC.
   - [x] C5: tách từ pyvi và cross-encoder `bge-reranker-v2-m3` đều không áp dụng (kết quả trong

@@ -57,10 +57,10 @@ max_chars_doc_kem = 1500
 expert_max = 1
 web_max = 2
 max_question_chars = 2000
-# he_thong_v3 thêm câu trả lời dạng bảng (agent/prompts/he_thong_v3.md). Chưa làm mặc định: hai lượt
-# eval-quick ngày 2/12 tụt ý chính (0,643 → 0,571 và 0,557) và p95 (9,3 → 18,9 s) so với baseline đo
-# ngày 30/11; cần lượt v2 không cache cùng ngày để tách ảnh hưởng của prompt khỏi thay đổi phía Gemini.
-prompt = "he_thong_v2"
+# he_thong_v3 thêm câu trả lời dạng bảng (agent/prompts/he_thong_v3.md). Eval-quick không cache:
+# v3 (2/12) và v2 (3/12) cùng tụt ý chính và p95 so với baseline 30/11, v3 so với v2 thì đạt dung sai
+# ở mọi chỉ số, nên chỗ tụt đến từ phía Gemini chứ không từ prompt (docs/bao_cao_ky_thuat.md).
+prompt = "he_thong_v3"
 prompt_chuyen_gia = "chuyen_gia_v1"
 data_as_of = "21/7/2026"
 
