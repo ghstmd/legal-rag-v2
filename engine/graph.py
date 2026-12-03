@@ -111,12 +111,6 @@ class Graph:
         anc = self.ancestors(node_id)
         return anc[0] if anc else (node_id if self.kind.get(node_id) == "chu_de" else None)
 
-    def subject_of(self, node_id: str) -> str | None:
-        for a in [*self.ancestors(node_id), node_id]:
-            if self.kind.get(a) == "de_muc":
-                return a
-        return None
-
     # ----------------------------------------------------------------- cạnh
 
     def related(

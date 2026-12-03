@@ -70,8 +70,6 @@ domains = ["vbpl.vn", "phapluat.gov.vn", "chinhphu.vn", "moj.gov.vn", "quochoi.v
 tavily_monthly_limit = 1000
 
 [api]
-host = "127.0.0.1"
-port = 8000
 session_max_questions = 30  # khi công khai, hoặc khi mở link tạm có mật khẩu Basic
 
 [user_db]

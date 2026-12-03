@@ -6,6 +6,8 @@ Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
 Giai đoạn 1 (bản demo CV chạy localhost) đã xong, trừ video demo. Giai đoạn 2 đã xong: đưa lên web
 công khai với chi phí 0 đ qua Tailscale Funnel, Postgres chỉ cho dữ liệu người dùng, tính năng phản
 hồi và trang quản trị. Chi tiết ở mục "Giai đoạn 2" bên dưới; cách triển khai ở `docs/trien_khai.md`.
+Giai đoạn 3 đã xong: xóa hội thoại, đếm lượt, câu trả lời dạng bảng, giao diện mới, đăng nhập quản
+trị bằng form; hai thử nghiệm truy xuất không áp dụng (mục "Tiến độ").
 
 ## Ràng buộc (không tự ý đổi)
 
@@ -54,12 +56,12 @@ hồi và trang quản trị. Chi tiết ở mục "Giai đoạn 2" bên dưới
 ingest/    download.py, phapdien.py, vbpl.py
 pipeline/  build_db.py, summarize_nodes.py, embed_nodes.py, make_eval.py
 engine/    store.py, graph.py, search.py, vectors.py, userstore.py
-agent/     tools.py, loop.py, llm.py, policies.py, citations.py, prompts/*.md
+agent/     tools.py, loop.py, llm.py, policies.py, citations.py, web.py, cli.py, prompts/*.md
 api/       main.py, sse.py, quota.py, client_ip.py, turnstile.py, admin.py
 db/        migrations/NNNN_*.sql, migrate.py (chỉ Postgres), import_logs.py, don_du_lieu.py
 web/       Vite + React
-eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, demo.py, phan_hoi_eval.py, cham/, demo/,
-           reports/
+eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, regress.py, report_page.py, demo.py,
+           phan_hoi_eval.py, phan_tich_truot.py, dev/, bang/, cham/, demo/, thu_nghiem/, reports/
 docs/      bao_cao_ky_thuat.md, demo.md, trien_khai.md, kien_truc.svg
 tests/     fixtures/, test_*.py
 data/      không commit, trừ data/summaries.jsonl
@@ -270,7 +272,7 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
     - Thử trong Docker: đếm lượt theo IP đúng, SSE hiện dần, `/quan-tri` 404 với header Funnel. Thử
       qua Funnel thật từ mạng ngoài do chủ dự án làm trước khi merge PR #9.
     - Còn lại (tùy chọn): trang giới thiệu tĩnh trên GitHub Pages, làm sau khi có video demo.
-- [ ] Giai đoạn 3: trải nghiệm người dùng và thử nghiệm truy xuất
+- [x] Giai đoạn 3: trải nghiệm người dùng và thử nghiệm truy xuất
   - [x] C1 (#12): mỗi hội thoại có mã phiên riêng, xóa hội thoại trên trình duyệt và máy chủ.
   - [x] C2 (#13): `GET /api/luot`, dòng "Còn N/20 câu hôm nay" dưới ô nhập, token và thời gian mỗi
     câu ở `/quan-tri`.
@@ -281,5 +283,10 @@ Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postg
       ý chính và p95 so với baseline 30/11, do phía Gemini (`docs/bao_cao_ky_thuat.md`).
   - [x] C4 (#15): giao diện tổng thể (lịch sử nhóm theo ngày, xem trước trích dẫn, sáng/tối, phím
     tắt) và đăng nhập quản trị bằng form, cookie ký HMAC.
-  - [x] C5: tách từ pyvi và cross-encoder `bge-reranker-v2-m3` đều không áp dụng (kết quả trong
-    `docs/bao_cao_ky_thuat.md`, script trong `eval/thu_nghiem/`).
+  - [x] C5 (#16): tách từ pyvi và cross-encoder `bge-reranker-v2-m3` đều không áp dụng (kết quả
+    trong `docs/bao_cao_ky_thuat.md`, script trong `eval/thu_nghiem/`).
+  - Bật `he_thong_v3` (#17). Báo cáo eval có tên lượt (`--ten`) trong tên file.
+  - Từ 03/12/2026 bản công khai chạy trên laptop (`make public` với `ollama-cpu`, Docker chưa có
+    runtime NVIDIA), đã thử qua Funnel từ mạng ngoài.
+  - Còn mở: đo lại baseline eval-quick khi độ trễ Gemini ổn định (p95 hiện gấp khoảng 3 lần
+    baseline 30/11).
