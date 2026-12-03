@@ -178,10 +178,10 @@ def test_real_ip_only_from_trusted_proxy(make):
     assert ask(o, "o9", **{"X-Forwarded-For": "10.0.0.99"})[0] == 429
 
 
-def test_client_ip_and_funnel_marker():
+def test_client_ip_behind_trusted_proxy():
     from starlette.requests import Request
 
-    from api.client_ip import client_ip, parse_networks, qua_funnel
+    from api.client_ip import client_ip, parse_networks
 
     nets = parse_networks(["127.0.0.1/32"])
 
@@ -191,10 +191,7 @@ def test_client_ip_and_funnel_marker():
 
     funnel = {"X-Forwarded-For": "198.51.100.7", "Tailscale-Funnel-Request": "?1"}
     assert client_ip(req("127.0.0.1", funnel), nets) == "198.51.100.7"
-    assert qua_funnel(req("127.0.0.1", funnel), nets)
-    assert not qua_funnel(req("127.0.0.1", {}), nets)  # trong tailnet hoặc trên máy chủ
     assert client_ip(req("203.0.113.5", funnel), nets) == "203.0.113.5"
-    assert not qua_funnel(req("203.0.113.5", funnel), nets)
     assert client_ip(req("127.0.0.1", {"X-Forwarded-For": "rác"}), nets) == "127.0.0.1"
 
 

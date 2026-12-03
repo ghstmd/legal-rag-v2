@@ -23,7 +23,8 @@ Internet ──https──▶ Tailscale Funnel (:443) ──▶ 127.0.0.1:8000 �
 | Tailscale | `curl -fsSL https://tailscale.com/install.sh \| sh` rồi `sudo tailscale up` | [Trình cài đặt](https://tailscale.com/download/windows), đăng nhập |
 | Git | `sudo apt install git make` | [Git for Windows](https://git-scm.com/download/win) (không cần make, xem lệnh PowerShell bên dưới) |
 
-Trên Linux, cho phép người dùng thường điều khiển Tailscale để `make funnel` không cần `sudo`:
+Các lệnh `sudo` cần một terminal thật để nhập mật khẩu. Trên Linux, cho phép người dùng thường điều
+khiển Tailscale để `make funnel` không cần `sudo`:
 
 ```bash
 sudo tailscale set --operator=$USER
@@ -70,7 +71,10 @@ make public        # build và chạy app + postgres + ollama-cpu, tải bge-m3,
 make funnel        # Funnel cổng 443 → app ở cổng 8000, in URL công khai
 ```
 
-Máy có GPU NVIDIA thì dùng `make public OLLAMA_PROFILE=ollama`.
+Máy có GPU NVIDIA thì dùng `make public OLLAMA_PROFILE=ollama`, với điều kiện Docker đã có
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+(`docker info` có runtime `nvidia`). Không có thì để mặc định `ollama-cpu`: Ollama chỉ tính vector
+cho câu hỏi nên CPU là đủ.
 
 Windows (PowerShell, trong thư mục repo):
 
@@ -134,6 +138,7 @@ tìm câu đó ở `/quan-tri/tim` rồi bấm Xóa.
 | Hiện tượng | Nguyên nhân, cách xử lý |
 |---|---|
 | `make public` báo `đặt PG_PASSWORD trong .env` | Thiếu `PG_PASSWORD` |
+| App không lên, log báo `failed to resolve host 'postgres'` | Container Postgres tạo từ trước khi mạng compose được tạo lại, nên mất tên `postgres` trong mạng mới: `docker compose up -d --force-recreate --no-deps postgres` rồi `make public`. Dữ liệu trong volume `pgdata` không mất |
 | Báo network `legal-rag-v2_default` cần tạo lại | Mạng compose cũ (trước khi có subnet cố định): `docker compose down` rồi chạy lại. Dữ liệu trong volume không mất |
 | Subnet `172.30.77.0/24` trùng mạng khác | Đổi subnet và gateway trong `docker-compose.yml`, đổi theo trong `proxy_tin_cay` |
 | Mọi người dùng bị "hỏi hơi nhanh" cùng lúc | Gateway không nằm trong `proxy_tin_cay`: xem dòng đầu `/quan-tri` |

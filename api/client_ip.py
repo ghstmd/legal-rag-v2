@@ -57,11 +57,6 @@ def client_ip(request: Request, nets) -> str:
     return peer or "-"
 
 
-def qua_funnel(request: Request, nets) -> bool:
-    """Request đi qua Funnel (từ Internet), không phải từ máy chủ hay trong tailnet."""
-    return from_trusted_proxy(request, nets) and request.headers.get(FUNNEL_HEADER) == "?1"
-
-
 class IpHasher:
     """HMAC-SHA256 của IP với muối ngẫu nhiên chỉ nằm trong RAM, đổi khi sang ngày mới
     (`pacific_day`). Cùng IP trong một ngày cho cùng giá trị; không đảo ngược được, và không nối

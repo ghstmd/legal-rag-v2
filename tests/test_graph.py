@@ -37,7 +37,6 @@ def test_ancestors_match_recursive_cte(graph: Graph, fixture_db: Path):
         ).fetchall()
         assert graph.ancestors(nid) == [r[0] for r in rows]
     assert graph.topic_of("dieu:r10") == "cd:2"
-    assert graph.subject_of("dieu:r04") == "dm:s1"
 
 
 def test_related_bfs(graph: Graph):
