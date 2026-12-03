@@ -251,7 +251,10 @@ def write_report(
     extra: dict[str, Any],
     out_dir: Path = REPORTS,
     name: str | None = None,
+    tag: str | None = None,
 ) -> Path:
+    """Ghi báo cáo <ngày>-<commit>-[<tag>-]<chế độ>.json. tag (tên lượt `--ten`) để hai lượt cùng
+    ngày, cùng commit không ghi đè lên nhau."""
     commit = git_commit()
     metrics = summarize(rows)
     report = {
@@ -265,7 +268,8 @@ def write_report(
         "chi_so": metrics,
     }
     out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{name or date.today().isoformat() + '-' + commit + '-' + mode}.json"
+    prefix = f"{date.today().isoformat()}-{commit}-" + (f"{tag}-" if tag else "")
+    path = out_dir / f"{name or prefix + mode}.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
 
@@ -366,7 +370,7 @@ def main(argv: list[str] | None = None) -> int:
         if embed is not None:
             extra["xep_lai"] = {"model": embed.model, "top": depth}
         mode = report_mode("fts" + ("-xep-lai" if embed else ""), args)
-        path = write_report(mode, rows, questions, extra, args.out_dir)
+        path = write_report(mode, rows, questions, extra, args.out_dir, tag=args.ten)
         print(json.dumps(summarize(rows)["tong"], ensure_ascii=False))
         print(f"báo cáo: {path}")
         return 0
@@ -411,7 +415,9 @@ def main(argv: list[str] | None = None) -> int:
         lan_chay=run_file.name,
         canh_bao_loi_thoi_dung=stale_warning_rate(questions, results),
     )
-    path = write_report(report_mode("agent", args), rows, questions, extra, args.out_dir)
+    path = write_report(
+        report_mode("agent", args), rows, questions, extra, args.out_dir, tag=args.ten
+    )
     print(json.dumps(summarize(rows)["tong"], ensure_ascii=False))
     print(f"báo cáo: {path}")
     return 0

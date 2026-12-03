@@ -103,6 +103,10 @@ def test_run_agent_resumes_and_scores(fixture_db: Path, tmp_path: Path):
     assert rep["chi_so"]["tong"]["hanh_vi_dung"] == 1.0
     assert rep["chi_so"]["tong"]["trich_dan_precision"] == 1.0
     assert rep["so_cau_da_duyet"] == 1 and rep["bo_eval"] == {"a": 1, "b": 2}
+    # Hai lượt cùng ngày, cùng commit nhưng khác tên lượt thì không ghi đè lên nhau.
+    p1 = re_.write_report("agent-quick", rows, Q, {}, tmp_path, tag="v2-sach")
+    p2 = re_.write_report("agent-quick", rows, Q, {}, tmp_path, tag="v3-cong-khai")
+    assert p1 != p2 and p1.name.endswith("-v2-sach-agent-quick.json") and p2.exists()
 
 
 def test_run_agent_stops_on_llm_error(tmp_path: Path):

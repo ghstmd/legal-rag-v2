@@ -225,6 +225,41 @@ chối sau khi đọc 3 điều không liên quan; cả hai lần đều không 
 thay đổi cùng lúc, chưa tách đóng góp từng phần. Báo cáo và tên file lượt chạy nay ghi `doc_kem`
 và `xep_lai` (model, top, số lần embedding lỗi).
 
+### Prompt v3: câu trả lời dạng bảng (giai đoạn 3)
+
+`he_thong_v3` thêm trường `bang` (so sánh từ 3 mục trở lên theo cùng tiêu chí, mỗi hàng có trích
+dẫn và được kiểm bằng code như một ý). Lượt eval-quick đầu tiên với v3 tụt ý chính và p95 so với
+baseline, nên chạy thêm một lượt v2 cùng điều kiện (không dùng cache lời gọi LLM, `--khong-cache`)
+để tách ảnh hưởng của prompt khỏi thay đổi phía Gemini:
+
+| Chỉ số | Baseline v2 (30/11) | v3 không cache (2/12) | v2 không cache (3/12) |
+|---|---|---|---|
+| Recall@20 | 0,637 | 0,629 | 0,594 |
+| Precision trích dẫn | 0,629 | 0,659 | 0,620 |
+| Hành vi đúng | 0,933 | 0,933 | 0,933 |
+| Ý chính đúng (Qwen chấm) | 0,643 (35 câu) | 0,557 (35 câu) | 0,552 (32 câu) |
+| p50 / p95 không gồm chờ | 4,4 s / 9,3 s | 5,4 s / 18,9 s | 12,0 s / 27,6 s |
+| Lượt gọi LLM mỗi câu | 3,48 | 3,48 | 3,65 |
+
+v2 chạy lại cũng tụt ý chính và p95 y như v3 (`eval.regress` báo tụt cả hai so với baseline). So v3
+với lượt v2 cùng điều kiện thì đạt dung sai ở mọi chỉ số, v3 còn nhỉnh hơn ở Recall@20 và precision.
+Chỗ tụt vì vậy đến từ phía Gemini (độ trễ và cách trả lời thay đổi giữa các ngày), không phải từ
+prompt. Bật v3 làm mặc định. Hai lượt cách nhau một ngày, chưa phải cùng ngày đúng nghĩa; dao động
+giữa hai ngày liền nhau ở đây nhỏ hơn nhiều so với khoảng cách tới baseline.
+
+Bộ `eval/bang/` (10 câu so sánh): 5/10 câu có bảng; trên eval-quick 1/60 câu có bảng khi không cần
+(`eval/bang/README.md`).
+
+Chế độ công khai (`config.public.toml`, bỏ `mo_van_ban_goc`), v3 không cache ngày 3/12
+(`eval/reports/2026-12-03-17b7d91-v3-cong-khai-agent-quick.json`): Recall@20 0,622, precision
+0,622, hành vi 0,917, ý chính 0,630 (32 câu), p95 33,0 s. So với lượt v2 không cache cùng ngày
+(`…-v2-sach-agent-quick.json`) thì đạt mọi dung sai; so với lượt công khai ở A1 (1/12) chỉ tụt
+p95 (9,7 s → 33,0 s), cùng mức chậm của lượt v2 chạy lại (27,6 s).
+
+Độ trễ là vấn đề riêng cần theo dõi: p95 không gồm chờ hạn mức đã tăng gấp 3 so với cuối tháng 11
+ở cả hai prompt. Baseline `eval/reports/baseline-agent-quick.json` (30/11) vì vậy đang làm mọi lượt
+mới tụt p95; nên đo lại baseline khi độ trễ của Gemini ổn định lại.
+
 ### Thử nghiệm sau G2: tách từ và cross-encoder (giai đoạn 3)
 
 Hai hướng cải thiện truy xuất, chỉ áp dụng nếu eval chứng minh tốt hơn: R@20 tăng vượt dung sai
