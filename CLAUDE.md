@@ -3,57 +3,62 @@
 Trợ lý hỏi đáp pháp luật tiếng Việt. Agent tự chọn tool để tra Bộ pháp điển, trả lời có trích dẫn tới từng Điều.
 Kế hoạch đầy đủ: https://claude.ai/artifact/LSvaJR5ctG3MoRgYYhkLET
 
-Giai đoạn 1 (bản demo CV chạy localhost) đã xong, trừ video demo. Giai đoạn 2 đã xong: đưa lên web
-công khai với chi phí 0 đ qua Tailscale Funnel, Postgres chỉ cho dữ liệu người dùng, tính năng phản
-hồi và trang quản trị. Chi tiết ở mục "Giai đoạn 2" bên dưới; cách triển khai ở `docs/trien_khai.md`.
-Giai đoạn 3 đã xong: xóa hội thoại, đếm lượt, câu trả lời dạng bảng, giao diện mới, đăng nhập quản
-trị bằng form; hai thử nghiệm truy xuất không áp dụng (mục "Tiến độ").
+Giai đoạn 1–3 đã xong (tóm tắt ở mục "Đã xong"). Đang làm **Giai đoạn 4: crawl vbpl.vn**, để có tình
+trạng hiệu lực chính thức và văn bản mới, mỗi lần cập nhật chỉ tải lại phần thật sự đổi.
 
 ## Ràng buộc (không tự ý đổi)
 
 - Máy chủ là một máy ở nhà, chỉ bật khi demo hoặc phỏng vấn: máy bàn chỉ có CPU (Linux Mint, có thể
-  chuyển sang Windows) hoặc laptop Ubuntu với RTX 4060 8 GB. Mọi thứ chạy bằng Docker Compose, để
-  chạy được trên cả Linux lẫn Windows (Docker Desktop + WSL2). Bước nặng (build, embed, summarize,
-  eval) vẫn chạy trên laptop; máy chủ chỉ nhận file `data/legal.db` đã dựng sẵn.
+  chuyển sang Windows) hoặc laptop Ubuntu với RTX 4060 8 GB. Mọi thứ chạy bằng Docker Compose. Bước
+  nặng (crawl, build, embed, summarize, eval) chạy trên laptop; máy chủ chỉ nhận `data/legal.db`.
 - Chi phí 0 đ: không VPS, không mua tên miền, Gemini gói miễn phí với một khóa duy nhất.
-  - Đưa ra Internet bằng Tailscale Funnel (URL cố định `*.ts.net`).
-  - Không dùng Cloudflare quick tunnel cho bản công khai: không hỗ trợ SSE (`/api/chat` dùng SSE),
-    chỉ dành cho thử nghiệm.
+  - Đưa ra Internet bằng Tailscale Funnel (URL cố định `*.ts.net`). Cloudflare quick tunnel chỉ để
+    thử: không hỗ trợ SSE.
   - Không xoay nhiều khóa hoặc nhiều dự án Google để cộng dồn hạn mức (đã bị Google đình chỉ, xem
     `docs/bao_cao_ky_thuat.md`).
-- Không crawl. Việc cập nhật luật đang được nghiên cứu riêng, chưa giao cho phiên code.
-- Dữ liệu pháp luật chỉ lấy từ Hugging Face và ghim theo revision (SHA trong `config.toml`):
-  - `tmquan/phapdien-moj-gov-vn`: cây pháp điển, nội dung Điều. Bỏ cột embedding.
-  - `tmquan/thuvienphapluat-vn-vbpl`: metadata, toàn văn markdown, trích dẫn và quan hệ văn bản.
-    - Thay cho `tmquan/vbpl-vn` (không còn trên HF). Nguồn là thuvienphapluat.vn, không phải vbpl.vn.
-    - Chỉ tải bản tiếng Việt, section `van-ban`.
-    - `doc_number` thiếu nhiều: lấy số hiệu từ phần đầu `vn_text`.
-    - `status` chỉ có ở khoảng 3,5% dòng: coi như không có tình trạng hiệu lực.
-    - Toàn văn thuộc bản quyền thuvienphapluat.vn. Ở chế độ công khai không hiển thị toàn văn cho
-      người dùng (xem mục A).
-  - `tmquan/thuvienphapluat-vn-hdpl`, `tmquan/pbgdpl-vn-legal-qna` và VLQA: chỉ dùng làm eval,
-    không hiển thị.
-- Lưu trữ có hai loại, mỗi loại một việc:
-  - SQLite cho dữ liệu pháp luật: `data/legal.db` (chỉ đọc lúc chạy, thay cả file khi build lại).
-  - SQLite cho dữ liệu vận hành: `data/logs.db`, chỉ còn `llm_usage` và `llm_cache`.
-  - Postgres chỉ cho dữ liệu do người dùng tạo ra: phiên, câu hỏi, các bước, phản hồi.
+- **Crawl chỉ một trang: vbpl.vn, đúng quy tắc ở mục "Giai đoạn 4 / Quy tắc crawl".**
+  - Không crawl trang nào khác (thuvienphapluat.vn, phapdien.moj.gov.vn, chinhphu.vn…).
+  - Không gọi `/api/` của vbpl.vn (`robots.txt` cấm) và không gọi `vbpl-bientap-gateway.moj.gov.vn`.
+- Nguồn dữ liệu pháp luật:
+  - **Hugging Face, ghim theo revision (SHA trong `config.toml`):**
+    - `tmquan/phapdien-moj-gov-vn`: cây pháp điển, nội dung Điều. Bỏ cột embedding.
+    - `tmquan/thuvienphapluat-vn-vbpl`: metadata, toàn văn, quan hệ văn bản; nguồn gốc là
+      thuvienphapluat.vn.
+      - Chỉ tải bản tiếng Việt, section `van-ban`.
+      - `doc_number` thiếu nhiều: lấy số hiệu từ phần đầu `vn_text`.
+      - `status` chỉ có ở khoảng 3,5% dòng.
+      - Toàn văn thuộc bản quyền thuvienphapluat.vn: ở chế độ công khai không hiển thị toàn văn.
+    - `tmquan/thuvienphapluat-vn-hdpl`, `tmquan/pbgdpl-vn-legal-qna`, VLQA: chỉ dùng làm eval.
+  - **vbpl.vn (Cơ sở dữ liệu quốc gia về pháp luật, Bộ Tư pháp), qua crawl ở Giai đoạn 4:**
+    metadata, tình trạng hiệu lực, toàn văn tách theo điều, khoản, điểm.
+    - Theo Nghị định 52/2015/NĐ-CP, tổ chức và cá nhân được khai thác, sử dụng miễn phí, nên được hiển
+      thị toàn văn cả ở chế độ công khai.
+    - Luôn kèm dòng nguồn "Cơ sở dữ liệu quốc gia về pháp luật (vbpl.vn), Bộ Tư pháp" và liên kết tới
+      trang gốc.
+    - Văn bản có cả hai nguồn thì dùng bản vbpl.vn.
+- Lưu trữ, mỗi loại một việc:
+  - SQLite `data/legal.db`: dữ liệu pháp luật, chỉ đọc lúc chạy, thay cả file khi build lại.
+  - SQLite `data/logs.db`: `llm_usage`, `llm_cache`.
+  - Postgres: chỉ dữ liệu do người dùng tạo (phiên, câu hỏi, các bước, phản hồi).
+  - SQLite `data/crawl/vbpl_state.db` cùng các thư mục `data/crawl/vbpl/{sitemap,html,parsed}/`: chỉ
+    dùng khi crawl trên laptop, không dùng lúc phục vụ.
   - Không đưa dữ liệu pháp luật vào Postgres. Không dùng pgvector, Neo4j hay vector DB.
-  - Vector `bge-m3` (bảng `vec_dieu` trong `legal.db`, int8) chỉ để xếp lại top 100 kết quả FTS
-    (đã chốt ở cổng G2).
+  - Vector `bge-m3` (bảng `vec_dieu`, int8) chỉ để xếp lại top 100 kết quả FTS.
 - Graph engine tự viết trong `engine/graph.py`, nạp cạnh vào RAM.
-- Mọi lời gọi LLM đi qua `agent/llm.py`: Gemini (mặc định, gói miễn phí), Claude, Ollama. Đổi bằng `config.toml`.
+- Mọi lời gọi LLM đi qua `agent/llm.py`. Đổi model bằng `config.toml`.
 - Chỉ `doc_dieu` và `doc_van_ban` là nguồn được trích dẫn. Kiểm tra trích dẫn bằng code, không dùng LLM.
 - Gói miễn phí của Gemini có hạn mức theo ngày: đếm lượt gọi, cache, chạy eval theo lô.
-- Người dùng thật có thể kể hoàn cảnh riêng:
-  - Không lưu IP thô: chỉ lưu băm có muối, muối đổi mỗi ngày.
-  - Câu hỏi có hạn lưu (mặc định 90 ngày).
-  - Giao diện báo trước rằng câu hỏi được gửi tới Google Gemini gói miễn phí, nơi dữ liệu có thể được
-    dùng để cải thiện sản phẩm, và khuyên không nhập thông tin cá nhân.
+- Quyền riêng tư:
+  - Không lưu IP thô, chỉ lưu băm có muối, muối đổi mỗi ngày.
+  - Câu hỏi lưu tối đa 90 ngày.
+  - Giao diện báo trước rằng câu hỏi được gửi tới Gemini gói miễn phí.
 
 ## Cấu trúc
 
 ```
-ingest/    download.py, phapdien.py, vbpl.py
+ingest/    download.py, phapdien.py, vbpl.py (bộ HF thuvienphapluat)
+crawl/     doi_chieu_vbpl.py (đối chiếu, có sẵn), vi_du_crawl.py (crawler mẫu, có sẵn);
+           D1 tách thành fetch.py, parse.py
 pipeline/  build_db.py, summarize_nodes.py, embed_nodes.py, make_eval.py
 engine/    store.py, graph.py, search.py, vectors.py, userstore.py
 agent/     tools.py, loop.py, llm.py, policies.py, citations.py, web.py, cli.py, prompts/*.md
@@ -63,7 +68,7 @@ web/       Vite + React
 eval/      datasets/*.jsonl, run_eval.py, metrics.py, judge.py, regress.py, report_page.py, demo.py,
            phan_hoi_eval.py, phan_tich_truot.py, dev/, bang/, cham/, demo/, thu_nghiem/, reports/
 docs/      bao_cao_ky_thuat.md, demo.md, trien_khai.md, kien_truc.svg
-tests/     fixtures/, test_*.py
+tests/     fixtures/ (có fixtures/vbpl/), test_*.py
 data/      không commit, trừ data/summaries.jsonl
 ```
 
@@ -83,210 +88,329 @@ make eval         # 300 câu, chạy theo lô, ghi tiếp được
 make demo         # 10 câu demo qua API đang chạy, đo p50/p95 (docs/demo.md)
 make serve        # http://localhost:8000 (LLM_PROVIDER=ollama để chạy local)
 make web          # build giao diện vào web/dist
-make tunnel       # Cloudflare quick tunnel: chỉ để thử, không có SSE
 make pg           # bật Postgres bằng docker compose (cổng PG_PORT, mặc định 5433)
 make migrate      # áp dụng db/migrations vào Postgres ở USER_DB_URL
 make public       # docker compose với config.public.toml: app, Postgres, Ollama CPU
-make funnel       # bật Tailscale Funnel (cổng 443) tới app ở cổng 8000; make funnel-tat để tắt
+make funnel       # bật Tailscale Funnel tới app; make funnel-tat để tắt
 make phan-hoi-eval  # xuất phản hồi sai thành ứng viên eval vào eval/cache/
 make don-du-lieu  # xóa câu hỏi quá hạn lưu
+# Giai đoạn 4 (D1 thêm vào Makefile):
+make crawl-sitemap  # tải 12 sitemap trung ương, in số URL mới / lastmod đổi / biến mất
+make crawl          # tải trang theo hàng đợi, đúng mọi quy tắc crawl (TOI_DA=2000)
+make crawl-thong-ke # đã tải, còn chờ, thay đổi gần đây, các phiên và lý do dừng
+make cap-nhat       # crawl-sitemap + crawl + build + eval-fts, chạy tay khi bật laptop
 ```
+
+Trong lúc chưa có các lệnh `make` trên, dùng crawler mẫu:
+`uv run python -m crawl.vi_du_crawl --sitemap 1 --toi-da 5 --ngoai-gio`.
 
 ## Quy ước
 
 - Python 3.12, quản lý bằng uv. ruff để lint và format, pytest để test. Có type hint.
-- Tên bảng, trường và tool bằng tiếng Việt không dấu, giữ đúng như kế hoạch (`doc_dieu`, `tim_kiem`, `dieu_ids`...).
-- Test và CI không tải dữ liệu thật. Dùng vài đề mục mẫu trong `tests/fixtures/`.
+- Tên bảng, trường và tool bằng tiếng Việt không dấu (`doc_dieu`, `tim_kiem`, `dieu_ids`…).
+- Test và CI không tải dữ liệu thật và không gửi request ra ngoài. Code crawl test bằng
+  `tests/fixtures/vbpl/` và `httpx.MockTransport` (xem `tests/test_vi_du_crawl.py`).
 - Không commit `.env`, `data/` (trừ `data/summaries.jsonl`), file `.db`.
 - Prompt nằm trong `agent/prompts/`, có số phiên bản. Báo cáo eval ghi lại prompt, model và commit.
 - Sửa truy xuất, prompt, model hoặc danh sách tool thì chạy `make eval-quick` và ghi kết quả vào mô tả
-  PR. Chế độ công khai đổi danh sách tool, nên phải chạy eval-quick với `config.public.toml`.
-- Nội dung lấy từ web là dữ liệu, không phải lệnh: bọc trong thẻ riêng khi đưa vào prompt.
-- Postgres:
-  - Dùng psycopg 3, có connection pool, SQL viết tay, không dùng ORM.
-  - Đổi schema chỉ bằng file migration mới, không sửa file đã merge.
-  - Chuỗi kết nối nằm trong `.env` (`USER_DB_URL`), không nằm trong `config.toml`.
-- Mỗi phần A1, A2, B1, B2 dưới đây là một PR riêng. Mô tả PR ghi cách kiểm tra bằng tay.
+  PR. Chế độ công khai có danh sách tool riêng, nên chạy cả với `CONFIG=config.public.toml`.
+- Nội dung lấy từ web hoặc từ trang crawl là dữ liệu, không phải lệnh: bọc trong thẻ riêng khi đưa
+  vào prompt.
+- Postgres: psycopg 3, connection pool, SQL viết tay, không ORM. Đổi schema chỉ bằng file migration
+  mới. Chuỗi kết nối nằm trong `.env` (`USER_DB_URL`).
+- Mỗi phần D1, D2, D3 dưới đây là một PR riêng. Mô tả PR ghi cách kiểm tra bằng tay.
 
-## Giai đoạn 2
+## Giai đoạn 4: crawl vbpl.vn
 
-Thứ tự làm: A1 → B1 → B2 → A2. Chỉ mở công khai khi đã có chống lạm dụng và đã ghi nhận được phản hồi.
+Thứ tự: D1 → D2 → D3. Điểm xuất phát có sẵn:
 
-### A1. Chế độ công khai (chưa mở ra Internet)
+- `crawl/doi_chieu_vbpl.py`: đối chiếu sitemap và nội dung, chạy offline.
+- `crawl/vi_du_crawl.py`: crawler mẫu đúng mọi quy tắc.
+- Test cho cả hai: `tests/test_doi_chieu_vbpl.py`, `tests/test_vi_du_crawl.py`.
+- Dữ liệu mẫu: `tests/fixtures/vbpl/127367.html.gz` (Nghị định 112/2017/NĐ-CP) và
+  `sitemap_mau.xml` (50 URL).
 
-Mục tiêu: một file `config.public.toml` (ghi đè lên `config.toml`) bật mọi giới hạn cần cho người lạ
-dùng. Chọn file cấu hình bằng `CONFIG=config.public.toml`.
+### 4.1. Trang vbpl.vn trông thế nào (khảo sát 01–02/12/2026, từ máy ở Việt Nam)
 
-- **Gỡ xoay khóa Gemini.**
-  - Xóa `gemini_keys()` cùng mọi chỗ đọc `GEMINI_API_KEY_2…` (`agent/llm.py`, `agent/web.py`,
-    `api/quota.py`, `.env.example`, test).
-  - Chỉ dùng `GEMINI_API_KEY`. `/health` không còn `so_khoa`, `theo_khoa`.
-- **Chuỗi dự phòng theo máy.** Máy chủ chỉ có CPU thì không dùng Qwen 7B qua Ollama làm dự phòng
-  (quá chậm). `config.public.toml` có `fallback = ["gemini:gemini-3.1-flash-lite"]`. Ollama vẫn
-  dùng cho vector câu hỏi bge-m3 (chạy được trên CPU).
-- **Giới hạn lượt**, mỗi mức đặt trong `[public]`:
-  - Theo IP: 3 câu mỗi phút, 20 câu mỗi ngày.
-  - Theo phiên: giữ `session_max_questions`.
-  - Ngân sách cả ngày: khi lượt Gemini còn lại dưới `du_tru` (mặc định 40), ngừng nhận câu mới.
-    Báo "đã hết lượt hôm nay, hạn mức làm mới lúc 15:00 giờ Việt Nam" (tính theo `pacific_day`).
-  - Bộ đếm giữ trong RAM là đủ, vì chỉ chạy một tiến trình.
-- **IP thật.** Xác minh trong tài liệu Tailscale header nào Funnel gắn vào request (IP người gọi, dấu
-  hiệu request đi qua Funnel). Chỉ tin header đó khi request tới từ proxy local. Có test.
-- **Tắt hoặc ẩn khi công khai:**
-  - `/docs`, `/redoc`, `/openapi.json`.
-  - `GET /api/van-ban/{id}/toan-van` trả 403.
-  - Tool `mo_van_ban_goc` bỏ khỏi danh sách tool.
-  - Khung bên chỉ hiện metadata văn bản kèm liên kết `url` gốc.
-  - `doc_van_ban` vẫn cho agent đọc. Trích dẫn tới văn bản gốc hiện số hiệu kèm liên kết, không hiện
-    đoạn văn.
-- **Turnstile của Cloudflare (tùy chọn).** Miễn phí, không cần tên miền trên Cloudflare. Bật khi có
-  `TURNSTILE_SITE_KEY` và `TURNSTILE_SECRET` trong `.env`. Kiểm token ở câu đầu của mỗi phiên.
-- **Thông báo quyền riêng tư.**
-  - Hộp thông báo ở lần đầu mở trang (nội dung như mục Ràng buộc), lưu trạng thái "đã đọc" trong
-    `localStorage`.
-  - Thêm trang `/quyen-rieng-tu` nói rõ: lưu gì, lưu bao lâu, cách xin xóa.
-  - Giữ dòng "Nội dung do AI tạo, không phải tư vấn pháp lý".
+**Tổng quan**
+- Next.js render ở server.
+- Có lớp chống bot: script `/_fec_sbu/*.js`, cookie `FECW`/`FECWS`, reCAPTCHA. Header `Server: PWS/…`.
+- GET với User-Agent riêng của dự án nhận 200. `curl` mặc định (HEAD, UA `curl/…`) nhận **403**.
+- Trả gzip: trang khoảng 330 KB, tải về khoảng 41 KB.
+- **Không có `ETag` hay `Last-Modified`.** Gửi GET có điều kiện vẫn nhận 200, nên không dùng tải có
+  điều kiện.
+
+**`robots.txt`**
+```
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /Pages/
+Sitemap: https://vbpl.vn/sitemap.xml
+```
+Không có `Crawl-delay`.
+
+**Sitemap**
+- `/sitemap.xml` là sitemap index:
+  - `/sitemap/0.xml`: 4 trang tĩnh.
+  - `/sitemap/1.xml` tới `12.xml`: văn bản trung ương. **Chỉ lấy nhóm này.**
+  - `/sitemap/13.xml` tới `36.xml`: văn bản địa phương, không lấy.
+- Mỗi file tối đa 5.000 `<url>`, khoảng 4 MB. URL nào cũng có `<lastmod>` (ngày) và
+  `changefreq=monthly`.
+- Thành phần `1.xml`: thông tư 2.066, quyết định 777, nghị định 714, văn bản hợp nhất 597, thông tư
+  liên tịch 301, nghị quyết 261, luật 161, còn lại là loại khác.
+- `lastmod` 08/5/2026 có ở 2.146/5.000 URL (ngày chuyển hệ thống). Các URL còn lại trải từ tháng 5 tới
+  cuối tháng 11.
+
+**URL văn bản:** `https://vbpl.vn/van-ban/chi-tiet/{slug}--{id}`
+- `slug` chứa loại và số hiệu, ví dụ `nghi-dinh-so-112-2017-nd-cp-quy-dinh-…`. Đủ để khớp sơ bộ, chưa
+  chính xác.
+- `id` dạng số (`127367`): văn bản chuyển từ vbpl cũ sang, có thể trùng `ItemID` cũ.
+- `id` dạng UUID: văn bản nhập ở hệ thống mới, gồm gần hết văn bản hợp nhất.
+- Một số id có hậu tố như `hhtquyetdinh_123`; cứ giữ nguyên chuỗi đó làm id.
+
+**Dữ liệu trong trang văn bản**
+- Nằm trong payload RSC: các thẻ `<script>self.__next_f.push([1,"…"])</script>`, mỗi chuỗi là một
+  chuỗi JSON.
+- Ghép tất cả chuỗi lại thì có object `"initialDoc": {…}`:
+
+| Trường | Ví dụ (127367) | Ghi chú |
+|---|---|---|
+| `id` | `"127367"` | Trùng id trong URL. Khác thì là lỗi |
+| `docNum` | `"112/2017/NĐ-CP"` | Số hiệu chính xác |
+| `title` | `"Nghị định … quy định về …"` | Trích yếu |
+| `docType.code` | `"NĐ"` | Loại văn bản |
+| `issueDate`, `effFrom`, `effTo` | `2017-10-06…`, `2017-11-20…`, `null` | Ngày ban hành, ngày hiệu lực, ngày hết hiệu lực |
+| `effStatus.code` | `"HHL1P"` | Tình trạng hiệu lực, xem bảng mã dưới |
+| `organization`, `documentIssues` | Bộ Nội vụ; Chính phủ, người ký | |
+| `documentMajors`, `documentFields` | Nội vụ; Công tác thanh niên | Ngành, lĩnh vực |
+| `isConsolidatedDocument` | `false` | Có phải văn bản hợp nhất |
+| `reviewStatus` | `"RV_DONE"` | |
+| `documentContent.content` | `"$2b"` | Trỏ tới khối `2b:T<độ dài hex>,<HTML>` trong payload RSC |
+| `updatedBy`, `updatedDate`, `publicDate`, `viewCount` | `"System Scheduler"`, hôm nay | **Bị tác vụ định kỳ của vbpl.vn đổi hằng ngày.** Không đưa vào mã băm |
+
+- **Độ dài khối `T` tính theo byte UTF-8, không phải số ký tự.** `doi_chieu_vbpl.tach_trang` đã xử lý
+  đúng.
+- **Mã `effStatus.code`:**
+  - `CHL`: còn hiệu lực.
+  - `CCHL`: chưa có hiệu lực.
+  - `HHL`: hết hiệu lực toàn bộ.
+  - `HHL1P`: hết hiệu lực một phần.
+  - `TNHL`: tạm ngưng hiệu lực.
+  - `TNGHL1P`: tạm ngưng hiệu lực một phần.
+- **Toàn văn:** mỗi đoạn là `<p>` có `id` UUID cố định và một class:
+  - `prov-chapter` (Chương I…), `prov-article` (Điều 1. …), `prov-clause` (1. …), `prov-item` (a) …),
+    `prov-content` (đoạn nội dung).
+  - `parent-id` chỉ có ở khoảng một nửa số đoạn, nên cấp bậc dựng bằng ngăn xếp theo thứ tự đoạn.
+  - Đoạn không có id, hoặc trùng id với đoạn trước (tiêu đề chương 2 dòng), được gộp vào đơn vị trước.
+  - Bảng và phụ lục nằm ngoài các thẻ `prov-*`.
+  - Kết quả với 127367: 5 chương, 16 điều, 46 khoản, 52 điểm, nhãn dạng "Điều 2 khoản 1 điểm a".
+- **Không có trong HTML:**
+  - Quan hệ giữa các văn bản: `provisionTree`, `references` là `null`. Tab "Lược đồ" và "Lịch sử"
+    tải qua `/api/`, mà `/api/` bị cấm. Quan hệ vẫn lấy từ chính văn bản như `build_db.py` đang làm.
+  - File PDF, DOC đính kèm chưa tải ở giai đoạn này.
+
+### 4.2. Quy tắc crawl (bắt buộc, mỗi quy tắc có test)
+
+Mỗi quy tắc dưới đây đã có trong `crawl/vi_du_crawl.py`, kèm test cùng tên trong
+`tests/test_vi_du_crawl.py`. Khi tách sang `crawl/fetch.py`, giữ nguyên hành vi và các test này.
+
+1. **Phạm vi** (`Crawler.kiem_url`):
+   - Chỉ `https://vbpl.vn`, chỉ `GET`.
+   - Chỉ các đường dẫn `/robots.txt`, `/sitemap.xml`, `/sitemap/{1..12}.xml`,
+     `/van-ban/chi-tiet/{slug}`.
+   - Đọc `robots.txt` đầu mỗi phiên, không đọc được thì dừng. URL bị `Disallow` thì không tải, kể cả
+     khi có trong sitemap.
+   - Đọc robots theo RFC 9309 (`Robots`: quy tắc khớp dài nhất thắng). Không dùng
+     `urllib.robotparser`: nó lấy quy tắc khớp đầu tiên, nên với dòng `Allow: /` của vbpl.vn nó cho
+     phép cả `/api/`.
+   - Kiểm tra trước khi gửi: URL sai thì không có request nào đi ra.
+2. **Danh tính:** User-Agent cố định
+   `legal-rag-v2 (du an ca nhan, phi thuong mai; lien he: <CRAWL_CONTACT>)`.
+   - `CRAWL_CONTACT` là email, lấy từ `.env`; thiếu thì từ chối chạy.
+   - Không giả User-Agent trình duyệt, không đổi User-Agent giữa chừng.
+3. **Tốc độ** (`Crawler.cho`):
+   - Một kết nối, tuần tự.
+   - Nghỉ 4 giây cộng ngẫu nhiên 0–2 giây, tính từ lúc request trước kết thúc.
+   - Timeout 60 giây. Gửi `Accept-Encoding: gzip`.
+4. **Không vượt lớp chống bot:**
+   - Giữ cookie trong một phiên như client bình thường.
+   - Không đọc, sửa hay tự tạo cookie, token `FEC*`.
+   - Không chạy JavaScript, không dùng trình duyệt headless, không đổi IP, không dùng proxy.
+   - Không tự theo chuyển hướng: gặp 3xx thì dừng.
+5. **Giới hạn mỗi phiên** (`Crawler.kiem_gio`, `--toi-da`):
+   - Tối đa 2.000 trang văn bản.
+   - Chỉ chạy trong 22:00–06:00 giờ Việt Nam.
+   - `--ngoai-gio` chỉ để thử, với tối đa 20 trang.
+6. **Dừng cả phiên và không chạy lại trong đêm đó** (`DungPhien`, `lan_dung_gan_nhat`):
+   - Gặp 403, 429, 3xx hoặc mã HTTP lạ.
+   - Gặp trang thử thách hoặc captcha (trang dưới 5 KB có chữ captcha/challenge).
+   - 3 lỗi liên tiếp, gồm 5xx, lỗi mạng hoặc trang không tách được `initialDoc`.
+   - Lý do dừng ghi vào bảng `phien` của `vbpl_state.db`, kèm `ma_dung`: `chan`, `loi` (không chạy
+     lại trong đêm crawl, tính theo giờ Việt Nam), `ngoai_gio`, `xong`, `ngoai_le`.
+   - Gặp 403 thì **không thử bất kỳ cách nào khác để qua**: báo chủ dự án.
+7. **Không chạy theo lịch tự động**, không chạy trong CI. Chủ dự án chạy tay `make cap-nhat`.
+
+### 4.3. Đối chiếu để không tải trùng (`crawl/doi_chieu_vbpl.py`)
+
+Trạng thái nằm trong `data/crawl/vbpl_state.db`:
+
+| Bảng | Nội dung |
+|---|---|
+| `url` | Mọi URL đã thấy trong sitemap: id, loại, số hiệu theo slug, `lastmod` hiện tại và trước đó, `bien_mat`, `da_co_trong_legal` |
+| `trang` | Lần tải gần nhất của mỗi văn bản: thời điểm, `lastmod` lúc tải, `meta_hash`, `noi_dung_hash`, số hiệu, `eff_status`, `eff_to`, số đơn vị |
+| `don_vi` | Mỗi điều, khoản, điểm của mỗi văn bản: uuid, thứ tự, cấp, nhãn, mã băm nội dung |
+| `thay_doi` | Nhật ký: lần đầu, có đổi (kèm danh sách đơn vị thêm/bớt/sửa), biến mất khỏi sitemap |
+| `phien` | Mỗi phiên crawl: số request, số trang, số byte, lý do dừng (do `vi_du_crawl.py` tạo) |
+
+**Tầng 1: sitemap** (`nap_sitemap`). So với lần trước, chia mỗi URL vào một nhóm:
+- **mới**: vào hàng đợi.
+- **`lastmod` đổi**: vào hàng đợi.
+- **không đổi**: bỏ qua, không tải.
+- **biến mất**: chỉ đánh dấu khi đã nạp đủ 12 file (`day_du=True`). Tải một phần thì không đánh dấu.
+
+**Tầng 2: nội dung** (`nap_trang`). Sau khi tải, băm hai thứ rồi so với lần trước:
+- `meta_hash`: các trường trong `TRUONG_META`, đã bỏ những trường do tác vụ định kỳ đổi.
+- Mã băm từng đơn vị, theo UUID.
+
+Kết quả là một trong ba loại:
+- `khong_doi`: chỉ khác token chống bot hoặc ngày cập nhật.
+- `co_doi`: kèm `eff_status` cũ → mới và danh sách đơn vị `them`/`bot`/`sua` (ví dụ `["Điều 3 khoản 5"]`).
+- `lan_dau`.
+
+Nếu gần hết UUID bị cấp mới, kết quả trả `canh_bao` thay vì báo hàng trăm đơn vị đổi. Khi đó cần so
+theo nhãn (D1 làm phần này).
+
+**Hàng đợi ưu tiên** (`ke_hoach`):
+1. Văn bản đã có trong `legal.db` nhưng chưa có tình trạng hiệu lực (`da-co`: khớp số hiệu trong slug
+   với `documents.so_hieu`, tối thiểu 3 token).
+2. Văn bản hợp nhất mới.
+3. Văn bản đã tải mà `lastmod` đổi.
+4. Văn bản mới khác.
+
+**Khi build lại:** chỉ tính lại vector và tóm tắt cho đơn vị có trong `thay_doi` từ lần build trước.
+
+**Thử thật trên `sitemap_1.xml`:** 5.000 URL, 4.669 URL có số hiệu trong slug, 811 khớp `legal.db`
+(đo khi ngưỡng khớp còn 2 token, cần đo lại).
+
+**Ước lượng:**
+- Toàn bộ văn bản trung ương tối đa khoảng 60.000 trang: khoảng 2,5 GB tải về, khoảng 70 giờ.
+- Hai nhóm ưu tiên đầu, khoảng 13.000 trang: 2–3 đêm.
+- Sau đó mỗi tháng khoảng 5.000–7.000 trang có `lastmod` đổi, tải mất vài giờ.
+
+### 4.4. Luồng một lần cập nhật
+
+```
+robots.txt → sitemap.xml → sitemap/1..12.xml          (13 request)
+  → nap_sitemap: mới / lastmod đổi / không đổi / biến mất
+  → ke_hoach: hàng đợi ưu tiên, cắt theo --toi-da
+  → với mỗi URL: GET → lưu html/{id}.html.gz → nap_trang (so mã băm) → parsed/{id}.json
+  → (D2) build_db đọc parsed/, chỉ cập nhật văn bản và đơn vị đổi → eval-fts
+```
+
+Định dạng `parsed/{id}.json`, đầu vào của D2:
+
+```json
+{"id": "127367", "nguon": "vbpl_gov",
+ "meta": {"docNum": "112/2017/NĐ-CP", "effStatus": {"code": "HHL1P", "name": "…"}, "…": "…"},
+ "don_vi": [{"uuid": "…", "thu_tu": 0, "cap": "chuong", "nhan": "Chương I", "text": "…"},
+            {"uuid": "…", "thu_tu": 1, "cap": "dieu", "nhan": "Điều 1", "text": "Điều 1. Phạm vi …"}]}
+```
+
+### D1. Crawler chính thức
+
+- **Tách `crawl/vi_du_crawl.py` thành hai file, giữ nguyên hành vi:**
+  - `crawl/fetch.py`: `Crawler`, các quy tắc, `DungPhien`.
+  - `crawl/parse.py`: `tach_trang`, `tach_don_vi`, ghi `parsed/`.
+  - `doi_chieu_vbpl.py` chỉ còn lo trạng thái và đối chiếu.
+- **Thêm:**
+  - Bảng, phụ lục nằm ngoài `prov-*` gom thành một đơn vị `phu_luc`.
+  - Đơn vị có thêm trường `cha` (uuid đơn vị cha).
+  - So theo nhãn khi UUID đổi gần hết.
+  - Lệnh `da-co` dùng `docNum` của trang đã tải nếu có, thay cho số hiệu đoán từ slug.
+- **Các lệnh `make`:** `crawl-sitemap`, `crawl` (`TOI_DA`), `crawl-thong-ke`, `cap-nhat`.
+  `.env.example` thêm `CRAWL_CONTACT=`.
+- **Kiểm tra ghép nối:** id số trên vbpl.vn có trùng `ItemID` mà ghi chú nguồn của pháp điển trỏ tới
+  không? Viết script đếm tỷ lệ trùng trên `legal.db` và ghi kết quả vào PR. Nếu trùng thì dùng id để
+  nối trong D2.
+  - Đo sơ bộ (offline, 07/12/2026): cột `source_links` của parquet pháp điển (build_db đang bỏ) có
+    link `vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=…#Chuong_I_Dieu_1` ở 64.724/65.967 điều, trỏ
+    tới 4.592 văn bản. Với `sitemap_1.xml`: 546 id số trùng ItemID, 543 có số hiệu khớp slug. Gần
+    như chắc id số = ItemID; cần đo lại trên đủ 12 sitemap.
 - **Xong khi:**
-  - Có test cho từng giới hạn, cho 403 toàn văn và cho việc ẩn `/docs` ở chế độ công khai.
-  - `make eval-quick` với `CONFIG=config.public.toml` không tụt quá dung sai `[eval.dung_sai]` so với
-    baseline.
+  - Toàn bộ test `test_vi_du_crawl.py` (chuyển sang `test_fetch.py`) và `test_doi_chieu_vbpl.py` qua.
+  - Chủ dự án chạy thật `make crawl TOI_DA=200` trong khung giờ: 0 lỗi tách. Mô tả PR ghi số trang,
+    thời gian, dung lượng và lý do dừng.
 
-### B1. Postgres cho dữ liệu người dùng
+### D2. Nạp vào legal.db
 
-Mục tiêu: chuyển `queries`, `steps`, `feedback` khỏi `logs.db` sang Postgres. `logs.db` chỉ còn
-`llm_usage` và `llm_cache`.
-
-- **`engine/userstore.py`.**
-  - Một `Protocol` `UserStore` với hai bản cài đặt có cùng hành vi:
-    - `PgUserStore`: chạy thật.
-    - `SqliteUserStore` (`data/user.db`): khi không có `USER_DB_URL`, để `make serve` và test vẫn
-      chạy không cần Docker.
-  - API và agent chỉ gọi qua `UserStore`.
-- **Schema** (`db/migrations/0001_init.sql`):
-  - `phien(id uuid pk, tao_luc, ip_bam)`
-  - `cau_hoi(id bigserial pk, phien_id, tao_luc, noi_dung, tra_loi jsonb, model, prompt, so_lan_goi,
-    token_vao, token_ra, ms, loi)`
-  - `buoc(cau_hoi_id, n, tool, tham_so jsonb, ket_qua_tom_tat, ms, pk(cau_hoi_id, n))`
-  - `phan_hoi(id bigserial pk, cau_hoi_id, phien_id, tao_luc, dung bool, ly_do text[], dieu_id text
-    null, ghi_chu, trang_thai)`
-    - `ly_do` thuộc tập: `trich_dan_sai`, `thieu_can_cu`, `sai_noi_dung`, `loi_thoi`,
-      `khong_hieu_cau_hoi`, `khac`.
-    - `trang_thai` thuộc tập: `moi`, `da_xem`, `dua_vao_eval`, `bo_qua`.
-  - Có chỉ mục theo `tao_luc` và `trang_thai`.
-  - Bảng `schema_migrations`, do `db/migrate.py` quản lý.
-- **Docker Compose:** thêm service `postgres` (image chính thức, ghim phiên bản, volume riêng, chỉ mở
-  cổng trên `127.0.0.1`), cùng `make pg` và `make migrate`.
-- **Script chuyển dữ liệu một lần:** đọc `queries`, `steps`, `feedback` cũ trong `logs.db` và chép
-  sang Postgres. Chạy lại không tạo bản trùng.
-- **Hạn lưu:** `make don-du-lieu` xóa `cau_hoi` quá `[user_db] han_luu_ngay` (mặc định 90). Phản hồi
-  đã đưa vào eval giữ lại, nhưng xóa `noi_dung` câu hỏi gốc nếu chưa được ẩn danh.
-- **Test:**
-  - Bộ test hợp đồng chạy chung cho cả hai bản cài đặt.
-  - Phần Postgres chỉ chạy khi có `TEST_PG_URL`.
-  - CI thêm service Postgres và đặt `TEST_PG_URL`.
-
-### B2. Tính năng phản hồi
-
-- **Dưới mỗi câu trả lời:** 👍 / 👎.
-  - 👎 mở form gồm các chip `ly_do` và ô ghi chú (tối đa 2000 ký tự, nhắc không ghi thông tin cá nhân).
-  - Mỗi phiên chỉ có một phản hồi cho mỗi câu hỏi: gửi lại thì cập nhật bản cũ.
-- **Ở khung bên khi mở một điều được trích:** nút "Trích dẫn này không đúng". Nút này ghi `phan_hoi`
-  có `dieu_id` và `ly_do = {trich_dan_sai}`.
-- **Trang quản trị `/quan-tri`** (`api/admin.py`):
-  - Cần `ADMIN_USER` và `ADMIN_PASS`, đồng thời từ chối mọi request đi qua Funnel (chỉ mở được từ
-    máy chủ hoặc trong tailnet).
-  - Danh sách phản hồi, lọc theo `ly_do` và `trang_thai`.
-  - Xem câu hỏi, câu trả lời, các bước tool. Đổi `trang_thai`.
-  - Thống kê: số câu mỗi ngày, tỷ lệ 👍, các lý do hay gặp, lượt Gemini đã dùng.
-- **`make phan-hoi-eval`:**
-  - Xuất phản hồi có `trang_thai = da_xem` và `dung = false` thành ứng viên eval
-    (`eval/cache/ung_vien_tu_phan_hoi.jsonl`), đúng định dạng `eval/datasets`, với `"duyet": null`.
-  - Không bao giờ tự thêm vào `eval/datasets/`: người phải duyệt và ẩn danh câu hỏi trước khi commit.
+- **`build_db.py`:**
+  - Đọc `data/crawl/vbpl/parsed/` khi `[build.vbpl_gov] bat = true`.
+  - Không có thư mục đó thì build như cũ.
+- **`documents` thêm cột:** `nguon` (`vbpl_gov` | `tvpl`), `vbpl_id`, `ngay_het_hieu_luc`,
+  `ma_tinh_trang` (mã `effStatus`), `url_vbpl`. Ghi tiếp `tinh_trang` bằng tên trạng thái.
+  - **Khớp `so_hieu_khoa`** (hoặc `ItemID` nếu D1 xác nhận dùng được): cập nhật bản ghi cũ, **giữ
+    nguyên `id`** để cạnh không đổi. Thay ngày, tình trạng, toàn văn, liên kết bằng bản vbpl.vn.
+  - **Không khớp:** thêm văn bản mới, id `vbpl:<id>`.
+  - Toàn văn dựng thành markdown từ `don_vi`: Điều là tiêu đề; khoản, điểm là đoạn.
+- **`engine/graph.py` `is_stale`** dùng `ma_tinh_trang`:
+  - `HHL`, `TNHL`: mức `manh`.
+  - `HHL1P`, `TNGHL1P`: mức `yeu` (chưa biết phần nào hết hiệu lực).
+  - `CHL`: không gắn cờ chỉ vì tình trạng.
+  - Giữ các quy tắc cạnh hiện có.
+- **Chế độ công khai:**
+  - Văn bản `nguon = vbpl_gov`: mở lại toàn văn và `mo_van_ban_goc`, kèm dòng nguồn.
+  - Văn bản thuvienphapluat: vẫn chặn toàn văn.
+  - Danh sách tool đổi, nên chạy eval-quick với `config.public.toml`.
+- **Báo cáo build thêm:**
+  - Số văn bản theo nguồn.
+  - Tỷ lệ văn bản pháp điển trỏ tới có `ma_tinh_trang`.
+  - Số văn bản và đơn vị đổi so với lần build trước.
 - **Xong khi:**
-  - Có test API cho gửi, cập nhật phản hồi, quyền vào trang quản trị và xuất ứng viên.
-  - Build giao diện qua CI.
+  - Ít nhất 90% văn bản pháp điển trỏ tới có `ma_tinh_trang`.
+  - `make eval-fts` không tụt.
+  - `make eval-quick`, cả cấu hình thường lẫn công khai, không tụt quá `[eval.dung_sai]`; ghi riêng
+    nhóm `loi_thoi`.
 
-### A2. Mở ra Internet bằng Tailscale Funnel
+### D3 (tùy chọn). Dùng dữ liệu theo khoản, điểm
 
-- **`docs/trien_khai.md`:** cách cài Docker, Tailscale, bật Funnel trên Linux và Windows.
-  - Chép `legal.db` từ laptop sang máy chủ.
-  - Tạo `.env`.
-  - Chạy `make public`, `make migrate`, `make funnel`.
-  - Kiểm tra `/health` từ mạng ngoài.
-- **`make funnel`:** bật Funnel tới cổng app, cổng nghe là một trong các cổng Funnel cho phép.
-- **Kiểm tra SSE qua Funnel bằng một câu hỏi thật.** Nếu bị đệm (chữ không hiện dần), thêm chế độ trả
-  JSON một lần (`/api/chat?stream=0`). Giao diện tự chuyển sang chế độ này khi không nhận được sự kiện
-  đầu tiên trong 10 giây.
-- **Trang giới thiệu tĩnh (tùy chọn)** trên GitHub Pages hoặc Cloudflare Pages, miễn phí và luôn bật:
-  - Gọi `/health` của URL Funnel để hiện "đang bật" hoặc "đang tắt".
-  - Khi đang tắt thì hiện ảnh chụp, video demo và kết quả eval.
-  - Đây là link để ghi vào CV.
-- **Xong khi:** người ngoài mạng hỏi được một câu qua URL `*.ts.net`, thấy chữ hiện dần và gửi được
-  phản hồi. Trang quản trị không mở được qua URL đó.
+- `doc_van_ban` trả kèm UUID khoản, điểm; trích dẫn tới khoản, điểm của văn bản gốc. Vẫn kiểm trích
+  dẫn bằng code.
+- Trang "Thay đổi gần đây" lấy từ `thay_doi`: văn bản mới, văn bản đổi tình trạng, khoản bị sửa.
+- Quan hệ giữa văn bản qua `/api/`: chỉ dùng khi Bộ Tư pháp đồng ý bằng văn bản.
+
+## Đã xong
+
+- **Giai đoạn 1** (demo localhost; còn thiếu video demo):
+  - Agent 11 tool, graph, FTS5 kèm xếp lại theo bge-m3, đọc kèm 3 kết quả đầu.
+  - Bộ eval 300 câu: giữ 214, chủ dự án đã kiểm lại (`eval/datasets/DUYET.md`).
+  - Baseline eval-quick (`eval/reports/baseline-agent-quick.json`): R@20 0,637, precision 0,629, hành
+    vi 0,933, ý chính 0,643, p95 9,3 s.
+  - Dung sai hồi quy trong `[eval.dung_sai]`.
+  - Model chấm Qwen khớp 81% số ý với bộ đối chiếu 50 câu, chấm dễ hơn khoảng 0,1.
+- **Giai đoạn 2** (công khai 0 đ):
+  - `config.public.toml`: giới hạn 3 câu/phút và 20 câu/ngày theo IP, ngân sách ngày; toàn văn
+    thuvienphapluat trả 403; ẩn `/docs`.
+  - Postgres cho dữ liệu người dùng (`engine/userstore.py`, cổng 5433), phản hồi 👍/👎,
+    `/quan-tri` (404 khi đi qua Funnel), `make phan-hoi-eval`.
+  - Tailscale Funnel (`docs/trien_khai.md`). Mạng compose cố định 172.30.77.0/24, gateway nằm trong
+    `proxy_tin_cay`. Có chế độ JSON `?stream=0` dự phòng cho SSE.
+- **Giai đoạn 3** (trải nghiệm, PR #12–#18):
+  - Mỗi hội thoại có mã phiên riêng và xóa được. `GET /api/luot` đếm lượt.
+  - Câu trả lời dạng bảng, prompt `he_thong_v3` là mặc định.
+  - Giao diện mới; đăng nhập quản trị bằng form, cookie ký HMAC.
+  - Tách từ pyvi và cross-encoder đều không áp dụng (`docs/bao_cao_ky_thuat.md`).
+- **Vận hành:** từ 03/12/2026 bản công khai chạy trên laptop (`make public` với `ollama-cpu`, vì
+  Docker chưa có runtime NVIDIA).
 
 ## Tiến độ
 
-- [x] Tuần 1: repo, nạp dữ liệu, `build_db.py` bản đầu, 100 câu eval
-- [x] Tuần 2: graph engine, FTS5, tóm tắt nút
-  - Cổng G1: baseline FTS R@5 0,399, R@20 0,554.
-- [x] Tuần 3: agent và 11 tool, bộ eval 300 câu
-  - Bộ eval duyệt bằng model: giữ 214, bỏ 86; chủ dự án kiểm lại toàn bộ ngày 02/12/2026
-    (`eval/datasets/DUYET.md`).
-- [x] Tuần 4: eval đầy đủ, tối ưu (cổng G2)
-  - Đã có công cụ: run_eval, judge, regress; đã chạy eval-quick với Ollama và Gemini 3.5 Flash-Lite.
-  - Baseline prompt v2: R@20 0,596, precision trích dẫn 0,647, hành vi đúng 0,950.
-  - Eval đầy đủ chốt ở 256/300 câu: R@20 0,519 (FTS 0,554), precision 0,672, hành vi 0,910.
-  - Đã phân tích điều vàng bị trượt (`eval/phan_tich_truot.py`) và có bộ dev 300 câu (`eval/dev/`).
-  - Đã thêm đọc kèm 3 kết quả đầu (`doc_kem`) và xếp lại top 100 FTS theo nghĩa (bge-m3): R@20 của FTS
-    0,555 → 0,617.
-  - Baseline mới (`eval/reports/baseline-agent-quick.json`), eval-quick có cả hai thay đổi trên:
-    R@20 0,637, precision 0,629, hành vi 0,933, ý chính 0,643, p95 9,3 s.
-  - 50 câu đối chiếu cho model chấm (`eval/cham/`, chấm bằng model, chủ dự án kiểm lại cả 50 câu):
-    Qwen khớp 81% số ý, chấm dễ hơn khoảng 0,1 (`eval.judge dong-y --chi-da-duyet`, 45 câu so được).
-  - Dung sai hồi quy chốt trong `[eval.dung_sai]`.
-- [x] Tuần 5: API và giao diện (cổng G3)
-  - Chạy trên localhost. 10 câu demo (`make demo`, `docs/demo.md`) qua `/api/chat`: 10/10 đúng hành
-    vi, p50 3,2 s, p95 4,1 s.
-- [ ] Tuần 6: Docker, README, video demo (cổng G4)
-  - Đã có Docker, README, sơ đồ. Còn lại: video demo.
-- [x] Giai đoạn 2
-  - [x] A1: chế độ công khai, gỡ xoay khóa Gemini
-    - `config.public.toml`; eval-quick với cấu hình này đạt so với baseline (R@20 0,602, precision
-      0,650, hành vi 0,950, ý chính 0,672, p95 9,7 s; `eval/reports/2026-12-01-204206d-agent-quick.json`).
-  - [x] B1: Postgres cho dữ liệu người dùng
-    - `engine/userstore.py` (Postgres và SQLite, chung bộ test hợp đồng), `db/migrate.py`,
-      `db/import_logs.py`, `make pg`, `make migrate`, `make don-du-lieu`; CI có service Postgres.
-    - Hạn lưu 90 ngày: server tự dọn lúc khởi động và mỗi 6 giờ.
-    - Postgres chạy ở cổng 5433 trên máy (`PG_PORT`), vì 5432 có thể đã bị dự án khác dùng.
-    - Trong Docker, request tới app từ gateway của bridge (ví dụ `172.19.0.1`): A2 phải thêm dải
-      này vào `proxy_tin_cay`.
-  - [x] B2: tính năng phản hồi và trang quản trị
-    - 👍/👎 với lý do và ghi chú, nút "Trích dẫn này không đúng", `/quan-tri` (HTML render ở server,
-      404 khi đi qua Funnel, có tìm và xóa câu hỏi theo yêu cầu), `make phan-hoi-eval`.
-    - Migration `0002`: mỗi phiên một phản hồi cho mỗi câu hỏi và mỗi điều; SQLite nâng cấp bằng
-      `PRAGMA user_version`.
-  - [x] A2: mở ra Internet bằng Tailscale Funnel
-    - `docs/trien_khai.md`, `make public` (app, Postgres, Ollama CPU), `make funnel`, mạng compose cố
-      định 172.30.77.0/24 với gateway trong `proxy_tin_cay`, chế độ JSON `?stream=0` và giao diện tự
-      chuyển khi không có sự kiện SSE đầu trong 10 giây.
-    - Thử trong Docker: đếm lượt theo IP đúng, SSE hiện dần, `/quan-tri` 404 với header Funnel. Thử
-      qua Funnel thật từ mạng ngoài do chủ dự án làm trước khi merge PR #9.
-    - Còn lại (tùy chọn): trang giới thiệu tĩnh trên GitHub Pages, làm sau khi có video demo.
-- [x] Giai đoạn 3: trải nghiệm người dùng và thử nghiệm truy xuất
-  - [x] C1 (#12): mỗi hội thoại có mã phiên riêng, xóa hội thoại trên trình duyệt và máy chủ.
-  - [x] C2 (#13): `GET /api/luot`, dòng "Còn N/20 câu hôm nay" dưới ô nhập, token và thời gian mỗi
-    câu ở `/quan-tri`.
-  - [x] C3 (#14): câu trả lời dạng bảng (`Draft.bang`, kiểm trích dẫn từng hàng, cột "Căn cứ"),
-    bộ `eval/bang/`, chỉ số `co_bang`.
-    - Prompt `he_thong_v3` là mặc định từ PR bật v3: so với lượt v2 không cache (3/12) thì đạt
-      dung sai ở mọi chỉ số, cả cấu hình thường lẫn công khai. Ở cấu hình thường cả hai prompt đều tụt
-      ý chính và p95 so với baseline 30/11, do phía Gemini (`docs/bao_cao_ky_thuat.md`).
-  - [x] C4 (#15): giao diện tổng thể (lịch sử nhóm theo ngày, xem trước trích dẫn, sáng/tối, phím
-    tắt) và đăng nhập quản trị bằng form, cookie ký HMAC.
-  - [x] C5 (#16): tách từ pyvi và cross-encoder `bge-reranker-v2-m3` đều không áp dụng (kết quả
-    trong `docs/bao_cao_ky_thuat.md`, script trong `eval/thu_nghiem/`).
-  - Bật `he_thong_v3` (#17). Báo cáo eval có tên lượt (`--ten`) trong tên file.
-  - Từ 03/12/2026 bản công khai chạy trên laptop (`make public` với `ollama-cpu`, Docker chưa có
-    runtime NVIDIA), đã thử qua Funnel từ mạng ngoài.
-  - Còn mở: đo lại baseline eval-quick khi độ trễ Gemini ổn định (p95 hiện gấp khoảng 3 lần
-    baseline 30/11).
+- [ ] Giai đoạn 4: crawl vbpl.vn
+  - [x] Khảo sát trang, sitemap, `robots.txt`; công cụ đối chiếu, crawler mẫu, fixture và test.
+  - [ ] D1: crawler chính thức
+  - [ ] D2: nạp vào legal.db
+  - [ ] D3 (tùy chọn): dữ liệu theo khoản, điểm
+- Còn mở từ các giai đoạn trước:
+  - [ ] Video demo (cổng G4).
+  - [ ] Đo lại baseline eval-quick khi độ trễ Gemini ổn định (p95 hiện gấp khoảng 3 lần 30/11).
+  - [ ] (Tùy chọn) Trang giới thiệu tĩnh trên GitHub Pages, sau khi có video demo.

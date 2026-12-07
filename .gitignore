@@ -33,3 +33,7 @@ eval/cache/
 
 # File tạm xuất nội dung điều để duyệt eval
 dieu_eval.jsonl
+
+# Khảo sát vbpl.vn: có cookie chống bot trong header, không commit
+khao_sat_vbpl/
+hdr.txt
