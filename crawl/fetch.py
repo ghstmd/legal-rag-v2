@@ -61,7 +61,10 @@ TRANG_NHO = 5000
 
 # Mã dừng ghi vào bảng phien. CHAN và LOI là quy tắc 6: không chạy lại trong đêm đó.
 CHAN = "chan"  # 403, 429, 3xx, mã HTTP lạ, trang thử thách
-LOI = "loi"  # 3 lỗi liên tiếp, không đọc được robots.txt
+LOI = "loi"  # 3 lỗi liên tiếp
+# Không đọc được robots.txt (lỗi mạng, 5xx): dừng phiên, không khóa đêm (CLAUDE.md 4.2, quy tắc 1).
+# robots.txt trả 403, 429, 3xx thì vẫn là CHAN.
+KHONG_ROBOTS = "khong_robots"
 NGOAI_GIO = "ngoai_gio"
 XONG = "xong"
 NGOAI_LE = "ngoai_le"  # lỗi trong code của mình, không phải tín hiệu từ máy chủ
@@ -279,7 +282,7 @@ class Crawler:
         try:
             r = self.get(url)
         except httpx.HTTPError as e:
-            raise DungPhien(f"không đọc được robots.txt: {type(e).__name__}", LOI) from e
+            raise DungPhien(f"không đọc được robots.txt: {type(e).__name__}", KHONG_ROBOTS) from e
         self._robots = Robots.doc(r.text)
 
     def tai_sitemap(self, con: sqlite3.Connection, chi_so: list[int] | None = None) -> dict:

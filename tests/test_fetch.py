@@ -147,11 +147,20 @@ Disallow:
     assert not vc.Robots.doc(text, ten="bot-la").cho_phep("/sitemap.xml")
 
 
-@pytest.mark.parametrize("phan_hoi", [httpx.Response(500), httpx.Response(404)])
-def test_robots_khong_doc_duoc_thi_dung(tmp_path: Path, phan_hoi: httpx.Response) -> None:
+@pytest.mark.parametrize(
+    ("phan_hoi", "ma"),
+    [
+        (httpx.Response(500), vc.KHONG_ROBOTS),  # dừng phiên, không khóa đêm
+        (httpx.Response(404), vc.CHAN),  # mã HTTP lạ
+        (httpx.Response(403), vc.CHAN),
+        (httpx.Response(301, headers={"location": "/x"}), vc.CHAN),
+    ],
+)
+def test_robots_khong_doc_duoc_thi_dung(tmp_path: Path, phan_hoi: httpx.Response, ma: str) -> None:
     may_chu = MayChuGia({"/robots.txt": phan_hoi, "/sitemap.xml": _sitemap()})
     tk = _crawler(tmp_path, may_chu).chay()
-    assert tk.ma_dung in vc.MA_KHONG_CHAY_LAI
+    assert tk.ma_dung == ma
+    assert (ma in vc.MA_KHONG_CHAY_LAI) is (ma == vc.CHAN)
     assert may_chu.paths == ["/robots.txt"]
 
 
@@ -161,8 +170,11 @@ def test_robots_loi_mang_thi_dung(tmp_path: Path) -> None:
 
     may_chu = MayChuGia({"/robots.txt": mat_mang})
     tk = _crawler(tmp_path, may_chu).chay()
-    assert tk.ma_dung == vc.LOI
+    assert tk.ma_dung == vc.KHONG_ROBOTS
     assert "robots.txt" in tk.ly_do_dung
+    con = dc.mo(tmp_path / "state.db")
+    assert vc.lan_dung_gan_nhat(con, DEM) is None  # chạy lại được trong đêm
+    con.close()
 
 
 def test_chi_gui_get(tmp_path: Path) -> None:
