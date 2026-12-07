@@ -1,4 +1,4 @@
-"""crawl/vi_du_crawl.py: mỗi quy tắc crawl ở CLAUDE.md mục 4.2 có ít nhất một test.
+"""crawl/fetch.py: mỗi quy tắc crawl ở CLAUDE.md mục 4.2 có ít nhất một test.
 
 Không request nào ra ngoài: mọi request đi qua httpx.MockTransport, có ghi lại để kiểm.
 """
@@ -16,8 +16,9 @@ from pathlib import Path
 import httpx
 import pytest
 
+from crawl import __main__ as cli
 from crawl import doi_chieu_vbpl as dc
-from crawl import vi_du_crawl as vc
+from crawl import fetch as vc
 
 VBPL = Path(__file__).parent / "fixtures" / "vbpl"
 TRANG_MAU = gzip.decompress((VBPL / "127367.html.gz").read_bytes())
@@ -203,9 +204,9 @@ def test_main_thieu_crawl_contact_khong_gui_request(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("CRAWL_CONTACT", raising=False)
-    monkeypatch.setattr(vc, "_doc_env", lambda *a, **k: None)
+    monkeypatch.setattr(vc, "doc_env", lambda *a, **k: None)
     with pytest.raises(SystemExit, match="CRAWL_CONTACT"):
-        vc.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")])
+        cli.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl"), "crawl"])
 
 
 # ---------- Quy tắc 3: tốc độ ----------
@@ -321,7 +322,7 @@ def test_3_trang_lien_tiep_khong_tach_duoc_thi_dung(tmp_path: Path) -> None:
     con = dc.mo(tmp_path / "state.db")
     dc.nap_sitemap(con, [str(_ghi_sitemap(tmp_path, urls))])
     con.close()
-    tk = c.chay(bo_qua_sitemap=True)
+    tk = c.chay(sitemap=False)
     assert tk.ma_dung == vc.LOI
     assert tk.loi_tach == 3
     assert sum(p.startswith("/van-ban/") for p in may_chu.paths) == 3
@@ -372,7 +373,7 @@ def test_toi_da_so_trang_moi_phien(tmp_path: Path) -> None:
     con = dc.mo(tmp_path / "state.db")
     dc.nap_sitemap(con, [str(_ghi_sitemap(tmp_path, urls))])
     con.close()
-    _crawler(tmp_path, may_chu, toi_da=2).chay(bo_qua_sitemap=True)
+    _crawler(tmp_path, may_chu, toi_da=2).chay(sitemap=False)
     assert sum(p.startswith("/van-ban/") for p in may_chu.paths) == 2
 
 
@@ -386,7 +387,6 @@ def test_dem_crawl_qua_nua_dem() -> None:
 
 def _phien(db: Path, bat_dau: datetime, ma: str) -> None:
     con = dc.mo(db)
-    vc.tao_bang_phien(con)
     con.execute(
         "INSERT INTO phien VALUES(?,?,?,?,?,?,?,?)",
         (bat_dau.isoformat(), bat_dau.isoformat(), 1, 0, 0, 0, f"lý do {ma}", ma),
@@ -412,24 +412,15 @@ def test_main_da_bi_chan_trong_dem_thi_khong_gui_request(
 ) -> None:
     _phien(tmp_path / "s.db", datetime.now(vc.VN), vc.CHAN)
     monkeypatch.setenv("CRAWL_CONTACT", LIEN_HE)
-    monkeypatch.setattr(vc, "_doc_env", lambda *a, **k: None)
+    monkeypatch.setattr(vc, "doc_env", lambda *a, **k: None)
 
     def khong_duoc_tao(*a: object, **k: object) -> None:
         raise AssertionError("không được tạo Crawler khi đã bị chặn trong đêm")
 
     monkeypatch.setattr(vc, "Crawler", khong_duoc_tao)
-    assert vc.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")]) == 1
-
-
-def test_bang_phien_cu_duoc_them_cot_ma_dung(tmp_path: Path) -> None:
-    con = sqlite3.connect(tmp_path / "s.db")
-    con.execute(
-        "CREATE TABLE phien (bat_dau TEXT, ket_thuc TEXT, so_request INTEGER, so_trang INTEGER,"
-        " so_trang_doi INTEGER, so_byte INTEGER, ly_do_dung TEXT)"
-    )
-    vc.tao_bang_phien(con)
-    assert "ma_dung" in {r[1] for r in con.execute("PRAGMA table_info(phien)")}
-    con.close()
+    goc = ["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")]
+    assert cli.main([*goc, "crawl"]) == 1
+    assert cli.main([*goc, "sitemap"]) == 1
 
 
 # ---------- Luồng đầy đủ ----------
@@ -464,8 +455,9 @@ def test_luong_day_du(tmp_path: Path) -> None:
     assert parsed["nguon"] == "vbpl_gov"
     assert parsed["meta"]["docNum"] == "112/2017/NĐ-CP"
     assert "viewCount" not in parsed["meta"]
-    assert len(parsed["don_vi"]) == 119
-    assert set(parsed["don_vi"][0]) == {"uuid", "thu_tu", "cap", "nhan", "text"}
+    assert parsed["url"] == URL_VB
+    assert len(parsed["don_vi"]) == 122  # 119 đơn vị prov-*, mở đầu, phần cuối, phụ lục
+    assert set(parsed["don_vi"][0]) == {"uuid", "thu_tu", "cap", "nhan", "text", "cha"}
 
     db = tmp_path / "state.db"
     assert _bang(db, "SELECT so_trang, ma_dung FROM phien") == [(1, vc.XONG)]

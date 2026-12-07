@@ -57,8 +57,8 @@ trạng hiệu lực chính thức và văn bản mới, mỗi lần cập nhậ
 
 ```
 ingest/    download.py, phapdien.py, vbpl.py (bộ HF thuvienphapluat)
-crawl/     doi_chieu_vbpl.py (đối chiếu, có sẵn), vi_du_crawl.py (crawler mẫu, có sẵn);
-           D1 tách thành fetch.py, parse.py
+crawl/     __main__.py (lệnh make crawl-*), fetch.py (quy tắc, Crawler), parse.py (tách trang),
+           doi_chieu_vbpl.py (trạng thái, đối chiếu), ghep_noi.py (ItemID pháp điển)
 pipeline/  build_db.py, summarize_nodes.py, embed_nodes.py, make_eval.py
 engine/    store.py, graph.py, search.py, vectors.py, userstore.py
 agent/     tools.py, loop.py, llm.py, policies.py, citations.py, web.py, cli.py, prompts/*.md
@@ -94,22 +94,22 @@ make public       # docker compose với config.public.toml: app, Postgres, Olla
 make funnel       # bật Tailscale Funnel tới app; make funnel-tat để tắt
 make phan-hoi-eval  # xuất phản hồi sai thành ứng viên eval vào eval/cache/
 make don-du-lieu  # xóa câu hỏi quá hạn lưu
-# Giai đoạn 4 (D1 thêm vào Makefile):
+# Giai đoạn 4 (thử ngoài giờ: NGOAI_GIO=1 TOI_DA=20; lệnh offline: uv run python -m crawl -h):
 make crawl-sitemap  # tải 12 sitemap trung ương, in số URL mới / lastmod đổi / biến mất
 make crawl          # tải trang theo hàng đợi, đúng mọi quy tắc crawl (TOI_DA=2000)
 make crawl-thong-ke # đã tải, còn chờ, thay đổi gần đây, các phiên và lý do dừng
 make cap-nhat       # crawl-sitemap + crawl + build + eval-fts, chạy tay khi bật laptop
 ```
 
-Trong lúc chưa có các lệnh `make` trên, dùng crawler mẫu:
-`uv run python -m crawl.vi_du_crawl --sitemap 1 --toi-da 5 --ngoai-gio`.
+Đo ghép nối id vbpl.vn với ItemID pháp điển (offline, sau `make crawl-sitemap`):
+`uv run python -m crawl ghep-noi --markdown`.
 
 ## Quy ước
 
 - Python 3.12, quản lý bằng uv. ruff để lint và format, pytest để test. Có type hint.
 - Tên bảng, trường và tool bằng tiếng Việt không dấu (`doc_dieu`, `tim_kiem`, `dieu_ids`…).
 - Test và CI không tải dữ liệu thật và không gửi request ra ngoài. Code crawl test bằng
-  `tests/fixtures/vbpl/` và `httpx.MockTransport` (xem `tests/test_vi_du_crawl.py`).
+  `tests/fixtures/vbpl/` và `httpx.MockTransport` (xem `tests/test_fetch.py`).
 - Không commit `.env`, `data/` (trừ `data/summaries.jsonl`), file `.db`.
 - Prompt nằm trong `agent/prompts/`, có số phiên bản. Báo cáo eval ghi lại prompt, model và commit.
 - Sửa truy xuất, prompt, model hoặc danh sách tool thì chạy `make eval-quick` và ghi kết quả vào mô tả
@@ -122,11 +122,14 @@ Trong lúc chưa có các lệnh `make` trên, dùng crawler mẫu:
 
 ## Giai đoạn 4: crawl vbpl.vn
 
-Thứ tự: D1 → D2 → D3. Điểm xuất phát có sẵn:
+Thứ tự: D1 → D2 → D3.
 
-- `crawl/doi_chieu_vbpl.py`: đối chiếu sitemap và nội dung, chạy offline.
-- `crawl/vi_du_crawl.py`: crawler mẫu đúng mọi quy tắc.
-- Test cho cả hai: `tests/test_doi_chieu_vbpl.py`, `tests/test_vi_du_crawl.py`.
+- `crawl/fetch.py`: quy tắc crawl, `Crawler` (cổng duy nhất ra mạng).
+- `crawl/parse.py`: tách trang thành metadata và đơn vị, ghi `parsed/`.
+- `crawl/doi_chieu_vbpl.py`: trạng thái, đối chiếu sitemap và nội dung, chạy offline.
+- `crawl/ghep_noi.py`: ItemID trong ghi chú nguồn pháp điển, đo tỷ lệ ghép.
+- Test: `tests/test_fetch.py`, `test_parse.py`, `test_doi_chieu_vbpl.py`, `test_ghep_noi.py`,
+  `test_crawl_cli.py`.
 - Dữ liệu mẫu: `tests/fixtures/vbpl/127367.html.gz` (Nghị định 112/2017/NĐ-CP) và
   `sitemap_mau.xml` (50 URL).
 
@@ -212,8 +215,8 @@ Không có `Crawl-delay`.
 
 ### 4.2. Quy tắc crawl (bắt buộc, mỗi quy tắc có test)
 
-Mỗi quy tắc dưới đây đã có trong `crawl/vi_du_crawl.py`, kèm test cùng tên trong
-`tests/test_vi_du_crawl.py`. Khi tách sang `crawl/fetch.py`, giữ nguyên hành vi và các test này.
+Mỗi quy tắc dưới đây có trong `crawl/fetch.py`, kèm test trong `tests/test_fetch.py`. Sửa crawler
+thì giữ nguyên hành vi và các test này.
 
 1. **Phạm vi** (`Crawler.kiem_url`):
    - Chỉ `https://vbpl.vn`, chỉ `GET`.
@@ -261,7 +264,7 @@ Trạng thái nằm trong `data/crawl/vbpl_state.db`:
 | `trang` | Lần tải gần nhất của mỗi văn bản: thời điểm, `lastmod` lúc tải, `meta_hash`, `noi_dung_hash`, số hiệu, `eff_status`, `eff_to`, số đơn vị |
 | `don_vi` | Mỗi điều, khoản, điểm của mỗi văn bản: uuid, thứ tự, cấp, nhãn, mã băm nội dung |
 | `thay_doi` | Nhật ký: lần đầu, có đổi (kèm danh sách đơn vị thêm/bớt/sửa), biến mất khỏi sitemap |
-| `phien` | Mỗi phiên crawl: số request, số trang, số byte, lý do dừng (do `vi_du_crawl.py` tạo) |
+| `phien` | Mỗi phiên crawl: số request, số trang, số byte, lý do dừng, `ma_dung` |
 
 **Tầng 1: sitemap** (`nap_sitemap`). So với lần trước, chia mỗi URL vào một nhóm:
 - **mới**: vào hàng đợi.
@@ -278,12 +281,13 @@ Kết quả là một trong ba loại:
 - `co_doi`: kèm `eff_status` cũ → mới và danh sách đơn vị `them`/`bot`/`sua` (ví dụ `["Điều 3 khoản 5"]`).
 - `lan_dau`.
 
-Nếu gần hết UUID bị cấp mới, kết quả trả `canh_bao` thay vì báo hàng trăm đơn vị đổi. Khi đó cần so
-theo nhãn (D1 làm phần này).
+Nếu gần hết UUID bị cấp mới (văn bản nhập lại), so theo (cấp, nhãn) thay vì UUID, kết quả có
+`"so_theo": "nhan"`, để không báo hàng trăm đơn vị đổi.
 
 **Hàng đợi ưu tiên** (`ke_hoach`):
-1. Văn bản đã có trong `legal.db` nhưng chưa có tình trạng hiệu lực (`da-co`: khớp số hiệu trong slug
-   với `documents.so_hieu`, tối thiểu 3 token).
+1. Văn bản đã có trong `legal.db` nhưng chưa có tình trạng hiệu lực. `da-co` khớp theo cách chắc
+   nhất có được, ghi vào `url.khop_theo`: `item_id` (id trùng ItemID pháp điển trỏ tới), `doc_num`
+   (trang đã tải, docNum có trong `documents.so_hieu`), `slug` (số hiệu trong slug, tối thiểu 3 token).
 2. Văn bản hợp nhất mới.
 3. Văn bản đã tải mà `lastmod` đổi.
 4. Văn bản mới khác.
@@ -311,15 +315,22 @@ robots.txt → sitemap.xml → sitemap/1..12.xml          (13 request)
 Định dạng `parsed/{id}.json`, đầu vào của D2:
 
 ```json
-{"id": "127367", "nguon": "vbpl_gov",
+{"id": "127367", "nguon": "vbpl_gov", "url": "https://vbpl.vn/van-ban/chi-tiet/…--127367",
  "meta": {"docNum": "112/2017/NĐ-CP", "effStatus": {"code": "HHL1P", "name": "…"}, "…": "…"},
- "don_vi": [{"uuid": "…", "thu_tu": 0, "cap": "chuong", "nhan": "Chương I", "text": "…"},
-            {"uuid": "…", "thu_tu": 1, "cap": "dieu", "nhan": "Điều 1", "text": "Điều 1. Phạm vi …"}]}
+ "don_vi": [{"uuid": "mo_dau-0", "thu_tu": 0, "cap": "mo_dau", "nhan": "Phần mở đầu", "text": "…",
+             "cha": null},
+            {"uuid": "…", "thu_tu": 1, "cap": "chuong", "nhan": "Chương I", "text": "…", "cha": null},
+            {"uuid": "…", "thu_tu": 2, "cap": "dieu", "nhan": "Điều 1", "text": "Điều 1. Phạm vi …",
+             "cha": "<uuid Chương I>"}]}
 ```
+
+`cap`: `mo_dau` (quốc hiệu, tên, căn cứ), `chuong`, `dieu`, `khoan`, `diem`, `noi_dung`, `phu_luc`
+(bảng giữa điều, cha là đơn vị trước; phần chữ ký "Phần cuối"; mỗi "PHỤ LỤC" một đơn vị).
+`mo_dau`, `phu_luc` không có UUID trên vbpl.vn: uuid là `mo_dau-0`, `phu_luc-N` theo thứ tự.
 
 ### D1. Crawler chính thức
 
-- **Tách `crawl/vi_du_crawl.py` thành hai file, giữ nguyên hành vi:**
+- **Tách crawler mẫu thành hai file, giữ nguyên hành vi:** (xong)
   - `crawl/fetch.py`: `Crawler`, các quy tắc, `DungPhien`.
   - `crawl/parse.py`: `tach_trang`, `tach_don_vi`, ghi `parsed/`.
   - `doi_chieu_vbpl.py` chỉ còn lo trạng thái và đối chiếu.
@@ -338,7 +349,8 @@ robots.txt → sitemap.xml → sitemap/1..12.xml          (13 request)
     tới 4.592 văn bản. Với `sitemap_1.xml`: 546 id số trùng ItemID, 543 có số hiệu khớp slug. Gần
     như chắc id số = ItemID; cần đo lại trên đủ 12 sitemap.
 - **Xong khi:**
-  - Toàn bộ test `test_vi_du_crawl.py` (chuyển sang `test_fetch.py`) và `test_doi_chieu_vbpl.py` qua.
+  - Toàn bộ test `test_fetch.py` (trước là `test_vi_du_crawl.py`) và `test_doi_chieu_vbpl.py` qua.
+    (xong)
   - Chủ dự án chạy thật `make crawl TOI_DA=200` trong khung giờ: 0 lỗi tách. Mô tả PR ghi số trang,
     thời gian, dung lượng và lý do dừng.
 
@@ -407,7 +419,7 @@ robots.txt → sitemap.xml → sitemap/1..12.xml          (13 request)
 
 - [ ] Giai đoạn 4: crawl vbpl.vn
   - [x] Khảo sát trang, sitemap, `robots.txt`; công cụ đối chiếu, crawler mẫu, fixture và test.
-  - [ ] D1: crawler chính thức
+  - [ ] D1: crawler chính thức (code và test xong; chờ chạy thật `make crawl TOI_DA=200`)
   - [ ] D2: nạp vào legal.db
   - [ ] D3 (tùy chọn): dữ liệu theo khoản, điểm
 - Còn mở từ các giai đoạn trước:

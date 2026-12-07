@@ -1,4 +1,4 @@
-.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu phan-hoi-eval public funnel funnel-tat
+.PHONY: setup web test lint format ingest ingest-resolve inspect build summarize embed eval-data eval-fts eval-quick eval report demo serve tunnel pg migrate don-du-lieu phan-hoi-eval public funnel funnel-tat crawl-sitemap crawl crawl-thong-ke cap-nhat
 
 UV ?= uv
 
@@ -126,3 +126,26 @@ funnel:
 # Tắt Funnel (app vẫn chạy trên máy).
 funnel-tat:
 	tailscale funnel --https=443 off
+
+# Giai đoạn 4: crawl vbpl.vn (CLAUDE.md mục 4.2). Chỉ chạy tay trên laptop, trong 22:00–06:00 giờ
+# Việt Nam, cần CRAWL_CONTACT trong .env. Không đưa vào lịch tự động hay CI.
+# Thử ngoài khung giờ: make crawl NGOAI_GIO=1 TOI_DA=20. Bị chặn (403, 429, captcha) thì dừng cả
+# đêm: không thử cách khác, xem lý do bằng make crawl-thong-ke.
+TOI_DA ?= 2000
+CRAWL_THEM = $(if $(NGOAI_GIO),--ngoai-gio,)
+
+# robots.txt + 12 sitemap trung ương (13 request), in số URL mới / lastmod đổi / biến mất, rồi đánh
+# dấu văn bản đã có trong legal.db (theo ItemID pháp điển, docNum, số hiệu trong slug).
+crawl-sitemap:
+	$(UV) run python -m crawl sitemap $(CRAWL_THEM)
+
+# Tải tối đa TOI_DA trang theo hàng đợi ưu tiên, ghi data/crawl/vbpl/{html,parsed}/.
+crawl:
+	$(UV) run python -m crawl crawl --toi-da $(TOI_DA) $(CRAWL_THEM)
+
+# Đã tải, còn chờ, thay đổi gần đây, các phiên và lý do dừng. Không gửi request.
+crawl-thong-ke:
+	$(UV) run python -m crawl thong-ke
+
+# Một lần cập nhật, chạy tay khi bật laptop buổi tối.
+cap-nhat: crawl-sitemap crawl build eval-fts

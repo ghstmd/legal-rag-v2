@@ -1,69 +1,38 @@
-"""Đối chiếu dữ liệu vbpl.vn đã có với dữ liệu mới, để chỉ tải và xử lý lại phần thật sự đổi.
+"""Trạng thái crawl vbpl.vn và đối chiếu, để chỉ tải và xử lý lại phần thật sự đổi.
 
 Hai tầng, từ rẻ đến đắt:
   1. Sitemap: so danh sách URL và lastmod với lần trước -> mới / lastmod đổi / không đổi / biến mất.
      Chỉ "mới" và "lastmod đổi" được đưa vào hàng đợi tải.
   2. Nội dung: băm metadata (bỏ các trường do bộ lập lịch tự đổi) và băm từng điều, khoản, điểm
-     theo UUID. So với lần trước -> biết chính xác đơn vị nào thêm, bớt, sửa.
+     theo UUID; UUID bị cấp lại gần hết thì so theo cấp và nhãn. Kết quả: đơn vị nào thêm, bớt, sửa.
 
 vbpl.vn không trả ETag hay Last-Modified, nên không có tầng tải có điều kiện (khảo sát
-01–02/12/2026).
-Trạng thái lưu trong một file SQLite (mặc định data/crawl/vbpl_state.db). Module này không gửi
-request nào; tải trang là việc của crawl/vi_du_crawl.py.
-
-Lệnh:
-  python -m crawl.doi_chieu_vbpl sitemap FILE.xml[.gz] ... [--day-du]  # nạp sitemap đã tải
-  python -m crawl.doi_chieu_vbpl ke-hoach [--gioi-han N]               # id cần tải, có lý do
-  python -m crawl.doi_chieu_vbpl nap-trang ID FILE.html[.gz]           # nạp trang, in chênh lệch
-  python -m crawl.doi_chieu_vbpl da-co LEGAL_DB                        # đánh dấu văn bản đã có
-  python -m crawl.doi_chieu_vbpl thong-ke
+01–02/12/2026). Trạng thái lưu trong data/crawl/vbpl_state.db. Module này không gửi request nào:
+tải trang là việc của crawl/fetch.py, tách trang là việc của crawl/parse.py.
 """
 
 from __future__ import annotations
 
-import argparse
-import gzip
 import hashlib
-import html as H
 import json
 import re
 import sqlite3
-import sys
 import unicodedata
-from dataclasses import dataclass
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-DB_MAC_DINH = "data/crawl/vbpl_state.db"
-
-# Các trường initialDoc do bộ lập lịch của vbpl.vn tự cập nhật hằng ngày: không đưa vào mã băm.
-TRUONG_BO_QUA = {
-    "updatedBy",
-    "updatedDate",
-    "publicDate",
-    "viewCount",
-    "showViewCount",
-    "documentContent",
-}
-TRUONG_META = (
-    "docNum",
-    "title",
-    "docType",
-    "docGroup",
-    "issueDate",
-    "effFrom",
-    "effTo",
-    "effStatus",
-    "organization",
-    "documentIssues",
-    "documentMajors",
-    "documentFields",
-    "isConsolidatedDocument",
-    "isEffectAllDocument",
-    "applicationNote",
-    "status",
+from crawl.parse import (
+    TRUONG_BO_QUA,
+    TRUONG_META,
+    DonVi,
+    chuan_hoa_text,
+    doc_file,
+    tach_trang,
 )
+
+DB_MAC_DINH = Path(__file__).resolve().parent.parent / "data" / "crawl" / "vbpl_state.db"
 
 # Cột etag, last_modified của bảng trang không còn dùng (vbpl.vn không trả hai header này); giữ lại
 # để file trạng thái tạo từ trước vẫn mở được.
@@ -71,7 +40,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS url (
   id TEXT PRIMARY KEY, url TEXT NOT NULL, loai TEXT, so_hieu_slug TEXT,
   lastmod TEXT, lastmod_truoc TEXT, lan_dau_thay TEXT, lan_cuoi_thay TEXT,
-  bien_mat INTEGER DEFAULT 0, da_co_trong_legal INTEGER DEFAULT 0
+  bien_mat INTEGER DEFAULT 0, da_co_trong_legal INTEGER DEFAULT 0, khop_theo TEXT
 );
 CREATE TABLE IF NOT EXISTS trang (
   id TEXT PRIMARY KEY, tai_luc TEXT, lastmod_khi_tai TEXT, etag TEXT, last_modified TEXT,
@@ -84,8 +53,15 @@ CREATE TABLE IF NOT EXISTS don_vi (
 CREATE TABLE IF NOT EXISTS thay_doi (
   id_vb TEXT, luc TEXT, loai TEXT, chi_tiet TEXT
 );
+CREATE TABLE IF NOT EXISTS phien (
+  bat_dau TEXT, ket_thuc TEXT, so_request INTEGER, so_trang INTEGER, so_trang_doi INTEGER,
+  so_byte INTEGER, ly_do_dung TEXT, ma_dung TEXT
+);
 CREATE INDEX IF NOT EXISTS ix_url_slug ON url(so_hieu_slug);
+CREATE INDEX IF NOT EXISTS ix_thay_doi_luc ON thay_doi(luc);
 """
+# Cột thêm sau khi đã có file trạng thái: (bảng, cột, kiểu).
+COT_THEM = (("url", "khop_theo", "TEXT"), ("phien", "ma_dung", "TEXT"))
 
 
 def bay_gio() -> str:
@@ -96,26 +72,14 @@ def mo(db: str | Path) -> sqlite3.Connection:
     Path(db).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db)
     con.executescript(SCHEMA)
+    for bang, cot, kieu in COT_THEM:
+        if cot not in {r[1] for r in con.execute(f"PRAGMA table_info({bang})")}:
+            con.execute(f"ALTER TABLE {bang} ADD COLUMN {cot} {kieu}")
     return con
 
 
 def bam(s: str) -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()[:20]
-
-
-def doc_file(path: str | Path) -> str:
-    """Đọc file đã lưu: crawler lưu dạng .gz, file khảo sát cũ là text thường."""
-    p = Path(path)
-    data = p.read_bytes()
-    if p.suffix == ".gz" or data[:2] == b"\x1f\x8b":
-        data = gzip.decompress(data)
-    return data.decode("utf-8")
-
-
-def chuan_hoa_text(s: str) -> str:
-    s = H.unescape(re.sub(r"<[^>]+>", " ", s))
-    s = unicodedata.normalize("NFC", s).replace("\xa0", " ")
-    return re.sub(r"\s+", " ", s).strip()
 
 
 # ---------- Tầng 1: sitemap ----------
@@ -204,18 +168,18 @@ LY_DO = {
 def ke_hoach(con: sqlite3.Connection, gioi_han: int | None) -> list[tuple[str, str]]:
     """Văn bản cần tải: chưa từng tải, hoặc lastmod sitemap mới hơn lastmod lúc tải.
 
-    Thứ tự ưu tiên: đã có trong legal.db mà chưa tải, văn bản hợp nhất mới, đã tải mà lastmod đổi,
-    văn bản mới khác.
+    Thứ tự ưu tiên: đã có trong legal.db mà chưa tải (khớp theo ItemID pháp điển trước), văn bản
+    hợp nhất mới, đã tải mà lastmod đổi, văn bản mới khác.
     """
     rows = con.execute(
-        """SELECT u.id, u.url, u.loai, u.da_co_trong_legal, t.id IS NULL AS chua_tai
+        """SELECT u.id, u.url, u.loai, u.da_co_trong_legal, t.id IS NULL AS chua_tai, u.khop_theo
            FROM url u LEFT JOIN trang t ON t.id = u.id
            WHERE u.bien_mat = 0
              AND (t.id IS NULL OR u.lastmod > COALESCE(t.lastmod_khi_tai, ''))"""
     ).fetchall()
 
     def uu_tien(r: tuple[Any, ...]) -> int:
-        _, _, loai, da_co, chua_tai = r
+        _, _, loai, da_co, chua_tai, _ = r
         if da_co and chua_tai:
             return 0
         if loai == "van-ban-hop-nhat" and chua_tai:
@@ -224,98 +188,12 @@ def ke_hoach(con: sqlite3.Connection, gioi_han: int | None) -> list[tuple[str, s
             return 2
         return 3
 
-    rows.sort(key=lambda r: (uu_tien(r), r[0]))
-    return [(r[1], LY_DO[uu_tien(r)]) for r in rows[: gioi_han or len(rows)]]
+    rows.sort(key=lambda r: (uu_tien(r), r[5] != "item_id", r[0]))
+    rows = rows if gioi_han is None else rows[: max(gioi_han, 0)]
+    return [(r[1], LY_DO[uu_tien(r)]) for r in rows]
 
 
 # ---------- Tầng 2: nội dung ----------
-
-
-@dataclass
-class DonVi:
-    uuid: str
-    thu_tu: int
-    cap: str
-    nhan: str
-    text: str
-
-
-def rsc_bytes(raw: str) -> bytes:
-    """Ghép các chuỗi `self.__next_f.push([1,"…"])` (payload RSC của Next.js) thành bytes UTF-8."""
-    parts = [
-        json.loads(f'"{s}"')
-        for s in re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', raw, flags=re.S)
-    ]
-    return "".join(parts).encode("utf-8")
-
-
-def tach_trang(raw: str) -> tuple[dict[str, Any], list[DonVi], str]:
-    """(initialDoc, các đơn vị, HTML toàn văn). Không có initialDoc thì ValueError."""
-    b = rsc_bytes(raw)
-    i = b.find(b'"initialDoc":')
-    if i < 0:
-        raise ValueError("không thấy initialDoc (trang lỗi, bị chặn hoặc đổi cấu trúc)")
-    doc, _ = json.JSONDecoder().raw_decode(b[i + len(b'"initialDoc":') :].decode("utf-8"))
-    ref = (doc.get("documentContent") or {}).get("content") or ""
-    noi_dung = ""
-    if isinstance(ref, str) and ref.startswith("$"):
-        m = re.search(rb"(?:^|\n)" + re.escape(ref[1:].encode()) + rb":T([0-9a-f]+),", b)
-        if m:
-            n = int(m.group(1), 16)  # độ dài khối T tính theo byte UTF-8, không theo ký tự
-            noi_dung = b[m.end() : m.end() + n].decode("utf-8", errors="replace")
-    elif isinstance(ref, str):
-        noi_dung = ref
-    return doc, tach_don_vi(noi_dung), noi_dung
-
-
-CAP = {
-    "prov-chapter": "chuong",
-    "prov-article": "dieu",
-    "prov-clause": "khoan",
-    "prov-item": "diem",
-    "prov-content": "noi_dung",
-}
-_SO = re.compile(r"(Chương [IVXLC]+|Điều \d+[a-zđ]?|\d+[a-zđ]?(?=\.)|[a-zđ](?=\)))")
-
-
-def tach_don_vi(noi_dung: str) -> list[DonVi]:
-    """Các đoạn `prov-*` thành đơn vị chương, điều, khoản, điểm, nội dung, kèm nhãn đầy đủ.
-
-    `parent-id` chỉ có ở khoảng một nửa số đoạn, nên cấp bậc dựng theo thứ tự đoạn. Đoạn không có
-    id, hoặc trùng id với đoạn trước (tiêu đề chương hai dòng), được gộp vào đơn vị trước.
-    """
-    out: list[DonVi] = []
-    vt: dict[str, str] = {}
-    pat = r'<(p|div)\s([^>]*class="prov-[^"]+"[^>]*)>(.*?)</\1>'
-    for _tag, attrs, inner in re.findall(pat, noi_dung, re.S):
-        cls = re.search(r'class="(prov-[\w-]+)', attrs).group(1)
-        m_id = re.search(r'(?<![\w-])id="([^"]+)"', attrs)
-        uid = m_id.group(1) if m_id else None
-        text = chuan_hoa_text(inner)
-        if not text:
-            continue
-        if uid is None or (out and uid == out[-1].uuid):
-            if out:
-                out[-1].text += " " + text
-            continue
-        cap = CAP.get(cls, cls)
-        m = _SO.match(text) if cap != "noi_dung" else None
-        so = m.group(1) if m else ""
-        if cap == "chuong":
-            vt = {"chuong": so}
-        elif cap == "dieu":
-            vt = {"chuong": vt.get("chuong", ""), "dieu": so}
-        elif cap == "khoan":
-            vt = {k: v for k, v in vt.items() if k in ("chuong", "dieu")} | {"khoan": f"khoản {so}"}
-        elif cap == "diem":
-            giu = ("chuong", "dieu", "khoan")
-            vt = {k: v for k, v in vt.items() if k in giu} | {"diem": f"điểm {so}"}
-        nhan = " ".join(vt.get(k, "") for k in ("dieu", "khoan", "diem")).strip()
-        nhan = nhan or vt.get("chuong", "")
-        if cap == "noi_dung":
-            nhan = (nhan + " (nội dung)").strip()
-        out.append(DonVi(uid, len(out), cap, nhan, text))
-    return out
 
 
 def meta_hash(doc: dict[str, Any]) -> str:
@@ -324,8 +202,18 @@ def meta_hash(doc: dict[str, Any]) -> str:
 
 
 def nap_trang(con: sqlite3.Connection, vb_id: str, file: str | Path) -> dict[str, Any]:
-    """Nạp trang đã tải, so mã băm với lần trước: `lan_dau`, `khong_doi` hoặc `co_doi`."""
+    """Tách rồi nạp một trang đã lưu. Xem `nap_trang_da_tach`."""
     doc, dv, noi_dung = tach_trang(doc_file(file))
+    return nap_trang_da_tach(con, vb_id, doc, dv, noi_dung)
+
+
+def nap_trang_da_tach(
+    con: sqlite3.Connection, vb_id: str, doc: dict[str, Any], dv: list[DonVi], noi_dung: str
+) -> dict[str, Any]:
+    """So mã băm với lần tải trước: `lan_dau`, `khong_doi` hoặc `co_doi`, rồi ghi trạng thái mới.
+
+    Id trong trang khác id trên URL thì ValueError (không ghi gì).
+    """
     if str(doc.get("id")) != vb_id:
         raise ValueError(f"id trong trang ({doc.get('id')}) khác id yêu cầu ({vb_id})")
     mh = meta_hash(doc)
@@ -375,26 +263,45 @@ def nap_trang(con: sqlite3.Connection, vb_id: str, file: str | Path) -> dict[str
     return kq
 
 
+def _theo_nhan(ds: list[tuple[str, str, Any]]) -> dict[tuple[str, str, int], Any]:
+    """Khóa (cấp, nhãn, lần xuất hiện thứ mấy của cặp đó) -> giá trị; danh sách theo thứ tự."""
+    dem: Counter[tuple[str, str]] = Counter()
+    out = {}
+    for cap, nhan, v in ds:
+        out[(cap, nhan, dem[(cap, nhan)])] = v
+        dem[(cap, nhan)] += 1
+    return out
+
+
 def so_sanh_don_vi(con: sqlite3.Connection, vb_id: str, moi: list[DonVi]) -> dict[str, Any]:
-    cu = {
-        r[0]: (r[1], r[2], r[3])
-        for r in con.execute(
-            "SELECT uuid, text_hash, cap, nhan FROM don_vi WHERE id_vb=?", (vb_id,)
-        )
-    }
+    """Đơn vị thêm, bớt, sửa so với lần tải trước.
+
+    So theo UUID. Khi văn bản được nhập lại, vbpl.vn có thể cấp UUID mới cho gần hết đơn vị: khi đó
+    so theo (cấp, nhãn), để không báo hàng trăm đơn vị đổi.
+    """
+    rows = con.execute(
+        "SELECT uuid, text_hash, cap, nhan FROM don_vi WHERE id_vb=? ORDER BY thu_tu", (vb_id,)
+    ).fetchall()
+    cu = {r[0]: (r[1], r[2], r[3]) for r in rows}
     moi_map = {d.uuid: d for d in moi}
     chung = cu.keys() & moi_map.keys()
-    # UUID có thể bị cấp lại khi văn bản được nhập lại; khi đó cần so theo cấp và nhãn (D1).
+    kq: dict[str, Any] = {}
     if cu and len(chung) < 0.5 * min(len(cu), len(moi_map)):
-        return {"canh_bao": "UUID đổi gần hết, cần so theo cấu trúc", "uuid_chung": len(chung)}
-    them = sorted((moi_map[u] for u in moi_map.keys() - cu.keys()), key=lambda d: d.thu_tu)
-    bot = [cu[u][2] for u in cu.keys() - moi_map.keys()]
-    sua = sorted(
-        (moi_map[u] for u in chung if cu[u][0] != bam(moi_map[u].text)), key=lambda d: d.thu_tu
-    )
-    return {
+        kq = {"so_theo": "nhan", "uuid_chung": len(chung)}
+        cu_k = _theo_nhan([(c, n, h) for _, h, c, n in rows])
+        moi_k = _theo_nhan([(d.cap, d.nhan, d) for d in moi])
+        them = [moi_k[k] for k in moi_k.keys() - cu_k.keys()]
+        bot = [k[1] for k in cu_k.keys() - moi_k.keys()]
+        sua = [moi_k[k] for k in cu_k.keys() & moi_k.keys() if cu_k[k] != bam(moi_k[k].text)]
+    else:
+        them = [moi_map[u] for u in moi_map.keys() - cu.keys()]
+        bot = [cu[u][2] for u in cu.keys() - moi_map.keys()]
+        sua = [moi_map[u] for u in chung if cu[u][0] != bam(moi_map[u].text)]
+    them.sort(key=lambda d: d.thu_tu)
+    sua.sort(key=lambda d: d.thu_tu)
+    return kq | {
         "them": [d.nhan for d in them][:20],
-        "bot": bot[:20],
+        "bot": sorted(bot)[:20],
         "sua": [d.nhan for d in sua][:20],
         "so_them": len(them),
         "so_bot": len(bot),
@@ -417,68 +324,82 @@ def khop_tien_to(so_hieu_slug: str, da_biet: set[str]) -> bool:
     return any("-".join(t[:k]) in da_biet for k in range(len(t), 2, -1))
 
 
-def danh_dau_da_co(con: sqlite3.Connection, legal_db: str, bang: str, cot: str) -> dict[str, int]:
+def so_hieu_legal(legal_db: str | Path, bang: str = "documents", cot: str = "so_hieu") -> set[str]:
     lg = sqlite3.connect(f"file:{legal_db}?mode=ro", uri=True)
-    co = {
-        chuan_so_hieu(r[0]) for r in lg.execute(f"SELECT {cot} FROM {bang} WHERE {cot} IS NOT NULL")
-    }
-    lg.close()
-    rows = con.execute("SELECT id, so_hieu_slug FROM url WHERE so_hieu_slug IS NOT NULL").fetchall()
-    khop = [(i,) for i, s in rows if khop_tien_to(s, co)]
-    con.execute("UPDATE url SET da_co_trong_legal=0")
-    con.executemany("UPDATE url SET da_co_trong_legal=1 WHERE id=?", khop)
+    try:
+        sql = f"SELECT {cot} FROM {bang} WHERE {cot} IS NOT NULL"
+        return {chuan_so_hieu(r[0]) for r in lg.execute(sql)}
+    finally:
+        lg.close()
+
+
+def danh_dau_da_co(
+    con: sqlite3.Connection, so_hieu: set[str], item_ids: set[str] | None = None
+) -> dict[str, int]:
+    """Đánh dấu URL của văn bản đã có trong legal.db (nhóm ưu tiên 1 của `ke_hoach`).
+
+    Mỗi URL khớp theo cách chắc nhất có được:
+      1. `item_id`: id trên vbpl.vn trùng ItemID mà ghi chú nguồn của pháp điển trỏ tới;
+      2. `doc_num`: trang đã tải, docNum (số hiệu chính xác) có trong legal.db;
+      3. `slug`: chưa tải, tiền tố số hiệu đoán từ slug (tối thiểu 3 token) có trong legal.db.
+    """
+    item_ids = item_ids or set()
+    rows = con.execute(
+        "SELECT u.id, u.so_hieu_slug, t.so_hieu FROM url u LEFT JOIN trang t ON t.id = u.id"
+    ).fetchall()
+    khop: dict[str, str] = {}
+    for vb_id, slug, doc_num in rows:
+        if vb_id in item_ids:
+            khop[vb_id] = "item_id"
+        elif doc_num:
+            if chuan_so_hieu(doc_num) in so_hieu:
+                khop[vb_id] = "doc_num"
+        elif slug and khop_tien_to(slug, so_hieu):
+            khop[vb_id] = "slug"
+    con.execute("UPDATE url SET da_co_trong_legal=0, khop_theo=NULL")
+    con.executemany(
+        "UPDATE url SET da_co_trong_legal=1, khop_theo=? WHERE id=?",
+        [(cach, i) for i, cach in khop.items()],
+    )
     con.commit()
-    return {"so_hieu_legal": len(co), "khop": len(khop), "url_co_so_hieu": len(rows)}
+    return {"url": len(rows), "khop": len(khop)} | dict(Counter(khop.values()))
 
 
-def thong_ke(con: sqlite3.Connection) -> dict[str, Any]:
-    def q(sql: str) -> int:
+def thong_ke(con: sqlite3.Connection, so_phien: int = 5, so_doi: int = 10) -> dict[str, Any]:
+    def q(sql: str) -> Any:
         return con.execute(sql).fetchone()[0]
 
+    doi = con.execute(
+        "SELECT id_vb, luc, chi_tiet FROM thay_doi WHERE loai='co_doi' ORDER BY luc DESC LIMIT ?",
+        (so_doi,),
+    ).fetchall()
+    phien = con.execute(
+        "SELECT bat_dau, ket_thuc, so_request, so_trang, so_trang_doi, so_byte, ma_dung,"
+        " ly_do_dung FROM phien ORDER BY bat_dau DESC LIMIT ?",
+        (so_phien,),
+    ).fetchall()
+    ten_phien = ("bat_dau", "ket_thuc", "request", "trang", "doi", "byte", "ma_dung", "ly_do")
     return {
         "url_dang_co": q("SELECT count(*) FROM url WHERE bien_mat=0"),
         "bien_mat": q("SELECT count(*) FROM url WHERE bien_mat=1"),
         "da_tai": q("SELECT count(*) FROM trang"),
-        "khop_legal": q("SELECT count(*) FROM url WHERE da_co_trong_legal=1"),
-        "can_tai": len(ke_hoach(con, None)),
+        "khop_legal": dict(
+            con.execute(
+                "SELECT COALESCE(khop_theo, '?'), count(*) FROM url"
+                " WHERE da_co_trong_legal=1 GROUP BY 1"
+            )
+        ),
+        "can_tai": dict(Counter(ly for _, ly in ke_hoach(con, None))),
+        "eff_status": dict(con.execute("SELECT eff_status, count(*) FROM trang GROUP BY 1")),
         "thay_doi": dict(con.execute("SELECT loai, count(*) FROM thay_doi GROUP BY loai")),
+        "doi_gan_day": [
+            {"id": i, "luc": luc}
+            | {
+                k: v
+                for k, v in json.loads(ct).items()
+                if k in ("so_hieu", "eff_status", "sua", "them", "bot", "so_theo")
+            }
+            for i, luc, ct in doi
+        ],
+        "phien": [dict(zip(ten_phien, r, strict=True)) for r in phien],
     }
-
-
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--db", default=DB_MAC_DINH)
-    sub = ap.add_subparsers(dest="lenh", required=True)
-    s = sub.add_parser("sitemap", help="nạp sitemap đã tải")
-    s.add_argument("files", nargs="+")
-    s.add_argument("--day-du", action="store_true", help="đã đủ 12 file: đánh dấu URL biến mất")
-    k = sub.add_parser("ke-hoach", help="danh sách cần tải")
-    k.add_argument("--gioi-han", type=int)
-    n = sub.add_parser("nap-trang", help="nạp một trang đã tải")
-    n.add_argument("id")
-    n.add_argument("file")
-    d = sub.add_parser("da-co", help="đánh dấu văn bản đã có trong legal.db")
-    d.add_argument("legal_db")
-    d.add_argument("--bang", default="documents")
-    d.add_argument("--cot", default="so_hieu")
-    sub.add_parser("thong-ke")
-    a = ap.parse_args(argv)
-    con = mo(a.db)
-    if a.lenh == "sitemap":
-        kq: Any = nap_sitemap(con, a.files, day_du=a.day_du)
-    elif a.lenh == "ke-hoach":
-        for url, ly_do in ke_hoach(con, a.gioi_han):
-            print(f"{ly_do:42} {url}")
-        return 0
-    elif a.lenh == "nap-trang":
-        kq = nap_trang(con, a.id, a.file)
-    elif a.lenh == "da-co":
-        kq = danh_dau_da_co(con, a.legal_db, a.bang, a.cot)
-    else:
-        kq = thong_ke(con)
-    print(json.dumps(kq, ensure_ascii=False, indent=1))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

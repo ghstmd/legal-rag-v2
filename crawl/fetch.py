@@ -1,33 +1,33 @@
-"""Ví dụ crawler vbpl.vn: bản tối giản nhưng đúng mọi quy tắc ở mục "Giai đoạn 4" của CLAUDE.md.
+"""Crawler vbpl.vn: mọi request ra mạng đi qua `Crawler.get`, nơi áp các quy tắc ở CLAUDE.md 4.2.
 
-Đây là điểm xuất phát cho D1, không phải bản cuối. Mỗi quy tắc nằm ở một chỗ có tên rõ ràng, để
-D1 tách ra thành crawl/fetch.py; mỗi quy tắc có test cùng tên trong tests/test_vi_du_crawl.py.
+Mỗi quy tắc nằm ở một chỗ có tên rõ ràng và có test trong tests/test_fetch.py:
+  1. Phạm vi: `Crawler.kiem_url`, `Robots` (RFC 9309).
+  2. Danh tính: `CauHinh.user_agent`, cần CRAWL_CONTACT.
+  3. Tốc độ: `Crawler.cho`, một kết nối, timeout 60 s.
+  4. Không vượt chống bot: không theo chuyển hướng, không đụng cookie.
+  5. Giới hạn phiên: `Crawler.kiem_gio`, `CauHinh.toi_da`.
+  6. Dừng phiên: `DungPhien`, `lan_dung_gan_nhat`.
 
-Luồng một phiên:
+Luồng một phiên (`Crawler.chay`):
   1. Đọc robots.txt. Không đọc được thì dừng.
-  2. Tải sitemap trung ương (/sitemap/1..12.xml), lưu bản gốc nén, nạp vào vbpl_state.db
-     (doi_chieu_vbpl.nap_sitemap): biết URL nào mới, URL nào đổi lastmod.
-  3. Lấy hàng đợi ưu tiên (doi_chieu_vbpl.ke_hoach), tải lần lượt tới khi hết số trang cho phép.
-     Mỗi trang: lưu bản gốc nén, nạp vào vbpl_state.db (doi_chieu_vbpl.nap_trang: so mã băm,
-     biết điều, khoản nào đổi), ghi bản đã tách ra parsed/{id}.json.
+  2. (tùy chọn) Tải sitemap trung ương (/sitemap/1..12.xml), lưu bản gốc nén, nạp vào
+     vbpl_state.db (doi_chieu_vbpl.nap_sitemap): biết URL nào mới, URL nào đổi lastmod.
+  3. (tùy chọn) Lấy hàng đợi ưu tiên (doi_chieu_vbpl.ke_hoach), tải lần lượt tới khi hết số trang
+     cho phép. Mỗi trang: lưu bản gốc nén, tách (parse.tach_trang), so mã băm
+     (doi_chieu_vbpl.nap_trang_da_tach), ghi parsed/{id}.json.
   4. Gặp tín hiệu bị chặn (403, 429, 3xx, captcha) hoặc 3 lỗi liên tiếp thì dừng cả phiên, ghi lý
-     do; không chạy lại trong đêm đó.
+     do vào bảng phien; không chạy lại trong đêm đó.
 
-Chạy thử (cần CRAWL_CONTACT trong .env, ví dụ email của bạn):
-  uv run python -m crawl.vi_du_crawl --sitemap 1 --toi-da 5 --ngoai-gio
-  uv run python -m crawl.vi_du_crawl --bo-qua-sitemap --toi-da 20      # trong khung 22:00–06:00
+Lệnh chạy nằm ở crawl/__main__.py (make crawl-sitemap, make crawl).
 """
 
 from __future__ import annotations
 
-import argparse
 import gzip
-import json
 import os
 import random
 import re
 import sqlite3
-import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,6 +40,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from crawl import doi_chieu_vbpl as dc
+from crawl import parse
 
 ROOT = Path(__file__).resolve().parent.parent
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -157,6 +158,8 @@ class ThongKe:
     trang_doi: int = 0
     loi_tach: int = 0
     khong_tim_thay: int = 0
+    id_loi_tach: list[str] = field(default_factory=list)
+    sitemap: dict[str, int] = field(default_factory=dict)
     ly_do_dung: str = "lỗi trong code crawler"
     ma_dung: str = NGOAI_LE
     chi_tiet: list[dict[str, Any]] = field(default_factory=list)
@@ -293,56 +296,49 @@ class Crawler:
             p = thu_muc / (Path(urlparse(u).path).name + ".gz")
             p.write_bytes(gzip.compress(r.content))
             files.append(str(p))
-        kq = dc.nap_sitemap(con, files, day_du=len(trung_uong) == 12)
-        print(f"Sitemap {len(files)} file: {kq}")
-        return kq
+        self.tk.sitemap = dc.nap_sitemap(con, files, day_du=len(trung_uong) == 12)
+        self.tk.sitemap["file"] = len(files)
+        return self.tk.sitemap
 
     def tai_trang(self, con: sqlite3.Connection, url: str) -> dict[str, Any]:
         vb_id = dc.tach_url(url)[0]
         r = self.get(url)
         html_dir = self.cfg.thu_muc / "html"
         html_dir.mkdir(parents=True, exist_ok=True)
-        p = html_dir / f"{vb_id}.html.gz"
-        p.write_bytes(gzip.compress(r.content))
+        (html_dir / f"{vb_id}.html.gz").write_bytes(gzip.compress(r.content))
         try:
-            kq = dc.nap_trang(con, vb_id, p)
-        except ValueError as e:  # không có initialDoc: trang lỗi, bị chặn ngầm hoặc đổi cấu trúc
+            doc, dv, noi_dung = parse.tach_trang(r.content.decode("utf-8", errors="replace"))
+            kq = dc.nap_trang_da_tach(con, vb_id, doc, dv, noi_dung)
+        except (
+            ValueError
+        ) as e:  # không có initialDoc, id lệch: trang lỗi, bị chặn ngầm, đổi cấu trúc
             self.tk.loi_tach += 1
+            self.tk.id_loi_tach.append(vb_id)
             self._ghi_loi(f"không tách được {vb_id}: {e}")
             return {"id": vb_id, "loai": "loi_tach", "loi": str(e)}
         self._loi_lien_tiep = 0
-        self._ghi_parsed(vb_id, p)
+        parse.ghi_parsed(self.cfg.thu_muc / "parsed", vb_id, url, doc, dv)
         self.tk.trang += 1
         if kq["loai"] != "khong_doi":
             self.tk.trang_doi += 1
         return kq
 
-    def _ghi_parsed(self, vb_id: str, file: Path) -> None:
-        """Bản đã tách cho bước build (D2): metadata đã lọc và danh sách đơn vị."""
-        doc, dv, _ = dc.tach_trang(dc.doc_file(file))
-        giu = {k: doc.get(k) for k in (*dc.TRUONG_META, "id", "reviewStatus")}
-        out = {
-            "id": vb_id,
-            "nguon": "vbpl_gov",
-            "meta": giu,
-            "don_vi": [
-                {"uuid": d.uuid, "thu_tu": d.thu_tu, "cap": d.cap, "nhan": d.nhan, "text": d.text}
-                for d in dv
-            ],
-        }
-        d = self.cfg.thu_muc / "parsed"
-        d.mkdir(parents=True, exist_ok=True)
-        (d / f"{vb_id}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-
-    def chay(self, bo_qua_sitemap: bool = False, chi_sitemap: list[int] | None = None) -> ThongKe:
+    def chay(
+        self,
+        sitemap: bool = True,
+        trang: bool = True,
+        chi_sitemap: list[int] | None = None,
+        in_ra: Callable[[str], None] = print,
+    ) -> ThongKe:
+        """Một phiên: robots.txt, rồi sitemap (nếu `sitemap`), rồi hàng đợi (nếu `trang`)."""
         con = dc.mo(self.cfg.db)
-        tao_bang_phien(con)
         bat_dau = dc.bay_gio()
         try:
             self.doc_robots()
-            if not bo_qua_sitemap:
+            if sitemap:
                 self.tai_sitemap(con, chi_sitemap)
-            for url, ly_do in dc.ke_hoach(con, self.cfg.toi_da):
+            hang_doi = dc.ke_hoach(con, self.cfg.toi_da) if trang else []
+            for url, ly_do in hang_doi:
                 try:
                     kq = self.tai_trang(con, url)
                 except httpx.HTTPError:
@@ -357,7 +353,7 @@ class Crawler:
                     continue
                 kq["ly_do"] = ly_do
                 self.tk.chi_tiet.append(kq)
-                print(f"[{self.tk.trang:4d}] {kq['loai']:10} {kq.get('so_hieu') or kq['id']}")
+                in_ra(f"[{self.tk.trang:4d}] {kq['loai']:10} {kq.get('so_hieu') or kq['id']}")
             self.tk.ly_do_dung, self.tk.ma_dung = "xong", XONG
         except DungPhien as e:
             self.tk.ly_do_dung, self.tk.ma_dung = str(e), e.ma
@@ -383,16 +379,6 @@ class Crawler:
         return self.tk
 
 
-def tao_bang_phien(con: sqlite3.Connection) -> None:
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS phien (bat_dau TEXT, ket_thuc TEXT, so_request INTEGER,"
-        " so_trang INTEGER, so_trang_doi INTEGER, so_byte INTEGER, ly_do_dung TEXT, ma_dung TEXT)"
-    )
-    cot = {r[1] for r in con.execute("PRAGMA table_info(phien)")}
-    if "ma_dung" not in cot:  # file trạng thái tạo trước khi có cột này
-        con.execute("ALTER TABLE phien ADD COLUMN ma_dung TEXT")
-
-
 def dem_crawl(luc: datetime) -> date:
     """Đêm crawl theo giờ Việt Nam: 22:00 ngày D tới 06:00 ngày D+1 đều thuộc đêm D.
 
@@ -406,7 +392,6 @@ def lan_dung_gan_nhat(
     con: sqlite3.Connection, bay_gio: datetime | None = None
 ) -> tuple[str, str] | None:
     """Lần dừng theo quy tắc 6 trong đêm crawl hiện tại, nếu có: khi đó không chạy lại."""
-    tao_bang_phien(con)
     dem = dem_crawl(bay_gio or datetime.now(VN))
     dau_hoi = ",".join("?" * len(MA_KHONG_CHAY_LAI))
     rows = con.execute(
@@ -419,42 +404,8 @@ def lan_dung_gan_nhat(
     return None
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--toi-da", type=int, default=5, help="số trang văn bản tối đa (mặc định 5)")
-    ap.add_argument("--sitemap", type=int, nargs="*", help="chỉ tải các sitemap này (1–12)")
-    ap.add_argument("--bo-qua-sitemap", action="store_true", help="dùng hàng đợi đã có")
-    ap.add_argument("--ngoai-gio", action="store_true", help="cho phép chạy ngoài 22:00–06:00")
-    ap.add_argument("--db", type=Path, default=ROOT / "data" / "crawl" / "vbpl_state.db")
-    ap.add_argument("--thu-muc", type=Path, default=ROOT / "data" / "crawl" / "vbpl")
-    a = ap.parse_args(argv)
-
-    _doc_env()
-    cfg = CauHinh(
-        lien_he=os.environ.get("CRAWL_CONTACT", ""),
-        db=a.db,
-        thu_muc=a.thu_muc,
-        toi_da=a.toi_da,
-        ngoai_gio=a.ngoai_gio,
-    )
-    con = dc.mo(cfg.db)
-    chan = lan_dung_gan_nhat(con)
-    con.close()
-    if chan:
-        print(f"Đêm nay đã bị dừng lúc {chan[0]}: {chan[1]}. Không chạy lại trong đêm này.")
-        return 1
-
-    tk = Crawler(cfg).chay(bo_qua_sitemap=a.bo_qua_sitemap, chi_sitemap=a.sitemap)
-    print(
-        f"\nRequest {tk.request} | trang {tk.trang} | đổi {tk.trang_doi} | lỗi tách {tk.loi_tach}"
-        f" | 404 {tk.khong_tim_thay} | {tk.byte / 1e6:.1f} MB | dừng vì: {tk.ly_do_dung}"
-    )
-    if tk.ma_dung == CHAN:
-        print("Bị chặn: không thử cách nào khác để qua, báo chủ dự án (CLAUDE.md mục 4.2).")
-    return 0 if tk.ma_dung == XONG else 1
-
-
-def _doc_env(path: Path = ROOT / ".env") -> None:
+def doc_env(path: Path = ROOT / ".env") -> None:
+    """Nạp .env vào os.environ (không ghi đè biến đã có)."""
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -462,7 +413,3 @@ def _doc_env(path: Path = ROOT / ".env") -> None:
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
-
-if __name__ == "__main__":
-    sys.exit(main())
