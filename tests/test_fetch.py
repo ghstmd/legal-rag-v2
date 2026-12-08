@@ -1,4 +1,4 @@
-"""crawl/vi_du_crawl.py: mỗi quy tắc crawl ở CLAUDE.md mục 4.2 có ít nhất một test.
+"""crawl/fetch.py: mỗi quy tắc crawl ở CLAUDE.md mục 4.2 có ít nhất một test.
 
 Không request nào ra ngoài: mọi request đi qua httpx.MockTransport, có ghi lại để kiểm.
 """
@@ -16,8 +16,9 @@ from pathlib import Path
 import httpx
 import pytest
 
+from crawl import __main__ as cli
 from crawl import doi_chieu_vbpl as dc
-from crawl import vi_du_crawl as vc
+from crawl import fetch as vc
 
 VBPL = Path(__file__).parent / "fixtures" / "vbpl"
 TRANG_MAU = gzip.decompress((VBPL / "127367.html.gz").read_bytes())
@@ -146,11 +147,20 @@ Disallow:
     assert not vc.Robots.doc(text, ten="bot-la").cho_phep("/sitemap.xml")
 
 
-@pytest.mark.parametrize("phan_hoi", [httpx.Response(500), httpx.Response(404)])
-def test_robots_khong_doc_duoc_thi_dung(tmp_path: Path, phan_hoi: httpx.Response) -> None:
+@pytest.mark.parametrize(
+    ("phan_hoi", "ma"),
+    [
+        (httpx.Response(500), vc.KHONG_ROBOTS),  # dừng phiên, không khóa đêm
+        (httpx.Response(404), vc.CHAN),  # mã HTTP lạ
+        (httpx.Response(403), vc.CHAN),
+        (httpx.Response(301, headers={"location": "/x"}), vc.CHAN),
+    ],
+)
+def test_robots_khong_doc_duoc_thi_dung(tmp_path: Path, phan_hoi: httpx.Response, ma: str) -> None:
     may_chu = MayChuGia({"/robots.txt": phan_hoi, "/sitemap.xml": _sitemap()})
     tk = _crawler(tmp_path, may_chu).chay()
-    assert tk.ma_dung in vc.MA_KHONG_CHAY_LAI
+    assert tk.ma_dung == ma
+    assert (ma in vc.MA_KHONG_CHAY_LAI) is (ma == vc.CHAN)
     assert may_chu.paths == ["/robots.txt"]
 
 
@@ -160,8 +170,11 @@ def test_robots_loi_mang_thi_dung(tmp_path: Path) -> None:
 
     may_chu = MayChuGia({"/robots.txt": mat_mang})
     tk = _crawler(tmp_path, may_chu).chay()
-    assert tk.ma_dung == vc.LOI
+    assert tk.ma_dung == vc.KHONG_ROBOTS
     assert "robots.txt" in tk.ly_do_dung
+    con = dc.mo(tmp_path / "state.db")
+    assert vc.lan_dung_gan_nhat(con, DEM) is None  # chạy lại được trong đêm
+    con.close()
 
 
 def test_chi_gui_get(tmp_path: Path) -> None:
@@ -203,9 +216,9 @@ def test_main_thieu_crawl_contact_khong_gui_request(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("CRAWL_CONTACT", raising=False)
-    monkeypatch.setattr(vc, "_doc_env", lambda *a, **k: None)
+    monkeypatch.setattr(vc, "doc_env", lambda *a, **k: None)
     with pytest.raises(SystemExit, match="CRAWL_CONTACT"):
-        vc.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")])
+        cli.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl"), "crawl"])
 
 
 # ---------- Quy tắc 3: tốc độ ----------
@@ -321,7 +334,7 @@ def test_3_trang_lien_tiep_khong_tach_duoc_thi_dung(tmp_path: Path) -> None:
     con = dc.mo(tmp_path / "state.db")
     dc.nap_sitemap(con, [str(_ghi_sitemap(tmp_path, urls))])
     con.close()
-    tk = c.chay(bo_qua_sitemap=True)
+    tk = c.chay(sitemap=False)
     assert tk.ma_dung == vc.LOI
     assert tk.loi_tach == 3
     assert sum(p.startswith("/van-ban/") for p in may_chu.paths) == 3
@@ -372,8 +385,23 @@ def test_toi_da_so_trang_moi_phien(tmp_path: Path) -> None:
     con = dc.mo(tmp_path / "state.db")
     dc.nap_sitemap(con, [str(_ghi_sitemap(tmp_path, urls))])
     con.close()
-    _crawler(tmp_path, may_chu, toi_da=2).chay(bo_qua_sitemap=True)
+    _crawler(tmp_path, may_chu, toi_da=2).chay(sitemap=False)
     assert sum(p.startswith("/van-ban/") for p in may_chu.paths) == 2
+
+
+def test_sitemap_timeout_chi_dung_phien(tmp_path: Path) -> None:
+    def timeout(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("hết giờ", request=req)
+
+    may_chu = MayChuGia(
+        {"/robots.txt": httpx.Response(200, content=ROBOTS), "/sitemap.xml": timeout}
+    )
+    tk = _crawler(tmp_path, may_chu).chay(sitemap=True)
+    assert tk.ma_dung == vc.MANG
+    assert may_chu.paths == ["/robots.txt", "/sitemap.xml"]  # không thử lại ngay
+    con = dc.mo(tmp_path / "state.db")
+    assert vc.lan_dung_gan_nhat(con, DEM) is None  # một lần mạng lỗi: chạy lại được
+    con.close()
 
 
 # ---------- Quy tắc 6: không chạy lại trong đêm ----------
@@ -386,7 +414,6 @@ def test_dem_crawl_qua_nua_dem() -> None:
 
 def _phien(db: Path, bat_dau: datetime, ma: str) -> None:
     con = dc.mo(db)
-    vc.tao_bang_phien(con)
     con.execute(
         "INSERT INTO phien VALUES(?,?,?,?,?,?,?,?)",
         (bat_dau.isoformat(), bat_dau.isoformat(), 1, 0, 0, 0, f"lý do {ma}", ma),
@@ -412,24 +439,15 @@ def test_main_da_bi_chan_trong_dem_thi_khong_gui_request(
 ) -> None:
     _phien(tmp_path / "s.db", datetime.now(vc.VN), vc.CHAN)
     monkeypatch.setenv("CRAWL_CONTACT", LIEN_HE)
-    monkeypatch.setattr(vc, "_doc_env", lambda *a, **k: None)
+    monkeypatch.setattr(vc, "doc_env", lambda *a, **k: None)
 
     def khong_duoc_tao(*a: object, **k: object) -> None:
         raise AssertionError("không được tạo Crawler khi đã bị chặn trong đêm")
 
     monkeypatch.setattr(vc, "Crawler", khong_duoc_tao)
-    assert vc.main(["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")]) == 1
-
-
-def test_bang_phien_cu_duoc_them_cot_ma_dung(tmp_path: Path) -> None:
-    con = sqlite3.connect(tmp_path / "s.db")
-    con.execute(
-        "CREATE TABLE phien (bat_dau TEXT, ket_thuc TEXT, so_request INTEGER, so_trang INTEGER,"
-        " so_trang_doi INTEGER, so_byte INTEGER, ly_do_dung TEXT)"
-    )
-    vc.tao_bang_phien(con)
-    assert "ma_dung" in {r[1] for r in con.execute("PRAGMA table_info(phien)")}
-    con.close()
+    goc = ["--db", str(tmp_path / "s.db"), "--thu-muc", str(tmp_path / "vbpl")]
+    assert cli.main([*goc, "crawl"]) == 1
+    assert cli.main([*goc, "sitemap"]) == 1
 
 
 # ---------- Luồng đầy đủ ----------
@@ -464,8 +482,9 @@ def test_luong_day_du(tmp_path: Path) -> None:
     assert parsed["nguon"] == "vbpl_gov"
     assert parsed["meta"]["docNum"] == "112/2017/NĐ-CP"
     assert "viewCount" not in parsed["meta"]
-    assert len(parsed["don_vi"]) == 119
-    assert set(parsed["don_vi"][0]) == {"uuid", "thu_tu", "cap", "nhan", "text"}
+    assert parsed["url"] == URL_VB
+    assert len(parsed["don_vi"]) == 122  # 119 đơn vị prov-*, mở đầu, phần cuối, phụ lục
+    assert set(parsed["don_vi"][0]) == {"uuid", "thu_tu", "cap", "nhan", "text", "cha"}
 
     db = tmp_path / "state.db"
     assert _bang(db, "SELECT so_trang, ma_dung FROM phien") == [(1, vc.XONG)]
@@ -475,3 +494,27 @@ def test_luong_day_du(tmp_path: Path) -> None:
     ]
     # Chỉ nạp 1/12 sitemap: không đánh dấu URL nào biến mất.
     assert _bang(db, "SELECT count(*) FROM url WHERE bien_mat=1") == [(0,)]
+
+
+def test_hai_lan_loi_mang_trong_dem_thi_khoa(tmp_path: Path) -> None:
+    db = tmp_path / "s.db"
+    _phien(db, DEM, vc.KHONG_ROBOTS)
+    con = dc.mo(db)
+    assert vc.lan_dung_gan_nhat(con, DEM.replace(hour=23, minute=30)) is None
+    con.close()
+    _phien(db, DEM.replace(hour=23, minute=10), vc.MANG)
+    con = dc.mo(db)
+    khoa = vc.lan_dung_gan_nhat(con, DEM.replace(day=8, hour=1))
+    assert khoa is not None and "2 lần" in khoa[1]
+    assert vc.lan_dung_gan_nhat(con, DEM.replace(day=8, hour=23)) is None  # đêm sau chạy lại được
+    con.close()
+
+
+def test_giu_mot_ket_noi_lau_hon_thoi_gian_nghi() -> None:
+    cfg = vc.CauHinh(lien_he="a@b.c")
+    assert cfg.giu_ket_noi > cfg.nghi + cfg.nghi_ngau_nhien
+    c = vc.Crawler(cfg)
+    pool = c.client._transport._pool  # type: ignore[attr-defined]
+    assert pool._keepalive_expiry == cfg.giu_ket_noi
+    assert pool._max_connections == 1
+    c.client.close()

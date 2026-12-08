@@ -1,48 +1,17 @@
-"""crawl/doi_chieu_vbpl.py: đối chiếu sitemap và nội dung, chạy offline trên tests/fixtures/vbpl."""
+"""crawl/doi_chieu_vbpl.py: trạng thái và đối chiếu, chạy offline trên tests/fixtures/vbpl."""
 
 from __future__ import annotations
 
 import gzip
 import json
 import sqlite3
-from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from crawl import doi_chieu_vbpl as dc
-
-VBPL = Path(__file__).parent / "fixtures" / "vbpl"
-TRANG_MAU = VBPL / "127367.html.gz"
-
-
-def _trang(doc: dict, noi_dung: str) -> str:
-    """Trang giả cùng cấu trúc RSC với vbpl.vn: initialDoc trỏ tới khối T chứa toàn văn."""
-    doc = {**doc, "documentContent": {"content": "$2b"}}
-    n = len(noi_dung.encode("utf-8"))
-    payload = [
-        '0:{"x":1,"initialDoc":' + json.dumps(doc, ensure_ascii=False) + "}\n",
-        f"2b:T{n:x},{noi_dung}",
-        '3:["phần sau khối T"]\n',
-    ]
-    return "".join(
-        f"<script>self.__next_f.push([1,{json.dumps(p, ensure_ascii=False)}])</script>"
-        for p in payload
-    )
-
-
-def _html(*doan: tuple[str, str, str]) -> str:
-    return "".join(f'<p class="prov-{c}" id="{u}">{t}</p>' for c, u, t in doan)
-
-
-DOC = {"id": "9001", "docNum": "1/2026/NĐ-CP", "effStatus": {"code": "CHL"}, "viewCount": 1}
-NOI_DUNG = _html(
-    ("chapter", "c1", "Chương I"),
-    ("article", "d1", "Điều 1. Phạm vi điều chỉnh"),
-    ("clause", "k1", "1. Khoản một."),
-    ("item", "a1", "a) Điểm a."),
-    ("clause", "k2", "2. Khoản hai."),
-)
+from crawl.parse import tach_trang
+from tests.vbpl_mau import DOC, NOI_DUNG, TRANG_MAU, VBPL, html, trang
 
 
 @pytest.fixture
@@ -59,12 +28,6 @@ def _ghi(tmp_path: Path, ten: str, noi_dung: str) -> Path:
 
 
 # ---------- tiện ích ----------
-
-
-def test_doc_file_doc_ca_gz_lan_text(tmp_path: Path) -> None:
-    (tmp_path / "a.xml.gz").write_bytes(gzip.compress("Điều".encode()))
-    (tmp_path / "b.xml").write_text("Điều", encoding="utf-8")
-    assert dc.doc_file(tmp_path / "a.xml.gz") == dc.doc_file(tmp_path / "b.xml") == "Điều"
 
 
 def test_tach_url_id_so_uuid_hau_to() -> None:
@@ -159,79 +122,71 @@ def test_ke_hoach_thu_tu_uu_tien(con: sqlite3.Connection) -> None:
     _them_url(con, "b_doi", "thong-tu", lastmod="2026-11-30", tai_luc_lastmod="2026-05-08")
     _them_url(con, "c_hop_nhat", "van-ban-hop-nhat")
     _them_url(con, "d_da_co", "luat", da_co=1)
+    _them_url(con, "z_item_id", "luat", da_co=1)
+    con.execute("UPDATE url SET khop_theo='item_id' WHERE id='z_item_id'")
     _them_url(con, "e_khong_doi", "luat", lastmod="2026-05-08", tai_luc_lastmod="2026-05-08")
     _them_url(con, "f_bien_mat", "luat", bien_mat=1)
     kh = dc.ke_hoach(con, None)
-    assert [u for u, _ in kh] == ["u/d_da_co", "u/c_hop_nhat", "u/b_doi", "u/a_moi"]
-    assert [ly for _, ly in kh] == [dc.LY_DO[i] for i in range(4)]
+    assert [u for u, _ in kh] == ["u/z_item_id", "u/d_da_co", "u/c_hop_nhat", "u/b_doi", "u/a_moi"]
+    assert [ly for _, ly in kh] == [dc.LY_DO[i] for i in (0, 0, 1, 2, 3)]
     assert len(dc.ke_hoach(con, 2)) == 2
+    assert dc.ke_hoach(con, 0) == []
 
 
-def test_danh_dau_da_co_toi_thieu_3_token(con: sqlite3.Connection, tmp_path: Path) -> None:
+def test_so_hieu_legal(tmp_path: Path) -> None:
     lg = sqlite3.connect(tmp_path / "legal.db")
     lg.execute("CREATE TABLE documents (so_hieu TEXT)")
-    lg.executemany("INSERT INTO documents VALUES(?)", [("112/2017/NĐ-CP",), ("09-2026",)])
+    lg.executemany("INSERT INTO documents VALUES(?)", [("112/2017/NĐ-CP",), (None,)])
     lg.commit()
     lg.close()
+    assert dc.so_hieu_legal(tmp_path / "legal.db") == {"112-2017-nd-cp"}
+
+
+def test_danh_dau_da_co_ba_cach_khop(con: sqlite3.Connection) -> None:
+    so_hieu = {"112-2017-nd-cp", "09-2026", "5-2020-qh14"}
     con.executemany(
         "INSERT INTO url(id, url, so_hieu_slug) VALUES(?,?,?)",
         [
-            ("1", "u1", "112-2017-nd-cp-quy-dinh-ve-che"),
-            ("2", "u2", "09-2026-tt-btc-huong-dan"),  # chỉ khớp 2 token: không tính
-            ("3", "u3", "5-2020-qh14-luat-x"),
+            ("18562", "u1", None),  # ItemID pháp điển trỏ tới, slug không có số hiệu
+            ("2", "u2", "112-2017-nd-cp-quy-dinh-ve-che"),  # khớp slug
+            ("3", "u3", "09-2026-tt-btc-huong-dan"),  # chỉ khớp 2 token: không tính
+            ("4", "u4", "5-2020-qh14-luat-x"),  # slug khớp nhưng docNum đã tải thì khác: không tính
+            ("5", "u5", "1-2000-nd-cp-x"),  # slug sai, docNum đã tải khớp
         ],
     )
-    kq = dc.danh_dau_da_co(con, str(tmp_path / "legal.db"), "documents", "so_hieu")
-    assert kq["khop"] == 1
-    assert [r[0] for r in con.execute("SELECT id FROM url WHERE da_co_trong_legal=1")] == ["1"]
+    con.executemany(
+        "INSERT INTO trang(id, so_hieu) VALUES(?,?)", [("4", "5/2021/QH15"), ("5", "05/2020/QH14")]
+    )
+    con.execute("UPDATE trang SET so_hieu='5/2020/QH14' WHERE id='5'")
+    kq = dc.danh_dau_da_co(con, so_hieu, item_ids={"18562", "99999"})
+    assert kq == {"url": 5, "khop": 3, "item_id": 1, "slug": 1, "doc_num": 1}
+    assert dict(con.execute("SELECT id, khop_theo FROM url WHERE da_co_trong_legal=1")) == {
+        "18562": "item_id",
+        "2": "slug",
+        "5": "doc_num",
+    }
+    # Chạy lại với tập khác thì xóa dấu cũ.
+    dc.danh_dau_da_co(con, set())
+    assert con.execute("SELECT count(*) FROM url WHERE da_co_trong_legal=1").fetchone() == (0,)
+
+
+def test_mo_nang_cap_file_trang_thai_cu(tmp_path: Path) -> None:
+    cu = sqlite3.connect(tmp_path / "s.db")
+    cu.executescript(
+        "CREATE TABLE url (id TEXT PRIMARY KEY, url TEXT NOT NULL, loai TEXT, so_hieu_slug TEXT,"
+        " lastmod TEXT, lastmod_truoc TEXT, lan_dau_thay TEXT, lan_cuoi_thay TEXT,"
+        " bien_mat INTEGER DEFAULT 0, da_co_trong_legal INTEGER DEFAULT 0);"
+        "CREATE TABLE phien (bat_dau TEXT, ket_thuc TEXT, so_request INTEGER, so_trang INTEGER,"
+        " so_trang_doi INTEGER, so_byte INTEGER, ly_do_dung TEXT);"
+    )
+    cu.close()
+    con = dc.mo(tmp_path / "s.db")
+    assert "khop_theo" in {r[1] for r in con.execute("PRAGMA table_info(url)")}
+    assert "ma_dung" in {r[1] for r in con.execute("PRAGMA table_info(phien)")}
+    con.close()
 
 
 # ---------- tầng 2: nội dung ----------
-
-
-def test_tach_trang_nghi_dinh_112_2017() -> None:
-    doc, dv, noi_dung = dc.tach_trang(dc.doc_file(TRANG_MAU))
-    assert doc["id"] == "127367"
-    assert doc["docNum"] == "112/2017/NĐ-CP"
-    assert doc["effStatus"]["code"] == "HHL1P"
-    assert Counter(d.cap for d in dv) == {"chuong": 5, "dieu": 16, "khoan": 46, "diem": 52}
-    nhan = [d.nhan for d in dv]
-    assert nhan[:3] == ["Chương I", "Điều 1", "Điều 1 khoản 1"]
-    assert "Điều 2 khoản 1 điểm a" in nhan
-    assert len({d.uuid for d in dv}) == len(dv)
-    assert [d.thu_tu for d in dv] == list(range(len(dv)))
-    assert noi_dung.startswith("<")
-
-
-def test_tach_trang_do_dai_khoi_t_theo_byte() -> None:
-    # Toàn văn tiếng Việt có ký tự nhiều byte: cắt theo số ký tự sẽ lấn sang phần sau khối T.
-    _, dv, noi_dung = dc.tach_trang(_trang(DOC, NOI_DUNG))
-    assert noi_dung == NOI_DUNG
-    assert [d.nhan for d in dv] == [
-        "Chương I",
-        "Điều 1",
-        "Điều 1 khoản 1",
-        "Điều 1 khoản 1 điểm a",
-        "Điều 1 khoản 2",
-    ]
-
-
-def test_tach_don_vi_gop_doan_khong_id_va_trung_id() -> None:
-    dv = dc.tach_don_vi(
-        '<p class="prov-chapter" id="c1">Chương I</p>'
-        '<p class="prov-chapter" id="c1">NHỮNG QUY ĐỊNH CHUNG</p>'
-        '<p class="prov-article" id="d1">Điều 1. Phạm vi</p>'
-        '<p class="prov-content">Đoạn tiếp theo không có id.</p>'
-    )
-    assert [(d.cap, d.text) for d in dv] == [
-        ("chuong", "Chương I NHỮNG QUY ĐỊNH CHUNG"),
-        ("dieu", "Điều 1. Phạm vi Đoạn tiếp theo không có id."),
-    ]
-
-
-def test_tach_trang_khong_co_initial_doc() -> None:
-    with pytest.raises(ValueError, match="initialDoc"):
-        dc.tach_trang("<html><body>Trang lỗi</body></html>")
 
 
 def test_meta_hash_bo_truong_do_lich_dinh_ky_doi() -> None:
@@ -245,9 +200,9 @@ def test_nap_trang_lan_dau_roi_khong_doi(con: sqlite3.Connection) -> None:
     kq = dc.nap_trang(con, "127367", TRANG_MAU)
     assert kq["loai"] == "lan_dau"
     assert kq["so_hieu"] == "112/2017/NĐ-CP"
-    assert kq["so_don_vi"] == 119
+    assert kq["so_don_vi"] == 122
     assert dc.nap_trang(con, "127367", TRANG_MAU)["loai"] == "khong_doi"
-    assert con.execute("SELECT count(*) FROM don_vi WHERE id_vb='127367'").fetchone() == (119,)
+    assert con.execute("SELECT count(*) FROM don_vi WHERE id_vb='127367'").fetchone() == (122,)
     assert [r[0] for r in con.execute("SELECT loai FROM thay_doi")] == ["lan_dau"]
 
 
@@ -259,15 +214,15 @@ def test_nap_trang_id_khac_url(con: sqlite3.Connection) -> None:
 def test_nap_trang_chi_doi_truong_dinh_ky_la_khong_doi(
     con: sqlite3.Connection, tmp_path: Path
 ) -> None:
-    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", _trang(DOC, NOI_DUNG)))
+    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", trang(DOC, NOI_DUNG)))
     lich = {**DOC, "viewCount": 50, "updatedDate": "2026-12-08"}
-    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", _trang(lich, NOI_DUNG)))
+    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", trang(lich, NOI_DUNG)))
     assert kq["loai"] == "khong_doi"
 
 
 def test_nap_trang_co_doi_them_bot_sua(con: sqlite3.Connection, tmp_path: Path) -> None:
-    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", _trang(DOC, NOI_DUNG)))
-    moi = _html(
+    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", trang(DOC, NOI_DUNG)))
+    moi = html(
         ("chapter", "c1", "Chương I"),
         ("article", "d1", "Điều 1. Phạm vi điều chỉnh"),
         ("clause", "k1", "1. Khoản một đã sửa."),
@@ -276,7 +231,7 @@ def test_nap_trang_co_doi_them_bot_sua(con: sqlite3.Connection, tmp_path: Path) 
         ("clause", "k4", "3. Khoản ba."),
     )
     doc = {**DOC, "effStatus": {"code": "HHL1P"}}
-    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", _trang(doc, moi)))
+    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", trang(doc, moi)))
     assert kq["loai"] == "co_doi"
     assert kq["eff_status"] == "CHL -> HHL1P"
     assert kq["sua"] == ["Điều 1 khoản 1"]
@@ -286,10 +241,29 @@ def test_nap_trang_co_doi_them_bot_sua(con: sqlite3.Connection, tmp_path: Path) 
     assert nhat_ky[-1]["sua"] == ["Điều 1 khoản 1"]
 
 
-def test_nap_trang_uuid_doi_gan_het_thi_canh_bao(con: sqlite3.Connection, tmp_path: Path) -> None:
-    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", _trang(DOC, NOI_DUNG)))
-    cap_lai = NOI_DUNG.replace('id="', 'id="moi-').replace("Khoản hai.", "Khoản hai sửa.")
-    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", _trang(DOC, cap_lai)))
+def test_nap_trang_uuid_cap_lai_thi_so_theo_nhan(con: sqlite3.Connection, tmp_path: Path) -> None:
+    dc.nap_trang(con, "9001", _ghi(tmp_path, "a.html", trang(DOC, NOI_DUNG)))
+    cap_lai = NOI_DUNG.replace('id="', 'id="moi-').replace("Khoản hai.", "Khoản hai sửa.") + html(
+        ("clause", "moi-k3", "3. Khoản ba.")
+    )
+    kq = dc.nap_trang(con, "9001", _ghi(tmp_path, "b.html", trang(DOC, cap_lai)))
     assert kq["loai"] == "co_doi"
-    assert "canh_bao" in kq
-    assert "them" not in kq
+    assert kq["so_theo"] == "nhan"
+    assert kq["uuid_chung"] == 0
+    assert (kq["them"], kq["bot"], kq["sua"]) == (["Điều 1 khoản 3"], [], ["Điều 1 khoản 2"])
+
+
+def test_thong_ke(con: sqlite3.Connection, tmp_path: Path) -> None:
+    dc.nap_sitemap(con, [str(VBPL / "sitemap_mau.xml")])
+    dc.nap_trang(con, "127367", TRANG_MAU)
+    doc, dv, nd = tach_trang(trang(DOC, NOI_DUNG))
+    dc.nap_trang_da_tach(con, "9001", doc, dv, nd)
+    doc["effStatus"] = {"code": "HHL"}
+    dc.nap_trang_da_tach(con, "9001", doc, dv, nd)
+    con.execute("INSERT INTO phien VALUES('2026-12-07T15:00:00+00:00','x',3,1,1,10,'xong','xong')")
+    tk = dc.thong_ke(con)
+    assert (tk["url_dang_co"], tk["da_tai"]) == (50, 2)
+    assert tk["can_tai"] == {"văn bản mới": 49}
+    assert tk["eff_status"] == {"HHL1P": 1, "HHL": 1}
+    assert tk["doi_gan_day"][0]["eff_status"] == "CHL -> HHL"
+    assert tk["phien"][0]["ma_dung"] == "xong"
