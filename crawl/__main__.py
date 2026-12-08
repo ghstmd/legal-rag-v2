@@ -87,6 +87,13 @@ def _phien(a: argparse.Namespace, sitemap: bool, trang: bool) -> int:
     print(f"Dừng vì: {tk.ly_do_dung} ({tk.ma_dung})")
     if tk.ma_dung == fetch.CHAN:
         print("Bị chặn: không thử cách nào khác để qua, báo chủ dự án (CLAUDE.md mục 4.2).")
+    elif tk.ma_dung in fetch.MA_MANG:
+        print(
+            "Không kết nối được tới vbpl.vn. Mở https://vbpl.vn bằng trình duyệt trên cùng máy:"
+            " không vào được thì là mạng hoặc máy chủ, thử lại sau; vào được thì có thể máy chủ"
+            " đang chặn crawler, dừng và báo chủ dự án. Không đổi IP, không dùng proxy."
+            f" Dừng vì mạng {fetch.SO_LAN_MANG_TOI_DA} lần trong một đêm thì khóa tới đêm sau."
+        )
     # Hết khung giờ giữa chừng là kết thúc bình thường của một đêm (make cap-nhat vẫn build tiếp).
     xong = tk.ma_dung == fetch.XONG or (tk.ma_dung == fetch.NGOAI_GIO and tk.request > 0)
     return 0 if xong else 1

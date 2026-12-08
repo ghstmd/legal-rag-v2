@@ -65,6 +65,12 @@ LOI = "loi"  # 3 lỗi liên tiếp
 # Không đọc được robots.txt (lỗi mạng, 5xx): dừng phiên, không khóa đêm (CLAUDE.md 4.2, quy tắc 1).
 # robots.txt trả 403, 429, 3xx thì vẫn là CHAN.
 KHONG_ROBOTS = "khong_robots"
+# Lỗi mạng (timeout, mất kết nối) khi tải robots/sitemap: dừng phiên, chưa khóa đêm.
+MANG = "mang"
+# Đến lần dừng thứ hai vì mạng trong cùng một đêm thì coi như máy chủ có thể đang lặng lẽ chặn:
+# khóa đêm, không gõ cửa tiếp.
+MA_MANG = (KHONG_ROBOTS, MANG)
+SO_LAN_MANG_TOI_DA = 2
 NGOAI_GIO = "ngoai_gio"
 XONG = "xong"
 NGOAI_LE = "ngoai_le"  # lỗi trong code của mình, không phải tín hiệu từ máy chủ
@@ -141,6 +147,10 @@ class CauHinh:
     nghi: float = 4.0  # Quy tắc 3: nghỉ giữa hai request
     nghi_ngau_nhien: float = 2.0
     timeout: float = 60.0
+    timeout_ket_noi: float = 20.0  # mở kết nối TCP/TLS; quá thì là lỗi mạng, không đợi tới 60 s
+    # Giữ một kết nối keep-alive suốt phiên. Mặc định của httpx là 5 s, ngắn hơn thời gian nghỉ,
+    # nên mỗi request mở kết nối mới; vbpl.vn bỏ lặng kết nối mới mở dồn dập từ cùng một IP.
+    giu_ket_noi: float = 60.0
     toi_da: int = 2000  # Quy tắc 5: số trang văn bản tối đa mỗi phiên
     gio_bat_dau: int = 22  # Quy tắc 5: khung giờ, giờ Việt Nam
     gio_ket_thuc: int = 6
@@ -197,9 +207,11 @@ class Crawler:
                 "Accept-Language": "vi",
                 "Accept-Encoding": "gzip",
             },
-            timeout=cfg.timeout,
+            timeout=httpx.Timeout(cfg.timeout, connect=cfg.timeout_ket_noi),
             follow_redirects=False,
-            limits=httpx.Limits(max_connections=1, max_keepalive_connections=1),
+            limits=httpx.Limits(
+                max_connections=1, max_keepalive_connections=1, keepalive_expiry=cfg.giu_ket_noi
+            ),
         )
 
     # ------------------------------------------------------------------ quy tắc
@@ -360,8 +372,8 @@ class Crawler:
             self.tk.ly_do_dung, self.tk.ma_dung = "xong", XONG
         except DungPhien as e:
             self.tk.ly_do_dung, self.tk.ma_dung = str(e), e.ma
-        except httpx.HTTPError as e:  # lỗi mạng khi tải sitemap, chưa đủ 3 lần
-            self.tk.ly_do_dung, self.tk.ma_dung = f"lỗi mạng: {type(e).__name__}", LOI
+        except httpx.HTTPError as e:  # lỗi mạng hoặc 5xx khi tải sitemap, chưa đủ 3 lần
+            self.tk.ly_do_dung, self.tk.ma_dung = f"lỗi mạng: {type(e).__name__}", MANG
         finally:
             con.execute(
                 "INSERT INTO phien VALUES(?,?,?,?,?,?,?,?)",
@@ -394,16 +406,26 @@ def dem_crawl(luc: datetime) -> date:
 def lan_dung_gan_nhat(
     con: sqlite3.Connection, bay_gio: datetime | None = None
 ) -> tuple[str, str] | None:
-    """Lần dừng theo quy tắc 6 trong đêm crawl hiện tại, nếu có: khi đó không chạy lại."""
+    """Lần dừng theo quy tắc 6 trong đêm crawl hiện tại, nếu có: khi đó không chạy lại.
+
+    Khóa đêm khi có một lần dừng CHAN/LOI, hoặc từ lần dừng vì mạng thứ SO_LAN_MANG_TOI_DA.
+    """
     dem = dem_crawl(bay_gio or datetime.now(VN))
-    dau_hoi = ",".join("?" * len(MA_KHONG_CHAY_LAI))
+    ma = (*MA_KHONG_CHAY_LAI, *MA_MANG)
+    dau_hoi = ",".join("?" * len(ma))
     rows = con.execute(
-        f"SELECT bat_dau, ly_do_dung FROM phien WHERE ma_dung IN ({dau_hoi}) ORDER BY bat_dau DESC",
-        MA_KHONG_CHAY_LAI,
+        f"SELECT bat_dau, ly_do_dung, ma_dung FROM phien WHERE ma_dung IN ({dau_hoi})"
+        " ORDER BY bat_dau DESC",
+        ma,
     ).fetchall()
-    for bat_dau, ly_do in rows:
-        if dem_crawl(datetime.fromisoformat(bat_dau)) == dem:
+    trong_dem = [r for r in rows if dem_crawl(datetime.fromisoformat(r[0])) == dem]
+    for bat_dau, ly_do, m in trong_dem:
+        if m in MA_KHONG_CHAY_LAI:
             return bat_dau, ly_do
+    mang = [r for r in trong_dem if r[2] in MA_MANG]
+    if len(mang) >= SO_LAN_MANG_TOI_DA:
+        bat_dau, ly_do, _ = mang[0]
+        return bat_dau, f"{len(mang)} lần không kết nối được, lần cuối: {ly_do}"
     return None
 
 

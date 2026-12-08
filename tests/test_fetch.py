@@ -389,6 +389,21 @@ def test_toi_da_so_trang_moi_phien(tmp_path: Path) -> None:
     assert sum(p.startswith("/van-ban/") for p in may_chu.paths) == 2
 
 
+def test_sitemap_timeout_chi_dung_phien(tmp_path: Path) -> None:
+    def timeout(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("hết giờ", request=req)
+
+    may_chu = MayChuGia(
+        {"/robots.txt": httpx.Response(200, content=ROBOTS), "/sitemap.xml": timeout}
+    )
+    tk = _crawler(tmp_path, may_chu).chay(sitemap=True)
+    assert tk.ma_dung == vc.MANG
+    assert may_chu.paths == ["/robots.txt", "/sitemap.xml"]  # không thử lại ngay
+    con = dc.mo(tmp_path / "state.db")
+    assert vc.lan_dung_gan_nhat(con, DEM) is None  # một lần mạng lỗi: chạy lại được
+    con.close()
+
+
 # ---------- Quy tắc 6: không chạy lại trong đêm ----------
 
 
@@ -479,3 +494,27 @@ def test_luong_day_du(tmp_path: Path) -> None:
     ]
     # Chỉ nạp 1/12 sitemap: không đánh dấu URL nào biến mất.
     assert _bang(db, "SELECT count(*) FROM url WHERE bien_mat=1") == [(0,)]
+
+
+def test_hai_lan_loi_mang_trong_dem_thi_khoa(tmp_path: Path) -> None:
+    db = tmp_path / "s.db"
+    _phien(db, DEM, vc.KHONG_ROBOTS)
+    con = dc.mo(db)
+    assert vc.lan_dung_gan_nhat(con, DEM.replace(hour=23, minute=30)) is None
+    con.close()
+    _phien(db, DEM.replace(hour=23, minute=10), vc.MANG)
+    con = dc.mo(db)
+    khoa = vc.lan_dung_gan_nhat(con, DEM.replace(day=8, hour=1))
+    assert khoa is not None and "2 lần" in khoa[1]
+    assert vc.lan_dung_gan_nhat(con, DEM.replace(day=8, hour=23)) is None  # đêm sau chạy lại được
+    con.close()
+
+
+def test_giu_mot_ket_noi_lau_hon_thoi_gian_nghi() -> None:
+    cfg = vc.CauHinh(lien_he="a@b.c")
+    assert cfg.giu_ket_noi > cfg.nghi + cfg.nghi_ngau_nhien
+    c = vc.Crawler(cfg)
+    pool = c.client._transport._pool  # type: ignore[attr-defined]
+    assert pool._keepalive_expiry == cfg.giu_ket_noi
+    assert pool._max_connections == 1
+    c.client.close()

@@ -251,7 +251,11 @@ thì giữ nguyên hành vi và các test này.
    - 3 lỗi liên tiếp, gồm 5xx, lỗi mạng hoặc trang không tách được `initialDoc`.
    - Lý do dừng ghi vào bảng `phien` của `vbpl_state.db`, kèm `ma_dung`: `chan`, `loi` (không chạy
      lại trong đêm crawl, tính theo giờ Việt Nam), `khong_robots` (lỗi mạng hoặc 5xx khi đọc
-     `robots.txt`: dừng phiên, chạy lại được), `ngoai_gio`, `xong`, `ngoai_le`.
+     `robots.txt`), `mang` (lỗi mạng khi tải sitemap), `ngoai_gio`, `xong`, `ngoai_le`.
+   - `khong_robots` và `mang` chỉ dừng phiên. Lần thứ hai trong cùng một đêm thì khóa đêm như
+     `chan`, vì timeout lặp lại có thể là máy chủ lặng lẽ chặn. Timeout mở kết nối 20 s.
+   - Một kết nối keep-alive giữ suốt phiên (`giu_ket_noi` 60 s, lớn hơn thời gian nghỉ). vbpl.vn
+     bỏ lặng kết nối mới thứ hai mở trong vài giây từ cùng một IP (đo ngày 9/12/2026).
    - Gặp 403 thì **không thử bất kỳ cách nào khác để qua**: báo chủ dự án.
 7. **Không chạy theo lịch tự động**, không chạy trong CI. Chủ dự án chạy tay `make cap-nhat`.
 
